@@ -15,17 +15,26 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    container: node:22-bookworm
+    container:
+      image: node:22-bookworm
+      options: --shm-size=1g
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends gh
+      - run: apt-get update && apt-get install -y --no-install-recommends gh chromium fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
       - uses: actions/checkout@v5
       - run: npm install -g npm@latest
       - run: npm ci
+      - name: Check version tag and release notes before publishing
+        run: |
+          node -e "import('node:fs').then(fs => { const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version; const tag = process.env.GITHUB_REF_NAME.replace(/^v/, ''); if (v !== tag) { console.error('Tag', process.env.GITHUB_REF_NAME, 'does not match package.json version', v); process.exit(1) } })"
+          node tools/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - run: npm test
+      - run: npm run test:browser
+      - run: npm run test:themes
+      - run: npm run test:server
+      - run: npm run test:docs
       - run: npm publish --provenance --access public
       - run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          node tools/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --verify-tag \
               --title "mdeck ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
