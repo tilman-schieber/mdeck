@@ -154,10 +154,22 @@ function toDataUrl(ref, baseDir) {
 }
 
 function inlineMarkdownImages(markdown, baseDir) {
-  return markdown.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (m, alt, src, title) => {
+  const refImages = new Set()
+  for (const match of markdown.matchAll(/!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()/g)) {
+    const label = (match[2] || match[1]).trim().toLowerCase()
+    if (label) refImages.add(label)
+  }
+  let out = markdown.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (m, alt, src, title) => {
     const dataUrl = toDataUrl(src, baseDir)
-    if (!dataUrl) return m
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) return m
     return `![${alt}](${dataUrl}${title ? ` "${title}"` : ''})`
+  })
+  if (!refImages.size) return out
+  return out.replace(/^([ \t]{0,3}\[([^\]^][^\]]*)\]:[ \t]*)(<?)([^>\s]+)(>?)(.*)$/gm, (m, head, label, open, src, close, tail) => {
+    if (!refImages.has(label.trim().toLowerCase())) return m
+    const dataUrl = toDataUrl(src, baseDir)
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) return m
+    return `${head}${open}${dataUrl}${close}${tail}`
   })
 }
 
@@ -260,6 +272,7 @@ export function rewriteAssetRefs(markdown, map) {
   return outsideCodeFences(markdown, text => {
     let out = text.replace(/(!\[[^\]]*\]\()([^)\s]+)/g, (m, head, ref) => head + swap(ref))
     out = out.replace(/(^|[^!])(\[[^\]]*\]\()([^)\s]+)/g, (m, before, head, ref) => before + head + (isFileLink(ref) ? swap(ref) : ref))
+    out = out.replace(/^([ \t]{0,3}\[([^\]^][^\]]*)\]:[ \t]*)(<?)([^>\s]+)(>?)/gm, (m, head, _label, open, ref, close) => `${head}${open}${isFileLink(ref) ? swap(ref) : ref}${close}`)
     out = replaceTagsIn(out, tag => {
       if (tag.closing) return
       if (tag.name === 'data') {

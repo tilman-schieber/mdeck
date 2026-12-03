@@ -53,3 +53,17 @@ test('a logo for dark slides is a local picture like the logo: collected, embedd
   const out = maybeInlineAssets('---\nmeta:\n  logo: ./img/image.jpg\n  logo-dark: ./img/image.jpg\n---\n# T\n', deck, { inlineImages: true })
   assert.equal(out.match(/data:image\/jpeg/g).length, 2)
 })
+
+test('reference-style images are embedded and rewritten like inline ones', async () => {
+  const { rewriteAssetRefs } = await import('../src/build/slidesPlugin.js')
+  const deck = new URL('../examples/showcase/slides.en.md', import.meta.url).pathname
+  const source = '# Fig\n\n![Photo][pic]\n\nRead [the file][dl].\n\n[pic]: ./img/image.jpg "Caption"\n[dl]: ./img/image.jpg\n[^1]: ./img/image.jpg\n'
+  const embedded = maybeInlineAssets(source, deck, { inlineImages: true })
+  assert.match(embedded, /^\[pic\]: data:image\/jpeg;base64,.* "Caption"$/m)
+  assert.match(embedded, /^\[dl\]: \.\/img\/image\.jpg$/m, 'plain reference links stay links')
+  assert.match(embedded, /^\[\^1\]: \.\/img\/image\.jpg$/m, 'footnotes are untouched')
+  const moved = rewriteAssetRefs(source, ref => `sub/${ref.slice(2)}`)
+  assert.match(moved, /^\[pic\]: sub\/img\/image\.jpg "Caption"$/m)
+  assert.match(moved, /^\[dl\]: sub\/img\/image\.jpg$/m)
+  assert.match(moved, /^\[\^1\]: \.\/img\/image\.jpg$/m)
+})
