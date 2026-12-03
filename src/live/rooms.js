@@ -40,7 +40,10 @@ export function createRooms({ maxMessages = 5000, maxInk = 5000, maxRooms = 500,
   const rooms = new Map()
   const broadcast = (room, event) => { for (const listener of room.listeners) listener(event) }
   // A room that only listeners opened, before anything was said in it.
-  const empty = room => !room.messages.length && room.state === null && !room.ink.length && !room.image
+  const empty = room => !room.messages.length && room.state === null && !room.ink.length && !room.image && !room.claimed
+  // A session is a room and the rooms named after it (`<code>.stage`, …).
+  const sessionRooms = id => { const session = id.split('.')[0]; return [...rooms].filter(([name]) => name === session || name.startsWith(`${session}.`)).map(([, room]) => room) }
+  const sessionClaimed = id => sessionRooms(id).some(room => room.claimed)
   // Forgotten when the server is full: idle rooms, then empty ones. Their
   // listeners' streams end, and a browser's EventSource opens a new one, so
   // a room that is still wanted comes back at once.
@@ -51,25 +54,38 @@ export function createRooms({ maxMessages = 5000, maxInk = 5000, maxRooms = 500,
       broadcast(room, { type: 'end' })
     }
   }
+  // When unauthenticated rooms fill the server, a presenter with the key still
+  // gets in by evicting the oldest room no presenter has ever claimed.
+  const reclaimOne = () => {
+    let oldestId = null, oldestTime = Infinity
+    for (const [id, room] of rooms) {
+      if (sessionClaimed(id) || room.touched >= oldestTime) continue
+      oldestId = id; oldestTime = room.touched
+    }
+    if (oldestId === null) return
+    const evicted = rooms.get(oldestId)
+    rooms.delete(oldestId)
+    broadcast(evicted, { type: 'end' })
+  }
   // Phones' ids are hashed before anyone else sees them: the answers stream
   // is open to all, and knowing an id would let one change that phone's vote.
   const salt = randomBytes(16)
   const hashed = from => createHash('sha256').update(salt).update(from).digest('base64url').slice(0, 22)
-  const get = id => {
+  const get = (id, { claim = false } = {}) => {
     let room = rooms.get(id)
     if (!room) {
       if (rooms.size >= maxRooms) prune()
+      if (rooms.size >= maxRooms && claim) reclaimOne()
       if (rooms.size >= maxRooms) throw Object.assign(new Error('Too many rooms are open on this server'), { status: 503 })
       // Message numbers start at the time: those of a server that restarted
       // stay below the ones given before, so a closed poll stays closed.
-      room = { messages: [], state: null, image: null, stamp: 0, heard: 0, screens: new Map(), ink: [], listeners: new Set(), present: new Map(), next: Math.max(1, now()), touched: now() }
+      room = { messages: [], state: null, image: null, claimed: false, stamp: 0, heard: 0, screens: new Map(), ink: [], listeners: new Set(), present: new Map(), next: Math.max(1, now()), touched: now() }
       rooms.set(id, room)
     }
+    if (claim) room.claimed = true
     room.touched = now()
     return room
   }
-  // A session is a room and the rooms named after it (`<code>.stage`, …).
-  const sessionRooms = id => { const session = id.split('.')[0]; return [...rooms].filter(([name]) => name === session || name.startsWith(`${session}.`)).map(([, room]) => room) }
   // Phones connected elsewhere, by session: mdeck run keeps the stage room
   // here but the phones join a standalone server (src/live/server.js).
   const awayPhones = new Map()
@@ -99,7 +115,7 @@ export function createRooms({ maxMessages = 5000, maxInk = 5000, maxRooms = 500,
       return message
     },
     reset(id) {
-      const room = get(id)
+      const room = get(id, { claim: true })
       room.messages = []
       broadcast(room, { type: 'reset' })
     },
@@ -116,7 +132,7 @@ export function createRooms({ maxMessages = 5000, maxInk = 5000, maxRooms = 500,
     // presenter who stays on a slide is not quiet there, and a window that
     // opens on another device must not take the slide from it.
     setState(id, state) {
-      const room = get(id)
+      const room = get(id, { claim: true })
       const next = state ?? null
       const at = Number.isFinite(next?.at) ? next.at : 0
       let stamp = at
@@ -143,7 +159,7 @@ export function createRooms({ maxMessages = 5000, maxInk = 5000, maxRooms = 500,
     // except the changes of the saved ink, which a screen that opens later
     // gets with the snapshot. Returns how many listen.
     relayInk(id, messages) {
-      const room = get(id)
+      const room = get(id, { claim: true })
       const changes = messages.filter(message => message?.type === 'op')
       if (changes.length) room.ink = [...room.ink, ...changes].slice(-maxInk)
       broadcast(room, { type: 'ink', messages })
@@ -153,7 +169,7 @@ export function createRooms({ maxMessages = 5000, maxInk = 5000, maxRooms = 500,
     // The picture phones show with the activity on screen, replacing the
     // one before; its `version` names it in the phones' link to it.
     setImage(id, { type, bytes }) {
-      const room = get(id)
+      const room = get(id, { claim: true })
       room.image = { type, bytes, version: createHash('sha256').update(bytes).digest('base64url').slice(0, 16) }
       return room.image.version
     },
@@ -173,6 +189,7 @@ export function createRooms({ maxMessages = 5000, maxInk = 5000, maxRooms = 500,
         if (room.present.delete(listener)) announcePresence(id)
       }
     },
+    has: id => rooms.has(id),
     get size() { return rooms.size },
     /** What the server holds, for its operator: totals, its limits and the busiest rooms, never an answer. */
     stats() {
@@ -312,7 +329,8 @@ function reply(response, status, body) {
 // `limit` and `reactionLimit` are per phone (its address and `from`), so a
 // lecture hall behind one address is not one sender; `addressLimit` is the
 // backstop for an address, answers and reactions counted apart.
-export function liveHandler({ rooms = createRooms(), canReset = () => false, info = () => ({}), limit = createLimiter(), inkLimit = createLimiter({ burst: 60, perMs: 3000 }), reactionLimit = createLimiter({ burst: 120, perMs: 10000 }), addressLimit = createLimiter({ burst: 1000, perMs: 10000 }), heartbeatMs = 20000 } = {}) {
+export function liveHandler({ rooms = createRooms(), canReset = () => false, info = () => ({}), limit = createLimiter(), inkLimit = createLimiter({ burst: 60, perMs: 3000 }), reactionLimit = createLimiter({ burst: 120, perMs: 10000 }), addressLimit = createLimiter({ burst: 1000, perMs: 10000 }), roomLimit = createLimiter({ burst: 20, perMs: 60000 }), heartbeatMs = 20000 } = {}) {
+  const allowNewRoom = (request, id) => rooms.has?.(id) || (!!request.headers.authorization && canReset(request, id)) || roomLimit(clientAddress(request))
   return async (request, response, next = () => reply(response, 404, { error: 'Not found' })) => {
     const { pathname, searchParams } = new URL(request.url, 'http://localhost')
     response.setHeader('Access-Control-Allow-Origin', '*')
@@ -332,6 +350,7 @@ export function liveHandler({ rooms = createRooms(), canReset = () => false, inf
       const id = decodeURIComponent(match[1])
       if (!ROOM_RE.test(id)) return reply(response, 400, { error: 'Room names use letters, digits, dots, hyphens and underscores' })
       if (match[2] === '/events' && request.method === 'GET') {
+        if (!allowNewRoom(request, id)) return reply(response, 429, { error: 'Too many new rooms opened at once; wait a moment' })
         // Opens the room first: a full server says so with a 503.
         const ink = rooms.ink(id)
         response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' })
@@ -354,7 +373,10 @@ export function liveHandler({ rooms = createRooms(), canReset = () => false, inf
         request.on('close', () => { clearInterval(beat); unsubscribe() })
         return
       }
-      if (match[2] === '/presence' && request.method === 'GET') return reply(response, 200, rooms.presence(id))
+      if (match[2] === '/presence' && request.method === 'GET') {
+        if (!allowNewRoom(request, id)) return reply(response, 429, { error: 'Too many new rooms opened at once; wait a moment' })
+        return reply(response, 200, rooms.presence(id))
+      }
       if (match[2] === '/image' && request.method === 'GET') {
         // A link to a picture since replaced finds none, so no phone keeps
         // the wrong one in its cache under that link.
@@ -402,6 +424,7 @@ export function liveHandler({ rooms = createRooms(), canReset = () => false, inf
       // lecture hall's network) must not use up its answers with them.
       const address = clientAddress(request)
       const reaction = isReactionRoom(id)
+      if (!allowNewRoom(request, id)) return reply(response, 429, { error: 'Too many new rooms opened at once; wait a moment' })
       if (!addressLimit(`${reaction ? 'reactions' : 'answers'}:${address}`)) return reply(response, 429, { error: 'Too many answers at once; wait a moment' })
       const body = await readBody(request)
       if (reaction && (typeof body.data?.value !== 'string' || body.data.value.length > 16)) return reply(response, 400, { error: 'A reaction is a short text' })

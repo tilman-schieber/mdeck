@@ -188,6 +188,20 @@ test('a full server refuses a new stream with a 503 and forgets rooms that only 
   assert.match(refused.headers.get('content-type'), /json/)
 })
 
+test('one address cannot exhaust the server by opening new rooms, and presenters reclaim unclaimed rooms', async t => {
+  const rooms = createRooms({ maxRooms: 3 })
+  const url = await smallServer(t, { rooms, canReset: req => req.headers.authorization === 'Bearer key', roomLimit: createLimiter({ burst: 2, perMs: 60000 }) })
+  const send = (room, from, headers = {}) => fetch(`${url}/rooms/${room}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ from, data: { value: 1 } }) }).then(r => r.status)
+  assert.deepEqual([await send('r1', 'p1'), await send('r2', 'p2'), await send('r3', 'p3')], [201, 201, 429], 'creating new rooms is limited per address')
+  assert.equal(await send('r1', 'p3'), 201, 'many phones behind one address can still answer in an open room')
+  // Fill the third slot from a second limiter-free path and verify a presenter still gets in.
+  rooms.post('r3', { data: 1 })
+  assert.equal(rooms.size, 3)
+  const presenter = await fetch(`${url}/rooms/talk/state`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer key' }, body: JSON.stringify({ state: { room: 'q', at: 1 } }) })
+  assert.equal(presenter.status, 200, 'presenter reclaims an unclaimed room when the server is full')
+  assert.deepEqual(rooms.state('talk'), { room: 'q', at: 1 })
+})
+
 test('the answer page finds the component by its room', () => {
   const source = '# Q\n\n<poll room="lunch" question="Where?" options="A|B" />\n\n<quiz room=\'q1\'>What is 2+2?</quiz>\n'
   assert.equal(findRoomTag(source, 'lunch'), '<poll room="lunch" question="Where?" options="A|B" />')
