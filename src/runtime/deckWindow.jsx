@@ -33,7 +33,11 @@ import { JoinOverlay } from './JoinOverlay.jsx'
 const SCREEN_SAY_MS = 3000
 const SCREEN_GONE_MS = 8000
 
-const toParent = message => window.parent.postMessage(message, window.location.origin)
+const openChannel = name => {
+  if (typeof BroadcastChannel === 'undefined') return null
+  try { return new BroadcastChannel(name) } catch { return null }
+}
+const toParent = message => { try { window.parent.postMessage(message, window.location.origin === 'null' ? '*' : window.location.origin) } catch {} }
 
 // A command from the presenter view (postMessage to its frames,
 // BroadcastChannel to the audience window) or the editor.
@@ -98,7 +102,7 @@ function addReaderEntry() {
 // deck opened without a server (a built folder). Returns what the presenter's
 // frame does with the server's word on who is connected.
 function watchScreens(stage, { storageKey, audienceMode, embedded, drawHere }) {
-  const screens = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`mdeck-screens:${storageKey}`) : null
+  const screens = openChannel(`mdeck-screens:${storageKey}`)
   let watchedOnServer = false, audienceHere = 0
   const markWatched = () => stage?.toggleAttribute('data-others-watching', watchedOnServer || Date.now() - audienceHere < SCREEN_GONE_MS)
   if (screens && audienceMode) {
@@ -170,7 +174,8 @@ function startDrawingWhenWanted(stage, { embedded }) {
 // Audience window receives commands via BroadcastChannel — reliable same-origin sync
 // that doesn't depend on keeping a live cross-window reference
 function followPresenterChannel(control) {
-  const bc = new BroadcastChannel(DECK_CHANNEL)
+  const bc = openChannel(DECK_CHANNEL)
+  if (!bc) return
   const order = createOrder()
   bc.onmessage = ({ data }) => {
     const ctrl = data?.deckControl

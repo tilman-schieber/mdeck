@@ -30,7 +30,8 @@ const DOT_MS = 50
 
 export function broadcastTransport(name) {
   if (typeof BroadcastChannel === 'undefined') return null
-  const channel = new BroadcastChannel(name)
+  let channel
+  try { channel = new BroadcastChannel(name) } catch { return null }
   return {
     send: message => channel.postMessage(message),
     listen: handler => { channel.onmessage = ({ data }) => handler(data) },

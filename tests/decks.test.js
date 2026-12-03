@@ -24,6 +24,9 @@ test('a deck published with the key opens at /d/<name> without one', async () =>
   assert.equal(shown.status, 200)
   assert.match(shown.headers.get('content-type'), /^text\/html/)
   assert.equal(shown.headers.get('referrer-policy'), 'no-referrer')
+  const csp = shown.headers.get('content-security-policy') ?? ''
+  assert.match(csp, /^sandbox\b/)
+  assert.doesNotMatch(csp, /allow-same-origin/, 'published decks cannot read the server origin localStorage')
   assert.equal(await shown.text(), page)
   const taken = await put('lecture-1', page.replace('hello', 'again'))
   assert.equal(taken.status, 409, 'an existing deck is not overwritten by default')

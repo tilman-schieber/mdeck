@@ -39,8 +39,13 @@ export function deckRoutes({ dir, key, guard, maxBytes = MAX_DECK_BYTES }) {
       let html
       try { html = DECK_NAME_RE.test(view[1]) ? readFileSync(fileOf(view[1])) : null } catch {}
       if (!html) { json(response, 404, { error: 'No such deck' }); return true }
-      // The deck is its own page; nothing it links to should learn where it was opened from.
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': html.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' })
+      // The deck is its own page; nothing it links to should learn where it was opened from,
+      // and sandboxing keeps it in an opaque origin away from this server's localStorage keys.
+      response.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8', 'Content-Length': html.length, 'Cache-Control': 'no-cache',
+        'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox',
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
+      })
       response.end(request.method === 'HEAD' ? undefined : html)
       return true
     }

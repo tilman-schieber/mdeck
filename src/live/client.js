@@ -36,13 +36,13 @@ export function configureLive(deckConfig = {}) {
 export const liveCode = () => settings.code
 
 const proxyControls = typeof __MDECK_PROXY_CONTROLS__ !== 'undefined' && __MDECK_PROXY_CONTROLS__
-const controlBase = () => proxyControls ? new URL(devPath('__mdeck/live'), window.location.origin).href : serverBase()
+const controlBase = () => proxyControls ? new URL(devPath('__mdeck/live'), window.location.href).href : serverBase()
 const controlRoomPath = room => `${controlBase()}/rooms/${encodeURIComponent(`${settings.code}.${room}`)}`
 const controlSessionPath = () => `${controlBase()}/rooms/${encodeURIComponent(settings.code)}`
 
 const page = () => new URL(window.location.href)
 // Without a `server` setting, the server built into `mdeck run`.
-const serverBase = () => settings.server ?? new URL(devPath('__mdeck/live'), window.location.origin).href
+const serverBase = () => settings.server ?? new URL(devPath('__mdeck/live'), window.location.href).href
 const roomPath = room => `${serverBase()}/rooms/${encodeURIComponent(`${settings.code}.${room}`)}`
 const sessionPath = () => `${serverBase()}/rooms/${encodeURIComponent(settings.code)}`
 

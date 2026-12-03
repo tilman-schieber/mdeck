@@ -10,7 +10,7 @@ export const controlUrl = new URL(window.location.href)
 if (requestedView(controlUrl) === 'presenter' && !controlUrl.searchParams.has('session')) {
   // randomUUID only exists on https or localhost, not on an iPad at http://192.168…
   controlUrl.searchParams.set('session', crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''))
-  history.replaceState(null, '', controlUrl)
+  try { history.replaceState(null, '', controlUrl) } catch {}
 }
 export const DECK_CHANNEL = `deck-control:${controlUrl.pathname}:${controlUrl.searchParams.get('session') ?? 'default'}`
 

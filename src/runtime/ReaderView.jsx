@@ -151,7 +151,7 @@ export function ReaderView({ deck, deckConfig, mode: startMode = 'slides', langu
     setNavOpen(false)
     if (mode === 'slides') stageRef.current?.goTo(i)
     else document.getElementById(`reader-page-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    history.replaceState(null, '', `#${encodeURIComponent(slides[i]?.id ?? String(i + 1))}`)
+    try { history.replaceState(null, '', `#${encodeURIComponent(slides[i]?.id ?? String(i + 1))}`) } catch {}
   }
 
   const switchMode = next => {
