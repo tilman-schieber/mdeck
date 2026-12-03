@@ -1,10 +1,11 @@
 // What every command gets from its command line (args.js parsed it): the
 // options, and helpers that find the deck and stop with a message when
 // something is missing.
-import { existsSync, readFileSync, statSync } from 'fs'
+import { existsSync, statSync } from 'fs'
 import { resolve } from 'path'
 import { loadRegistry } from '../extensions/discover.js'
 import { ManifestError } from '../extensions/manifest.js'
+import { expandedSource } from '../build/include.js'
 import { shareSlides } from '../core/editDeck.js'
 import { parseSlideNumbers } from './args.js'
 import { c, err, tip } from './ui.js'
@@ -14,13 +15,13 @@ export function commandContext(command, parsed) {
   const hasFlag = (name, short = null) => !!(options[name] ?? options[short])
   const positionals = () => parsed.positionals
 
-  // --slide 3,5-7 for build, send and pdf: only these slides, numbered as written.
+  // --slide 3,5-7 for build, send and pdf: only these slides, numbered as shown.
   function slideOption(input) {
     const given = options['--slide']
     if (given == null) return null
     try {
       const slides = parseSlideNumbers(given)
-      shareSlides(readFileSync(resolve(input), 'utf-8'), { slides })
+      shareSlides(expandedSource(resolve(input)), { slides })
       return slides
     } catch (error) { err(error.message); process.exit(1) }
   }

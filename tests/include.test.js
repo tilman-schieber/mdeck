@@ -179,3 +179,14 @@ test('a picture outside the deck’s folder is reported where the included file 
   // From the deck itself, the same file is used as written.
   assert.deepEqual(expandDeck(resolve(dir, 'talks/course.md')).diagnostics.length, 2)
 })
+
+test('building with --slide and --no-polls counts slides after expanding includes', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const dir = folder({
+    'course.md': '---\ntheme: neue\n---\n\n# Intro\n\n---\n:::include ./part.md\n',
+    'part.md': '# One\n\n---\n# Vote\n\n<poll room="q" options="A|B" />\n\n---\n# Three\n',
+  })
+  const result = spawnSync(process.execPath, [resolve('bin/mdeck.js'), 'build', resolve(dir, 'course.md'), '--reader', '--no-polls', '--slide', '2-4', '-o', resolve(dir, 'dist/')], { encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout + result.stderr, /Slides with polls were left out/)
+})

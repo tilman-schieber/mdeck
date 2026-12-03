@@ -1,6 +1,6 @@
 // mdeck build and mdeck send: a folder to host, or one file to send.
 import { build } from 'vite'
-import { existsSync, copyFileSync, mkdtempSync, readFileSync, statSync } from 'fs'
+import { existsSync, copyFileSync, mkdtempSync, statSync } from 'fs'
 import { rm, mkdir } from 'fs/promises'
 import { resolve, dirname, basename, relative, isAbsolute } from 'path'
 import { tmpdir } from 'os'
@@ -115,7 +115,7 @@ export default async function buildDeck({ command, options, hasFlag, outputOptio
   if (stripNotes) tip('Speaker notes were removed from this file (use --notes to keep them).')
   // Only polls among the slides chosen with --slide were left out for --no-polls.
   if (stripActivities) {
-    const raw = readFileSync(resolve(input), 'utf-8')
+    const raw = expandedSource(resolve(input))
     if (shareSlides(raw, { activities: true, slides }).removed.length > (slides ? shareSlides(raw, { slides }).removed.length : 0)) tip('Slides with polls were left out (--no-polls).')
   }
   if (slides) tip(`Only slides ${options['--slide']} (--slide).`)
