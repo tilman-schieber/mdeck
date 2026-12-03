@@ -81,11 +81,15 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
   // Only JavaScript and Python can be run; `live` on another fence shows no Run.
   const isLive     = live     != null && (isPython || lang === 'js' || lang === 'javascript')
 
-  const [code, setCode]       = useState(() => String(children).trim())
+  const source = String(children).trim()
+  const [code, setCode]       = useState(source)
   const [output, setOutput]   = useState(null)
   const [isError, setIsError] = useState(false)
   const [running, setRunning] = useState(false)
   const [copied, setCopied]   = useState(false)
+
+  useEffect(() => { setCode(source) }, [source])
+  const safeLang = String(lang).replace(/[^a-zA-Z0-9_-]/g, '') || 'text'
 
   const highlighted = useMemo(() => hl(code, lang), [code, lang])
   const highlightRef = useRef(null)
@@ -124,7 +128,7 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
     <div class="code-block-wrapper" ref={wrapperRef}>
       {isEditable ? (
         <div class="code-editable-container">
-          <pre ref={highlightRef} class={`code-block code-editable-highlight language-${lang}`} aria-hidden="true">
+          <pre ref={highlightRef} class={`code-block code-editable-highlight language-${safeLang}`} aria-hidden="true">
             <code dangerouslySetInnerHTML={{ __html: highlighted }} />
           </pre>
           <textarea
@@ -139,7 +143,7 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
           />
         </div>
       ) : (
-        <pre class={`code-block language-${lang}`}>
+        <pre class={`code-block language-${safeLang}`}>
           <code dangerouslySetInnerHTML={{ __html: highlighted }} />
         </pre>
       )}

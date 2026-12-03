@@ -140,12 +140,12 @@ marked.use({
   renderer: {
     code({ text: code, lang: infoString }) {
       const [lang = 'text', ...flags] = (infoString || '').split(/\s+/).filter(Boolean)
-      const attrs = flags.map(f => `${f}=""`).join(' ')
+      const attrs = flags.filter(f => /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(f)).map(f => `${f}=""`).join(' ')
       const encoded = (code || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-      return `<codeblock lang="${lang}"${attrs ? ' ' + attrs : ''}>${encoded}</codeblock>`
+      return `<codeblock lang="${escapeHtml(lang)}"${attrs ? ' ' + attrs : ''}>${encoded}</codeblock>`
     },
     // An item that begins in bold (`- **Title** and its text`) is marked, so a
     // theme can set the bold part as its title; bold later in an item is not.

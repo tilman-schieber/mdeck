@@ -117,3 +117,10 @@ test('a list item that begins in bold is marked as a lead item; bold later in it
   assert.match(html, /<li>some <strong>bold<\/strong> text<\/li>/)
   assert.match(html, /<ol>\n<li class="lead"><strong>One<\/strong><\/li>/)
 })
+
+test('code fence info strings escape the language and ignore key=value metadata', () => {
+  const html = marked.parse('```js live title="app.js" copy\nconst x = 1\n```\n\n```"bad"\nx\n```\n')
+  assert.match(html, /<codeblock lang="js" live="" copy="">const x = 1<\/codeblock>/)
+  assert.doesNotMatch(html, /title=/)
+  assert.match(html, /<codeblock lang="&quot;bad&quot;">x<\/codeblock>/)
+})
