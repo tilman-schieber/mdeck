@@ -60,7 +60,8 @@ export function shareable(address, method, { base, resources = new Set(), sessio
   try { approved = resources.has(resourceKey(url.href)) } catch {}
   if (!approved && parts.some(part => part.startsWith('.') && part !== '.vite')) return false
   if (rest === '__mdeck/ink') return method === 'GET'
-  if (rest === '__mdeck/ink/ops' || rest === '__mdeck/pair/claim') return method === 'POST'
+  if (rest === '__mdeck/ink/ops' || rest === '__mdeck/results' || rest === '__mdeck/pair/claim') return method === 'POST'
+  if (rest === '__mdeck/timing') return method === 'POST' || READ.has(method)
   if (rest === '__mdeck/live/info' || rest === '__mdeck/pair/status') return READ.has(method)
   const room = rest.match(/^__mdeck\/live\/rooms\/([^/]+)(\/events|\/state|\/reset|\/ink|\/image)?$/)
   if (room && session && (room[1] === session || room[1].startsWith(`${session}.`))) return room[2] === '/events' ? method === 'GET' : room[2] === '/image' ? method === 'POST' || READ.has(method) : method === 'POST'
