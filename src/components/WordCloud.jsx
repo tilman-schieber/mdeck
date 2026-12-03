@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import cloud from 'd3-cloud'
 import { useRoom, latestByDevice } from '../live/client.js'
 import { JoinCode, ActivityFooter, ActivityQuestion, ActivityControls, useControls, wantsQr } from './activity.jsx'
@@ -85,7 +85,22 @@ export default function WordCloud({ room = 'words', question = '', limit = '60',
     return () => observer?.disconnect()
   }, [])
   const key = words.map(word => `${word.text}:${word.n}`).join('|')
-  const placed = useMemo(() => layout(words, { width: measure.width, height: cloudHeight, font: measure.font }), [key, measure.width, measure.font, measure.fontsReady, cloudHeight])
+  const [placed, setPlaced] = useState([])
+  const layoutTimer = useRef(null)
+  const lastLayout = useRef(0)
+  useEffect(() => {
+    clearTimeout(layoutTimer.current)
+    const run = () => {
+      lastLayout.current = Date.now()
+      setPlaced(layout(words, { width: measure.width, height: cloudHeight, font: measure.font }))
+    }
+    // Print/static views and the first cloud lay out at once; rapid live
+    // answers are throttled so d3-cloud does not stall the main thread.
+    const wait = !words.length || !lastLayout.current || ref.current?.closest('[data-deck-static]') ? 0 : Math.max(0, 250 - (Date.now() - lastLayout.current))
+    if (wait === 0) run()
+    else layoutTimer.current = setTimeout(run, wait)
+    return () => clearTimeout(layoutTimer.current)
+  }, [key, measure.width, measure.font, measure.fontsReady, cloudHeight])
   const code = wantsQr(qr)
   return <div class={`poll poll--cloud${controls.closed ? ' is-closed' : ''}`} ref={controls.ref}>
     <div class="poll-main">
