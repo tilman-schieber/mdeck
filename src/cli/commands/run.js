@@ -84,15 +84,19 @@ export default async function run({ command, hasFlag, portOption, serverOption, 
   const base = baseConfig(abs, { server: relay?.server ?? null, proxyControls: !!process.env.MDECK_SERVER_KEY })
   const mountBase = relay?.base ?? '/'
   // The launch page starts these on first use, inside this process.
+  const openedServices = []
   const services = {
     async editor() {
       const editor = await createEditorServer(abs, { port: (port ?? 5173) + 10 })
       await editor.listen()
+      openedServices.push({ close: () => editor.close() })
       return { url: new URL('editor.html', editor.resolvedUrls.local[0]).href }
     },
     async docs() {
       const { startDocs } = await import('../../../docs/site/server.js')
-      return startDocs({ open: false })
+      const docs = await startDocs({ open: false })
+      openedServices.push(docs)
+      return docs
     },
   }
   // The launch page drops answers and drawings through the files these write.
@@ -136,8 +140,15 @@ export default async function run({ command, hasFlag, portOption, serverOption, 
     pairing.onChange(() => tunnel.push())
     server.watcher.on('change', file => { if (resolve(file) === abs) tunnel.push() })
   }
-  // Ctrl+C: strokes and answers still waiting to be written go to their files first.
-  const stop = () => { tunnel?.stop(); ink.api.file.flushPending(); results.api.file.flushPending(); process.exit(0) }
+  // Ctrl+C: strokes and answers still waiting to be written go to their files first,
+  // and any services started from the launch page clean up their temp folders.
+  const stop = async () => {
+    tunnel?.stop()
+    ink.api.file.flushPending()
+    results.api.file.flushPending()
+    await Promise.allSettled(openedServices.map(service => service.close?.()))
+    process.exit(0)
+  }
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
   console.log()

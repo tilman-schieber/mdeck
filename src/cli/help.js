@@ -116,7 +116,7 @@ export const COMMAND_HELP = {
   docs: `
     ${c.green}mdeck docs${c.reset} [guide]
       --no-open   --port <number>
-      --build                build the guides as a static site`,
+      --build [-o folder]    build the guides as a static site`,
   skill: `
     ${c.green}mdeck skill${c.reset} [--install <assistant>...] [--project] [--print]
       Assistants: claude, codex, cursor, copilot, gemini. --project installs into this folder,

@@ -1,7 +1,8 @@
 // mdeck docs: the guides, served or built.
+import { resolve } from 'node:path'
 import { ok, err, tip } from '../ui.js'
 
-export default async function docs({ positionals, hasFlag, portOption }) {
+export default async function docs({ positionals, hasFlag, portOption, outputOption }) {
   try {
     const options = { page: (positionals()[0] ?? 'index').replace(/\.html$/, ''), open: !hasFlag('--no-open'), port: portOption() ?? 4174 }
     const buildOnly = hasFlag('--build')
@@ -9,7 +10,8 @@ export default async function docs({ positionals, hasFlag, portOption }) {
     if (!pageFor(options.page)) throw new Error(`No guide named "${options.page}". Try mdeck docs getting-started.`)
     if (buildOnly) {
       const { buildDocs } = await import('../../../docs/site/build.js')
-      ok(`Documentation built: ${await buildDocs()}`)
+      const outDir = outputOption() ? resolve(process.cwd(), outputOption()) : undefined
+      ok(`Documentation built: ${await buildDocs(outDir ? { outDir } : {})}`)
     } else {
       tip('Preparing the guides and slide examples…')
       const { startDocs } = await import('../../../docs/site/server.js')

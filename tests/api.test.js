@@ -23,6 +23,7 @@ test('command options are strict, with aliases and explicit values', () => {
   assert.equal(parseArgs('run', ['--server=https://example.org', 'a.md']).options['--server'], 'https://example.org')
   for (const args of [['--server', 'ftp://example.org'], ['--port', '0'], ['--port=NaN'], ['--server', 'https://example.org/path']]) assert.throws(() => parseArgs('run', args))
   assert.deepEqual(parseArgs('skill', ['--project', '--install', 'codex', 'claude']).options['--install'], ['codex', 'claude'])
+  assert.deepEqual(parseArgs('docs', ['--build', '-o', 'site-out']).options, { '--build': true, '--output': 'site-out' })
 })
 
 test('snapshot takes slide numbers, single, listed or as a range', () => {

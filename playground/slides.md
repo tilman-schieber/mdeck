@@ -1,5 +1,5 @@
 ---
-theme: fhnw
+theme: neue
 meta:
   title: "Tadaa"
   author: "Tilman"

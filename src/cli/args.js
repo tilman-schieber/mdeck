@@ -18,7 +18,7 @@ const commands = {
   snapshot: { ...output, '--slide': value, '--dark': flag, '--light': flag, '--sheet': flag, max: 1 },
   list: { '--json': flag, max: 2 },
   starter: { max: 2 },
-  docs: { ...common, '--build': flag, max: 1 },
+  docs: { ...common, '--build': flag, '--output': value, '-o': '--output', max: 1 },
   server: { '--port': value, '--host': optional, '--check': optional, '--decks': value, max: 0 },
   publish: { '--no-drawings': flag, '--no-results': flag, '--slide': value, '--server': value, '--name': value, '--notes': flag, '--no-polls': flag, '--remove': flag, '--replace': flag, max: 1 },
   skill: { '--print': flag, '--install': 'list', '--project': flag, max: 0 },
