@@ -65,6 +65,15 @@ test('speaker notes belong in body blocks rather than slide settings', () => {
   }
 })
 
+test('unknown top-level deck and slide settings warn with a suggestion', () => {
+  const layouts = layoutManifests('examples/showcase/slides.en.md')
+  const deck = parseSlides('---\ntheme: neue\npalete: swiss\n---\n\n---\n:::meta\nlayout: split\nraitio: [2, 1]\ndescription: 42\n:::\n# A\n')
+  const found = validateDeck(deck, { layouts })
+  assert.deepEqual(found.map(d => [d.code, d.severity]), [['unknown-setting', 'warning'], ['invalid-metadata', 'error'], ['unknown-metadata', 'warning']])
+  assert.match(found[0].message, /did you mean "palette"/)
+  assert.match(found[2].message, /did you mean "ratio"/)
+})
+
 test('a PDF link is attached to built HTML as a file link or embedded data', () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'mdeck-share-'))
   const html = resolve(dir, 'index.html'), pdf = resolve(dir, 'deck.pdf')

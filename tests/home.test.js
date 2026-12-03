@@ -49,6 +49,13 @@ test('missing pictures show up as check errors', async () => {
   copyFileSync(new URL('../examples/custom-layouts/slides.md', import.meta.url), deck)
 })
 
+test('bibliography problems show up in launch page diagnostics', async () => {
+  const bibDeck = resolve(dir, 'bib-check.md')
+  writeFileSync(bibDeck, '---\ntheme: neue\nbibliography: missing.bib\n---\n\n---\n# Hi [@nobody]\n')
+  const info = await infoFor(bibDeck, {})
+  assert.ok(info.diagnostics.some(d => d.code === 'bibliography-file'))
+})
+
 test('services start once and report their address', async () => {
   const first = await (await act({ action: 'editor' })).json()
   const second = await (await act({ action: 'editor' })).json()

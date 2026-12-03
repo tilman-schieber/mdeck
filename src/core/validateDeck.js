@@ -1,5 +1,5 @@
 import { diagnostic, scanDirectives } from './source.js'
-import { isPlainObject, RENAMED_DECK_KEYS } from './parseSlides.js'
+import { isPlainObject, DECK_KEYS, SLIDE_KEYS, RENAMED_DECK_KEYS } from './parseSlides.js'
 import { palettesFor } from '../extensions/tokens.js'
 import { LABEL_KEYS, CALLOUT_TYPES } from './labels.js'
 import { resolveLayoutProps, propertyErrors } from '../layouts/layoutProps.js'
@@ -29,6 +29,12 @@ export function validateDeck(deck, { layouts = null, themes = null, palettes = n
   // Colours come only from the palette now.
   for (const key of ['accent', 'accent2']) {
     if (config[key] != null) add('removed-setting', `${key} is no longer a setting: colours come from the palette; choose one with palette (see mdeck list palettes)`, deck.configSource?.start)
+  }
+  const knownDeckKeys = new Set([...DECK_KEYS, ...Object.keys(RENAMED_DECK_KEYS), 'accent', 'accent2'])
+  for (const key of Object.keys(config)) {
+    if (knownDeckKeys.has(key)) continue
+    const near = closest(key, [...DECK_KEYS])
+    add('unknown-setting', `Unknown deck setting "${key}"${near ? `; did you mean "${near}"?` : ''}`, deck.configSource?.start, 'warning')
   }
   if (config.appearance != null && !['light', 'dark'].includes(config.appearance)) add('invalid-config', 'appearance must be light or dark', deck.configSource?.start)
   for (const key of ['meta', 'params', 'callouts', 'labels', 'show', 'reader', 'session']) {
@@ -96,7 +102,7 @@ export function validateDeck(deck, { layouts = null, themes = null, palettes = n
     for (const key of ['note', 'notes']) {
       if (Object.hasOwn(slide.authoredMeta, key)) add('invalid-metadata', `${key} is not a slide setting; write speaker notes in a :::notes block`, offset)
     }
-    for (const key of ['layout', 'title', 'image', 'alt', 'section', 'part', 'eyebrow', 'attribution']) {
+    for (const key of ['layout', 'title', 'image', 'alt', 'section', 'part', 'description', 'label', 'eyebrow', 'attribution']) {
       if (slide.meta[key] != null && typeof slide.meta[key] !== 'string') add('invalid-metadata', `${key} must be a string`, offset)
     }
     if (slide.meta.props != null && !isPlainObject(slide.meta.props)) add('invalid-props', 'props must be a mapping', offset)
@@ -132,6 +138,12 @@ export function validateDeck(deck, { layouts = null, themes = null, palettes = n
     }
     for (const name of Object.keys(slide.meta.props ?? {})) {
       if (!Object.hasOwn(manifest.properties ?? {}, name)) add('unknown-property', `Layout "${layout}" has no property "${name}"`, offset)
+    }
+    const knownSlideKeys = new Set([...SLIDE_KEYS, ...Object.keys(manifest.properties ?? {}), 'note', 'notes', 'logo'])
+    for (const key of Object.keys(slide.authoredMeta ?? {})) {
+      if (knownSlideKeys.has(key)) continue
+      const near = closest(key, [...SLIDE_KEYS, ...Object.keys(manifest.properties ?? {})])
+      add('unknown-metadata', `Unknown slide setting "${key}"${near ? `; did you mean "${near}"?` : ''}`, offset, 'warning')
     }
   }
   return diagnostics

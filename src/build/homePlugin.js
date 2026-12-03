@@ -9,7 +9,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve, dirname, basename } from 'node:path'
 import { loadRegistry } from '../extensions/discover.js'
 import { parseSlides } from '../core/parseSlides.js'
-import { checkDeck } from './check.js'
+import { checkDeck, bibliographyDiagnostics } from './check.js'
 import { sessionCode } from '../live/code.js'
 import { roomsIn } from '../live/roomTag.js'
 import { isAllowedRequest, send, readJson } from './editorPlugin.js'
@@ -99,6 +99,7 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
     let registry = null, registryError = null
     try { registry = loadRegistry(abs) } catch (error) { registryError = error.message }
     const { deck, diagnostics } = registry ? checkDeck(abs, registry, source) : { deck: parseSlides(source), diagnostics: [] }
+    const bibDiagnostics = registry ? await bibliographyDiagnostics(abs, source) : []
     const config = deck.deckConfig ?? {}
     const { local: serverLocal = [], network = [] } = urls() ?? {}
     // The address this page was opened with, such as a local proxy's name.
@@ -117,7 +118,7 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
       palette: config.palette ?? null,
       // The same deck in other languages (talk.en.md beside talk.de.md).
       languages: deckLanguages(abs).map(({ lang, file }) => ({ lang, file: basename(file), current: file === abs })),
-      diagnostics: [...(registry?.warnings ?? []).map(message => ({ severity: 'warning', code: 'extension', message })), ...(registryError ? [{ severity: 'error', code: 'extension', message: registryError }] : []), ...diagnostics],
+      diagnostics: [...(registry?.warnings ?? []).map(message => ({ severity: 'warning', code: 'extension', message })), ...(registryError ? [{ severity: 'error', code: 'extension', message: registryError }] : []), ...diagnostics, ...bibDiagnostics],
       // Polls in included slides count too: the deck as shown.
       live: await live(config, deck.source ?? source, { local, network }),
       presence: presenceUrl(config),
