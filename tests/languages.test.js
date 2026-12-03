@@ -80,3 +80,30 @@ test('a picture several languages show travels once in the file', async () => {
   assert.equal(single.default, en)
   assert.deepEqual(single.languages, {})
 })
+
+test('a language named in the file name formats citations and collects themed SVGs across sibling languages', async () => {
+  const { copyFileSync } = await import('node:fs')
+  const { resolveBibliography } = await import('../src/build/bibliography.js')
+  const dir = mkdtempSync(resolve(tmpdir(), 'mdeck-lang-assets-'))
+  try {
+    copyFileSync(resolve('tests/fixtures/bibliography/refs.json'), resolve(dir, 'refs.json'))
+    writeFileSync(resolve(dir, 'fig-de.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="var(--accent)"/></svg>')
+    const en = resolve(dir, 'talk.en.md'), de = resolve(dir, 'talk.de.md')
+    writeFileSync(en, '---\nbibliography: refs.json\n---\n# EN\n\nSee [@jones2019, p. 3].\n')
+    writeFileSync(de, '---\nbibliography: refs.json\n---\n# DE\n\nSiehe [@jones2019, p. 3].\n\n![](./fig-de.svg)\n')
+    const deBib = await resolveBibliography(de, '---\nbibliography: refs.json\n---\n# DE\n\nSiehe [@jones2019, p. 3].\n')
+    assert.equal(deBib.clusters['[@jones2019, p. 3]'], '(Jones, 2019, S. 3)', 'German locale inferred from talk.de.md')
+    const server = await createServer({
+      configFile: false, root: dir, plugins: [slidesPlugin(en, { languages: true })], appType: 'custom',
+      cacheDir: resolve(dir, 'cache'), optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, hmr: { server: createHttpServer() } }, logLevel: 'silent',
+    })
+    try {
+      const svgs = await server.ssrLoadModule('virtual:deck-svgs')
+      assert.ok(svgs.default['./fig-de.svg'], 'sibling language themed SVG is bundled')
+      const bib = await server.ssrLoadModule('virtual:bibliography')
+      assert.equal(bib.languages.en.clusters['[@jones2019, p. 3]'], '(Jones, 2019, p. 3)')
+      assert.equal(bib.languages.de.clusters['[@jones2019, p. 3]'], '(Jones, 2019, S. 3)')
+    } finally { await server.close() }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

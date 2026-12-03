@@ -3,6 +3,7 @@ import { resolve, dirname, extname, basename } from 'path'
 import yaml from 'js-yaml'
 import { parseSlides } from '../core/parseSlides.js'
 import { scanCitations, citedKeys } from '../core/citations.js'
+import { languageOfFile } from '../core/languages.js'
 import { sampleDeck, SAMPLE_REFERENCES, SAMPLE_REFERENCES_FILE } from '../editor/sampleDeck.js'
 
 // The deck's references, formatted here in Node with citeproc so that none of
@@ -193,7 +194,7 @@ const toCiteItem = item => clean({ id: item.id, locator: item.locator, label: it
 // `{ ids, clusters, singles, entries, order, diagnostics }`: `clusters` maps
 // each citation as written to its HTML; `singles` and `entries` map keys to a
 // one-work citation and to the full reference; `order` is the reference list.
-export async function formatBibliography({ items, texts, csl, lang, nocite = [], deckDir = '.' }) {
+export async function formatBibliography({ items, texts, csl, lang, fallbackLang = null, nocite = [], deckDir = '.' }) {
   const diagnostics = []
   const byId = new Map(items.map(item => [item.id, item]))
   const result = { ids: [...byId.keys()], clusters: {}, singles: {}, entries: {}, order: [], diagnostics }
@@ -224,11 +225,12 @@ export async function formatBibliography({ items, texts, csl, lang, nocite = [],
   } else if (config.styles.has(styleName)) style = config.styles.get(styleName)
   else diagnostics.push({ severity: 'warning', code: 'citation-style', message: `Unknown citation style "${styleName}" (built in: ${config.styles.list().join(', ')}, or a .csl file); using apa` })
 
-  let locale = pickLocale(lang, config.locales.list())
-  if (!locale) {
-    diagnostics.push({ severity: 'warning', code: 'citation-locale', message: `No citation locale for "${lang}" (available: ${config.locales.list().join(', ')}); using en-US` })
-    locale = 'en-US'
+  const available = config.locales.list()
+  let locale = lang ? pickLocale(lang, available) : null
+  if (!locale && lang) {
+    diagnostics.push({ severity: 'warning', code: 'citation-locale', message: `No citation locale for "${lang}" (available: ${available.join(', ')}); using en-US` })
   }
+  locale ??= (fallbackLang ? pickLocale(fallbackLang, available) : null) ?? 'en-US'
 
   let engine
   try {
@@ -292,6 +294,7 @@ export async function resolveBibliography(deckPath, source, { sample = false } =
   const loaded = await loadBibliography(files, { sample })
   const formatted = await formatBibliography({
     items: loaded.items, texts: deckTexts(source), csl: deckConfig.csl, lang: deckConfig.lang,
+    fallbackLang: languageOfFile(basename(deckPath))?.lang ?? null,
     nocite: deckConfig.nocite ?? [], deckDir: dirname(resolve(deckPath)),
   })
   return { ...formatted, diagnostics: [...loaded.diagnostics, ...formatted.diagnostics], files, style: styleFile(deckPath, deckConfig) }

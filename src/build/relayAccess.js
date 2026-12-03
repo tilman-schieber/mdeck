@@ -2,7 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { shareable, resourceKey } from './tunnelClient.js'
-import { collectLocalAssetRefs } from './slidesPlugin.js'
+import { collectLocalAssetRefs, deckLanguages } from './slidesPlugin.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { sessionCode } from '../live/code.js'
 import { expandedSource } from './include.js'
@@ -20,10 +20,14 @@ export function createRelayAccess(server, slidesPath) {
   const knownFiles = new Map()
   let knownSource = null
   return async (address, method) => {
-    let source
-    // The deck as shown, so the pictures of included slides can be reached too.
-    try { source = expandedSource(slidesPath) } catch { return false }
-    if (source !== knownSource) { knownFiles.clear(); knownSource = source }
+    let source, allSources
+    // The deck as shown, and its other languages, so their pictures can be reached too.
+    try {
+      source = expandedSource(slidesPath)
+      const others = deckLanguages(slidesPath).filter(({ file }) => file !== resolve(slidesPath)).map(({ file }) => expandedSource(file))
+      allSources = [source, ...others].join('\n---\n')
+    } catch { return false }
+    if (allSources !== knownSource) { knownFiles.clear(); knownSource = allSources }
     const resources = new Set(bootstrap.map(path => resourceKey(at(path))))
     const files = new Map()
     const addFile = (file, address) => {
@@ -63,7 +67,7 @@ export function createRelayAccess(server, slidesPath) {
     addFile(resolve(root, 'main.jsx'), at('main.jsx'))
     addFile(resolve(root, 'index.html'), at('index.html'))
     addFile(fileURLToPath(new URL('../client/client.mjs', import.meta.resolve('vite'))), at('@vite/client'))
-    for (const ref of collectLocalAssetRefs(source)) {
+    for (const ref of collectLocalAssetRefs(allSources)) {
       // Root-relative assets belong to the deck's public directory.
       const file = resolve(dirname(slidesPath), ref.replace(/^\//, ''))
       const path = ref.replace(/^\.\//, '').replace(/^\//, '')

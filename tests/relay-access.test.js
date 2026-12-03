@@ -35,4 +35,12 @@ test('relay access follows the entry graph and assets, protects symlinks and rej
   assert.equal(await allow(base + 'main.jsx', 'GET'), false)
   assert.equal(await allow(base + 'index.html', 'GET'), false)
   assert.equal(await allow(base, 'GET'), true)
+
+  // Sibling language decks share their local pictures through the relay too.
+  const en = resolve(deckDir, 'talk.en.md'), de = resolve(deckDir, 'talk.de.md')
+  writeFileSync(en, '# EN\n')
+  writeFileSync(de, '# DE\n\n![](./de-only.svg)\n')
+  writeFileSync(resolve(deckDir, 'de-only.svg'), '<svg/>')
+  const allowMulti = createRelayAccess({ config: { base, root: runtime }, environments: { client: { moduleGraph: graph } } }, en)
+  assert.equal(await allowMulti(base + 'de-only.svg', 'GET'), true)
 })

@@ -555,7 +555,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
       }
       if (id === RESOLVED_SVGS_ID) {
         watchDeck(this)
-        const svgs = Object.assign({}, ...otherLanguages().map(({ file }) => themedSvgs(abs, sourceFor(expand(file, readFileSync(file, 'utf-8')).source))), themedSvgs(abs, sourceFor(readDeck())))
+        const svgs = Object.assign({}, ...otherLanguages().map(({ file }) => themedSvgs(file, sourceFor(expand(file, readFileSync(file, 'utf-8')).source))), themedSvgs(abs, sourceFor(readDeck())))
         for (const { file } of Object.values(svgs)) this.addWatchFile(file)
         return `export default ${JSON.stringify(Object.fromEntries(Object.entries(svgs).map(([ref, { markup }]) => [ref, markup])))}`
       }
@@ -564,11 +564,20 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
       if (id === RESOLVED_BIB_ID) {
         watchDeck(this)
         const data = bibliography => bibliography && { ids: bibliography.ids, clusters: bibliography.clusters, singles: bibliography.singles, entries: bibliography.entries, order: bibliography.order }
-        return Promise.all([resolveBibliography(abs, sourceFor(readDeck()), { sample: serving }), serving ? sampleBibliography() : null]).then(([bibliography, sample]) => {
-          bibFiles = bibliography ? [...bibliography.files, bibliography.style].filter(Boolean) : []
+        const others = otherLanguages()
+        return Promise.all([
+          resolveBibliography(abs, sourceFor(readDeck()), { sample: serving }),
+          serving ? sampleBibliography() : null,
+          ...others.map(({ lang, file }) => resolveBibliography(file, sourceFor(expand(file, readFileSync(file, 'utf-8')).source), { sample: serving }).then(bib => [lang, bib])),
+        ]).then(([bibliography, sample, ...otherBibs]) => {
+          const allBibs = [bibliography, ...otherBibs.map(([, bib]) => bib)].filter(Boolean)
+          bibFiles = [...new Set(allBibs.flatMap(bib => [...bib.files, bib.style]).filter(Boolean))]
           for (const file of bibFiles) if (existsSync(file)) this.addWatchFile(file)
           if (bibliography?.diagnostics.length) this.warn(bibliography.diagnostics.map(d => d.message).join('\n'))
-          return `export default ${JSON.stringify(data(bibliography))}\nexport const sample = ${JSON.stringify(data(sample))}`
+          const byLanguage = others.length && fileLanguage
+            ? Object.fromEntries([[fileLanguage, data(bibliography)], ...otherBibs.map(([lang, bib]) => [lang, data(bib)])])
+            : {}
+          return `export default ${JSON.stringify(data(bibliography))}\nexport const sample = ${JSON.stringify(data(sample))}\nexport const languages = ${JSON.stringify(byLanguage)}`
         })
       }
       if (id === RESOLVED_EXTENSIONS_ID) {
@@ -629,7 +638,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
         return []
       }
       if (languageWatch.includes(changed)) {
-        invalidate(server, [RESOLVED_ID])
+        invalidate(server, [RESOLVED_ID, RESOLVED_SVGS_ID, RESOLVED_BIB_ID, RESOLVED_DATA_ID])
         if (!editor) server.ws.send({ type: 'full-reload' })
         return []
       }

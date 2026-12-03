@@ -1,5 +1,6 @@
-import initial, { sample as initialSample } from 'virtual:bibliography'
+import initial, { sample as initialSample, languages as initialLanguages } from 'virtual:bibliography'
 import { scanCitations } from '../core/citations.js'
+import { deckLanguage } from '../core/labels.js'
 import { SAMPLE_REFERENCES_FILE } from '../editor/sampleDeck.js'
 import '../components/citation.css'
 
@@ -7,13 +8,15 @@ import '../components/citation.css'
 // null without a `bibliography`. The editor receives new ones as the deck or
 // its reference file changes.
 let bibliography = initial
+let byLanguage = initialLanguages ?? {}
 // The sample deck's, on the dev and edit servers (the design page shows it).
 let sample = initialSample ?? null
 let showsSample = false
 const listeners = new Set()
 
-// The references of the deck on screen: the sample deck's for the sample.
-export const currentBibliography = () => showsSample && sample ? sample : bibliography
+// The references of the deck on screen: the sample deck's for the sample, or
+// the active language's when a multilingual talk is switched with L.
+export const currentBibliography = () => showsSample && sample ? sample : (byLanguage[deckLanguage()] ?? bibliography)
 export function bibliographyOf(deckConfig) {
   showsSample = [deckConfig?.bibliography].flat().includes(SAMPLE_REFERENCES_FILE)
   return currentBibliography()
@@ -27,6 +30,7 @@ if (import.meta.hot) {
   import.meta.hot.accept('virtual:bibliography', next => {
     if (!next) return
     bibliography = next.default
+    byLanguage = next.languages ?? {}
     sample = next.sample ?? null
     for (const listener of listeners) listener(currentBibliography())
   })
