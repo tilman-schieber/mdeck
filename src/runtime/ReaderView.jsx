@@ -24,7 +24,7 @@ const lookKey = deckConfig => `mdeck-reader-look:${deckConfig.meta?.title ?? loc
 
 // The reader's choices: light or dark ('' for the deck's own), and whether
 // the drawings show.
-function restoreLook(deckConfig) {
+export function restoreLook(deckConfig) {
   let stored = null
   try { stored = JSON.parse(localStorage.getItem(lookKey(deckConfig)) ?? 'null') } catch {}
   return { appearance: ['light', 'dark'].includes(stored?.appearance) ? stored.appearance : '', drawings: stored?.drawings !== false }
@@ -89,7 +89,9 @@ export function ReaderView({ deck, deckConfig, mode: startMode = 'slides', langu
   // Notes stay private unless the deck opts in; a file may carry them for the presenter.
   const showNotes = deckConfig.reader?.notes === true && slides.some(slide => slide.meta.notes)
 
+  const themeMounted = useRef(false)
   useEffect(() => {
+    if (!themeMounted.current) { themeMounted.current = true; return }
     loadTheme({ ...deckConfig, appearance: shown }).catch(error => console.warn(error.message))
   }, [appearance])
   useEffect(() => {
@@ -176,7 +178,7 @@ export function ReaderView({ deck, deckConfig, mode: startMode = 'slides', langu
 
   return <div class={`reader-view${drawings ? '' : ' is-ink-hidden'}`}>
     <header class="reader-top">
-      <button class="reader-btn reader-nav-toggle" onClick={() => setNavOpen(open => !open)} aria-label={t('reader.outline')}><ReaderIcon name="menu" /></button>
+      <button type="button" class="reader-btn reader-nav-toggle" onClick={() => setNavOpen(open => !open)} aria-label={t('reader.outline')} aria-expanded={navOpen} aria-controls="reader-nav"><ReaderIcon name="menu" /></button>
       <h1>{meta.title ?? t('reader.untitled')}</h1>
       {metaLine && <span class="reader-meta">{metaLine}</span>}
       <span class="reader-spacer" />
@@ -194,11 +196,13 @@ export function ReaderView({ deck, deckConfig, mode: startMode = 'slides', langu
       <a class="reader-btn" href={`?view=deck${languages.length > 1 && language ? `&lang=${encodeURIComponent(language)}` : ''}#${encodeURIComponent(slides[index]?.id ?? String(index + 1))}`}><ReaderIcon name="present" /><span class="label-text">{t('reader.present')}</span></a>
     </header>
     <div class="reader-main">
-      <nav class={`reader-nav${navOpen ? ' is-open' : ''}`} aria-label={t('reader.slides')}>
+      <nav id="reader-nav" class={`reader-nav${navOpen ? ' is-open' : ''}`} aria-label={t('reader.slides')}>
         <ol>
-          {outline.map(item => <li key={item.index} class={`${item.index === index ? 'is-current' : ''}${item.chapter ? ' is-chapter' : ''}`} onClick={() => goTo(item.index)}>
-            <span class="reader-num">{String(item.index + 1).padStart(2, '0')}</span>
-            <span class="reader-title">{item.chapter && item.part && <span class="reader-part">{item.part}</span>}{item.title}</span>
+          {outline.map(item => <li key={item.index} class={`${item.index === index ? 'is-current' : ''}${item.chapter ? ' is-chapter' : ''}`}>
+            <button type="button" class="reader-nav-item" aria-current={item.index === index ? 'step' : undefined} onClick={() => goTo(item.index)}>
+              <span class="reader-num">{String(item.index + 1).padStart(2, '0')}</span>
+              <span class="reader-title">{item.chapter && item.part && <span class="reader-part">{item.part}</span>}{item.title}</span>
+            </button>
           </li>)}
         </ol>
       </nav>

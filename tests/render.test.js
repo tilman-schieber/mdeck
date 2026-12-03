@@ -124,3 +124,10 @@ test('code fence info strings escape the language and ignore key=value metadata'
   assert.doesNotMatch(html, /title=/)
   assert.match(html, /<codeblock lang="&quot;bad&quot;">x<\/codeblock>/)
 })
+
+test('reader view outline items are buttons with aria-current and toggle reports aria-expanded', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = readFileSync('src/runtime/ReaderView.jsx', 'utf8')
+  assert.match(source, /<button type="button" class="reader-nav-item" aria-current=/)
+  assert.match(source, /aria-expanded=\{navOpen\} aria-controls="reader-nav"/)
+})

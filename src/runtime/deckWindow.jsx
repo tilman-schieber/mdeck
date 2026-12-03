@@ -8,7 +8,7 @@ import { parseSlides, shownSlides } from '../core/parseSlides'
 import { validateDeck } from '../core/validateDeck'
 import { loadTheme, setExtensionOverrides } from './themeLoader'
 import { createEditorBridge } from './editorBridge.js'
-import { ReaderView } from './ReaderView.jsx'
+import { ReaderView, restoreLook } from './ReaderView.jsx'
 import { createOrder } from './syncOrder.js'
 import { attachInk, watchInk } from './ink/attach.js'
 import { aliasSlide, resolveSlideId } from './ink/store.js'
@@ -236,16 +236,21 @@ export async function startDeck({ url, parsed, deckConfig, editorMode, audienceM
 
   if (readerMode) {
     document.body.style.margin = '0'
-    await loadTheme(deckConfig)
+    const loadReaderTheme = config => {
+      const stored = restoreLook(config).appearance
+      return loadTheme(stored ? { ...config, appearance: stored } : config)
+    }
+    await loadReaderTheme(deckConfig)
     // A deck in several languages offers them; the reader stays on the slide
     // and in the way of reading, and the address names the language.
-    const show = (config, mode) => render(<ReaderView key={deckLang ?? ''} deck={parsed} deckConfig={config} mode={mode} languages={LANGUAGES} language={deckLang} onLanguage={(lang, at) => {
+    const show = (config, mode) => render(<ReaderView key={deckLang ?? ''} deck={parsed} deckConfig={config} mode={mode} languages={LANGUAGES} language={deckLang} onLanguage={async (lang, at) => {
       const config = readLanguage(lang)
       if (!config) return
+      await loadReaderTheme(config)
       const address = new URL(location.href)
       address.searchParams.set('lang', lang)
       address.hash = encodeURIComponent(parsed.slides[at.index]?.id ?? String(at.index + 1))
-      history.replaceState(null, '', address)
+      try { history.replaceState(null, '', address) } catch {}
       show(config, at.mode)
     }} />, document.body)
     show(deckConfig)
