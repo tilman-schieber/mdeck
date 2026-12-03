@@ -18,6 +18,7 @@ src/
   runtime/           Browser app: deck stage, presenter, reader and editor preview
   editor/            Browser editor for decks, palettes, themes and layouts
   components/        Built-in interactive content, including the poll
+  dataviews/         Shared API for built-in and deck-local data views
   live/              Audience rooms: server, `mdeck/live` client, answer-page lookup, and the
                      server's relay for `--server` (tunnel.js; its other end is build/tunnelClient.js)
   home/              Launch page that `mdeck run` opens
@@ -28,7 +29,7 @@ src/
   paths.js           Locations of installed framework resources
 assets/
   base.css           Shared slide CSS every theme builds on
-  extensions/        Built-in layouts, themes, and palettes (extension.toml each)
+  extensions/        Built-in layouts, themes, palettes, and dataviews (extension.toml each)
   logo/              Mark, wordmark and avatar
 docs/
   site/              Documentation website and beginner guides
@@ -46,7 +47,8 @@ skills/              Distributable slide-authoring instructions
 npm test                 # unit and integration tests
 npm run test:browser     # real-Chrome check, also run in CI (set MDECK_CHROME if needed)
 npm run test:themes      # every theme, light and dark, on every layout: fit, cut-off text, contrast (CI)
-npm run test:server       # `mdeck run --server` through a local server, with Chrome as the iPad
+npm run test:server      # `mdeck run --server` through a local server, with Chrome as the iPad
+npm run test:docs        # builds the documentation site and checks its live preview (CI)
 npm run playground       # scratch deck with hot reload
 npm run docs:build       # build the documentation site into docs/site/dist
 node bin/mdeck.js ...    # run the CLI from the checkout

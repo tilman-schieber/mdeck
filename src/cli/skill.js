@@ -1,6 +1,5 @@
-// Installs the slide-writing skill for different AI coding assistants. The
-// SKILL.md follows the Agent Skills format; adapters wrap the same body for
-// tools that use their own file conventions.
+// Installs the slide-writing skill for different AI coding assistants using
+// the Agent Skills SKILL.md format.
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { homedir } from 'node:os'
@@ -17,16 +16,13 @@ export function readSkill(file = SKILL_FILE) {
   return { text, frontmatter, body, description }
 }
 
-const toml = value => `"""${value.replace(/\\/g, '\\\\').replace(/"""/g, '\\"\\"\\"')}"""`
-
-// Each target: where the file goes (personal home or the current project) and
-// how the shared body is wrapped.
+// Each target: where SKILL.md goes in personal home or the current project.
 export const TARGETS = {
   claude: { title: 'Claude Code', scope: 'home', path: '.claude/skills/write-slides/SKILL.md', projectPath: '.claude/skills/write-slides/SKILL.md', render: skill => skill.text },
   codex: { title: 'OpenAI Codex', scope: 'home', path: '.codex/skills/write-slides/SKILL.md', projectPath: '.codex/skills/write-slides/SKILL.md', render: skill => skill.text },
-  cursor: { title: 'Cursor', scope: 'project', projectPath: '.cursor/rules/write-slides.mdc', render: skill => `---\ndescription: ${skill.description}\nglobs:\nalwaysApply: false\n---\n\n${skill.body}` },
-  copilot: { title: 'GitHub Copilot', scope: 'project', projectPath: '.github/prompts/write-slides.prompt.md', render: skill => `---\nmode: agent\ndescription: ${skill.description}\n---\n\n${skill.body}` },
-  gemini: { title: 'Gemini CLI', scope: 'project', projectPath: '.gemini/commands/write-slides.toml', render: skill => `description = "${skill.description.replace(/"/g, '\\"')}"\nprompt = ${toml(skill.body + '\n\nRequest: {{args}}\n')}\n` },
+  cursor: { title: 'Cursor', scope: 'home', path: '.cursor/skills/write-slides/SKILL.md', projectPath: '.cursor/skills/write-slides/SKILL.md', render: skill => skill.text },
+  copilot: { title: 'GitHub Copilot', scope: 'home', path: '.copilot/skills/write-slides/SKILL.md', projectPath: '.github/skills/write-slides/SKILL.md', render: skill => skill.text },
+  gemini: { title: 'Gemini CLI', scope: 'home', path: '.gemini/skills/write-slides/SKILL.md', projectPath: '.gemini/skills/write-slides/SKILL.md', render: skill => skill.text },
 }
 
 export function installSkill(target, { project = false, cwd = process.cwd(), home = homedir(), skill = readSkill() } = {}) {

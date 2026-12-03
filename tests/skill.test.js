@@ -14,22 +14,17 @@ test('the skill follows the Agent Skills format and has no tool-specific placeho
   assert.ok(skill.body.includes('mdeck check'))
 })
 
-test('every assistant gets the same instructions in its own file', () => {
+test('every assistant gets the same Agent Skills SKILL.md in its own folder', () => {
   const home = mkdtempSync(resolve(tmpdir(), 'mdeck-home-'))
   const cwd = mkdtempSync(resolve(tmpdir(), 'mdeck-project-'))
   const skill = readSkill()
   const results = Object.keys(TARGETS).map(target => installSkill(target, { home, cwd, skill }))
-  assert.deepEqual(results.map(r => [r.target, r.scope]), [['claude', 'home'], ['codex', 'home'], ['cursor', 'project'], ['copilot', 'project'], ['gemini', 'project']])
+  assert.deepEqual(results.map(r => [r.target, r.scope]), [['claude', 'home'], ['codex', 'home'], ['cursor', 'home'], ['copilot', 'home'], ['gemini', 'home']])
   for (const result of results) {
-    const text = readFileSync(result.file, 'utf8')
-    assert.ok(text.includes('## 2. Quick reference'), result.target)
-    assert.ok(text.includes(skill.description), result.target)
+    assert.equal(readFileSync(result.file, 'utf8'), skill.text, result.target)
   }
-  assert.equal(readFileSync(results[0].file, 'utf8'), skill.text)
-  assert.match(readFileSync(results[2].file, 'utf8'), /^---\ndescription: .*\nglobs:\nalwaysApply: false\n---/)
-  assert.match(readFileSync(results[3].file, 'utf8'), /^---\nmode: agent/)
-  assert.match(readFileSync(results[4].file, 'utf8'), /^description = ".*"\nprompt = """/)
-  assert.match(readFileSync(results[4].file, 'utf8'), /\{\{args\}\}/)
   assert.equal(installSkill('claude', { home, cwd, skill, project: true }).file, resolve(cwd, '.claude/skills/write-slides/SKILL.md'))
+  assert.equal(installSkill('copilot', { home, cwd, skill, project: true }).file, resolve(cwd, '.github/skills/write-slides/SKILL.md'))
+  assert.equal(installSkill('gemini', { home, cwd, skill, project: true }).file, resolve(cwd, '.gemini/skills/write-slides/SKILL.md'))
   assert.throws(() => installSkill('vim', { home, cwd, skill }), /Unknown assistant/)
 })

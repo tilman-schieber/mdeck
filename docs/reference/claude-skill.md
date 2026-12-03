@@ -12,9 +12,8 @@ deck can use (including designs kept in the deck's `extensions/` folder),
 writes the file, and runs `mdeck check` on the result.
 
 The skill is written in the [Agent Skills](https://agentskills.io) format, a
-`SKILL.md` file that Claude Code, OpenAI Codex and other assistants read
-directly. For tools with their own conventions, `mdeck skill` writes the same
-instructions in their format.
+`SKILL.md` file that Claude Code, OpenAI Codex, Cursor, GitHub Copilot and
+Gemini CLI read directly.
 
 ## Install it
 
@@ -22,9 +21,9 @@ instructions in their format.
 mdeck skill                        # list the supported assistants
 mdeck skill --install claude       # Claude Code, personal (~/.claude/skills/)
 mdeck skill --install codex        # OpenAI Codex, personal (~/.codex/skills/)
-mdeck skill --install cursor       # Cursor rule in this project (.cursor/rules/)
-mdeck skill --install copilot      # GitHub Copilot prompt file (.github/prompts/)
-mdeck skill --install gemini       # Gemini CLI command (.gemini/commands/)
+mdeck skill --install cursor       # Cursor, personal (~/.cursor/skills/)
+mdeck skill --install copilot      # GitHub Copilot, personal (~/.copilot/skills/)
+mdeck skill --install gemini       # Gemini CLI, personal (~/.gemini/skills/)
 mdeck skill --install claude codex --project   # into this project instead of your home folder
 mdeck skill --print                # the skill as text, for any other tool
 ```
