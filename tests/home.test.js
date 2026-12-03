@@ -89,7 +89,7 @@ test('requests from other hosts or pages are refused', async () => {
 // Calls the launch page API for a deck, as a browser at `host` would.
 const infoFor = (deck, options, host = 'localhost:5173') => new Promise(done => homeMiddleware(deck, options)({ url: '/info', method: 'GET', headers: { host } }, { setHeader() {}, writeHead() {}, end: body => done(JSON.parse(body)) }, () => {}))
 
-test('a deck with its own server shows its health, the join link and the key', async () => {
+test('a deck with its own server shows its health and join link without exposing the key', async () => {
   const liveDeck = resolve(dir, 'live.md')
   writeFileSync(liveDeck, '---\ntheme: neue\nmeta:\n  title: Live talk\nserver: https://example.org/live/\n---\n\n---\n# Q\n\n<poll room="q" options="a|b" />\n')
   const asked = []
@@ -99,7 +99,7 @@ test('a deck with its own server shows its health, the join link and the key', a
   assert.equal(live.server, 'https://example.org/live/')
   assert.equal(live.reachable, true)
   assert.equal(live.keyAccepted, true)
-  assert.equal(live.key, 's3cret')
+  assert.equal(live.key, undefined, 'MDECK_SERVER_KEY stays in the Node process')
   assert.match(live.code, /^\d{6}$/)
   assert.equal(live.joinUrl, `https://example.org/live/${live.code}`)
 })
@@ -123,7 +123,7 @@ test("a deck with polls and no server setting uses the dev server's, on the netw
   assert.equal(local.live.server, null)
   assert.equal(local.live.joinUrl, null, 'phones cannot reach this computer')
   assert.equal(local.live.localJoinUrl, `http://deck.localhost:7777/__mdeck/live/${local.live.code}`, 'the address the page was opened with')
-  assert.equal(local.live.key, null)
+  assert.equal(local.live.key, undefined)
   const shared = await infoFor(plain, { urls: () => ({ local: ['http://localhost:4104/'], network: ['http://192.168.1.20:4104/'] }) })
   assert.equal(shared.live.joinUrl, `http://192.168.1.20:4104/__mdeck/live/${shared.live.code}`)
   const none = resolve(dir, 'no-polls.md')

@@ -148,8 +148,7 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
   }
 
   // Decks with activities or reactions, or with a server of their own, get this
-  // section: the server and its health, the join link phones open and,
-  // for a server of their own, the presenter code.
+  // section: the server and its health, and the join link phones open.
   async function live(config, source, { local, network }) {
     const address = serverAddress ?? config.server
     const settings = { server: address }
@@ -162,7 +161,6 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
       server: own ? settings.server : null,
       code,
       ...(own ? withVersion(await liveStatus(settings, { key: serverKey, fetch: get })) : { reachable: true }),
-      key: own ? serverKey : null,
       joinUrl,
       localJoinUrl: joinUrl ?? (local[0] ? builtIn(local[0]) : null),
     }

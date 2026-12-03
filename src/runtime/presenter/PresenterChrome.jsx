@@ -107,7 +107,7 @@ function Polls({ live, recheck }) {
   const copy = () => navigator.clipboard?.writeText(live.joinUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => {})
   const problem = live.server && !live.reachable ? 'Poll server not answering.'
     : !live.joinUrl ? <>Phones can’t reach this computer: use <code>--network</code>.</>
-    : live.server && live.key && !live.keyAccepted ? 'Poll server refuses the key.'
+    : live.server && live.keyAccepted === false ? 'Poll server refuses the key.'
     : null
   // A server on an older mdeck answers, but lacks what is new (reactions came with 3.12).
   const outdated = !problem && live.server && live.serverOutdated
