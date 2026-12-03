@@ -45,7 +45,7 @@ function head(response, status, headers) {
   try { response.writeHead(status, headers); return true } catch { text(response, 502, 'The presenter\'s computer sent a bad answer'); return false }
 }
 
-export function createTunnels({ key = null, guard = null, bodyLimit = 2 * MB, maxTunnels = 50, maxPending = 128, requestTimeoutMs = 60000, pingMs = 25000 } = {}) {
+export function createTunnels({ key = null, guard = null, bodyLimit = 2 * MB, maxTunnels = 50, maxPending = 128, maxPeers = 64, requestTimeoutMs = 60000, pingMs = 25000 } = {}) {
   const tunnels = new Map()
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 16 * MB, handleProtocols: protocols => [...protocols][0] ?? false })
 
@@ -125,17 +125,31 @@ export function createTunnels({ key = null, guard = null, bodyLimit = 2 * MB, ma
       const tunnel = tunnels.get(match[1])
       if (!tunnel) { text(response, 404, 'This presentation is not shared right now. Start it again with mdeck run --server.'); return true }
       if (tunnel.pending.size >= maxPending) { text(response, 503, 'Too many requests at once'); return true }
+      if (Number(request.headers['content-length']) > bodyLimit) {
+        response.setHeader('Connection', 'close')
+        text(response, 413, 'Request body too large')
+        response.once('finish', () => request.destroy())
+        return true
+      }
       const id = tunnel.next++
       const chunks = []
       let size = 0
       let over = false
       request.on('data', chunk => {
+        if (over) return
         size += chunk.length
-        if (size > bodyLimit) { over = true; return }
+        if (size > bodyLimit) {
+          over = true
+          chunks.length = 0
+          response.setHeader('Connection', 'close')
+          text(response, 413, 'Request body too large')
+          response.once('finish', () => request.destroy())
+          return
+        }
         chunks.push(chunk)
       })
       request.on('end', () => {
-        if (over) return text(response, 413, 'Request body too large')
+        if (over) return
         if (tunnel.socket.readyState !== tunnel.socket.OPEN) return text(response, 502, 'The presenter\'s computer went away')
         tunnel.pending.set(id, response)
         const timer = setTimeout(() => { if (!response.headersSent) { text(response, 504, 'The presenter\'s computer did not answer in time'); tunnel.pending.delete(id); tunnel.send({ t: 'abort', id }) } }, requestTimeoutMs)
@@ -167,7 +181,10 @@ export function createTunnels({ key = null, guard = null, bodyLimit = 2 * MB, ma
       if (!match) return false
       const tunnel = key ? tunnels.get(match[1]) : null
       if (!tunnel) { refuse(404, 'Not Found'); return true }
+      if (match[2] && match[2] !== '/') { refuse(403, 'Forbidden'); return true }
       const protocols = String(request.headers['sec-websocket-protocol'] ?? '').split(',').map(item => item.trim()).filter(Boolean)
+      if (!protocols.every(item => /^vite-/.test(item))) { refuse(403, 'Forbidden'); return true }
+      if (tunnel.peers.size >= maxPeers) { refuse(503, 'Service Unavailable'); return true }
       sockets.handleUpgrade(request, socket, head, ws => {
         const id = tunnel.next++
         tunnel.peers.set(id, ws)

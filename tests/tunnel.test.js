@@ -254,6 +254,33 @@ test('the reload channel of the dev server is passed through, and only that', as
   assert.notEqual(await closed, 1000)
 })
 
+test('oversized tunnel uploads are answered with 413 at once and peer WebSockets are bounded', async t => {
+  const { createTunnels } = await import('../src/live/tunnel.js')
+  const tunnels = createTunnels({ key: KEY, bodyLimit: 64, maxPeers: 1 })
+  const relay = http.createServer((req, res) => { if (!tunnels.handleRequest(req, res)) { res.writeHead(404); res.end() } })
+  relay.on('upgrade', (req, sock, head) => { if (!tunnels.handleUpgrade(req, sock, head)) sock.destroy() })
+  await new Promise(done => relay.listen(0, '127.0.0.1', done))
+  const port = relay.address().port
+  const id = newTunnelId()
+  const laptop = new WebSocket(`ws://127.0.0.1:${port}/tunnel/${id}`, { headers: { Authorization: `Bearer ${KEY}` } })
+  await new Promise((done, fail) => { laptop.once('open', done); laptop.once('error', fail) })
+  t.after(() => { laptop.terminate(); tunnels.close(); relay.closeAllConnections(); relay.close() })
+
+  const status = await new Promise((done, fail) => {
+    const upload = http.request({ host: '127.0.0.1', port, path: `/t/${id}/__mdeck/ink/ops`, method: 'POST' }, res => { done(res.statusCode); res.resume() })
+    upload.on('error', fail)
+    upload.write('x'.repeat(128))
+  })
+  assert.equal(status, 413, 'answered before the stream finishes')
+
+  const first = new WebSocket(`ws://127.0.0.1:${port}/t/${id}/`, 'vite-hmr')
+  await new Promise((done, fail) => { first.once('open', done); first.once('error', fail) })
+  const second = new WebSocket(`ws://127.0.0.1:${port}/t/${id}/`, 'vite-hmr')
+  const refusedStatus = await new Promise(done => second.once('unexpected-response', (_req, res) => { res.resume(); done(res.statusCode) }))
+  assert.equal(refusedStatus, 503, 'extra WebSocket peers are refused')
+  first.close()
+})
+
 test('the relay reaches the dev server on the loopback address it listens on', () => {
   assert.equal(loopbackUrl('http://localhost:5173/t/abc/', { address: '127.0.0.1', family: 'IPv4', port: 5173 }), 'http://127.0.0.1:5173/t/abc/')
   assert.equal(loopbackUrl('http://localhost:5173/t/abc/', { address: '::1', family: 'IPv6', port: 5173 }), 'http://[::1]:5173/t/abc/')

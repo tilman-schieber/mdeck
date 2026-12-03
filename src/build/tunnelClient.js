@@ -89,10 +89,18 @@ export function startTunnel({ server, key, id, target, base, resources = new Set
   const push = () => send({ t: 'tokens', tokens: tokens(), session: session() })
   const refuse = (id, status, message) => send({ t: 'err', id, status, message })
 
-  function pace(res) {
-    if (!socket || socket.bufferedAmount < 8 * 1024 * 1024) return
+  function pace(res, state) {
+    if (state.pacing || !socket || socket.bufferedAmount < 8 * 1024 * 1024) return
+    state.pacing = true
     res.pause()
-    const poll = setInterval(() => { if (!socket || socket.bufferedAmount < 1024 * 1024) { clearInterval(poll); res.resume() } }, 20)
+    const poll = setInterval(() => {
+      if (!socket || res.destroyed || socket.bufferedAmount < 1024 * 1024) {
+        clearInterval(poll)
+        state.pacing = false
+        if (!res.destroyed) res.resume()
+      }
+    }, 20)
+    res.once('close', () => clearInterval(poll))
   }
 
   async function onRequest({ id, method, path, headers = {}, body }) {
@@ -103,11 +111,12 @@ export function startTunnel({ server, key, id, target, base, resources = new Set
       return refuse(id, 403, 'This address is not shared')
     }
     const outgoing = { ...headers, host: local.host, [TUNNEL_MARK]: '1' }
+    const pacingState = { pacing: false }
     const request = http.request({ hostname: local.hostname.replace(/^\[|\]$/g, ''), port: local.port, method, path: url.pathname + url.search, headers: outgoing }, res => {
       send({ t: 'head', id, status: res.statusCode, headers: res.headers })
       res.on('data', chunk => {
         for (let at = 0; at < chunk.length; at += CHUNK) send({ t: 'data', id, b: chunk.subarray(at, at + CHUNK).toString('base64') })
-        pace(res)
+        pace(res, pacingState)
       })
       res.on('end', () => { requests.delete(id); send({ t: 'end', id }) })
       res.on('error', () => { requests.delete(id); refuse(id, 502, 'The local server stopped answering') })
