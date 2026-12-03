@@ -79,7 +79,7 @@ export function reduce(state, action) {
       return { ...state, source: state.conflict.source, savedSource: state.conflict.source, hash: state.conflict.hash, deck, diagnostics, selectedIndex: clamp(state.selectedIndex, deck), history: { past: [...state.history.past, entry].slice(-HISTORY_LIMIT), future: [] }, conflict: null, status: 'saved' }
     }
     case 'externalChange': {
-      if (action.hash === state.hash) return state
+      if (action.hash === state.hash || action.source === state.savedSource) return state
       if (state.status !== 'saved') return reduce(state, { type: 'conflict', source: action.source, hash: action.hash })
       const { deck, diagnostics } = derive(action.source, state.manifests)
       const entry = { source: state.source, selectedIndex: state.selectedIndex, group: null, time: 0 }

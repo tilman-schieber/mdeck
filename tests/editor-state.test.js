@@ -131,13 +131,19 @@ test('flushing passes options to the save and sends text pushed during a save ri
   queue.push('a')
   const first = queue.flush(); await new Promise(r => setImmediate(r))
   assert.deepEqual(saves, [{ source: 'a', base: 'h0', options: undefined }])
+  assert.equal(queue.saving(), 'a', 'exposes the text currently being saved')
+  let settled = false
+  queue.waitForIdle().then(() => { settled = true })
+  assert.equal(settled, false)
   queue.push('ab')
   const second = queue.flush({ keepalive: true }); await new Promise(r => setImmediate(r))
   assert.equal(saves.length, 1, 'one save at a time')
   release(); await first; await new Promise(r => setImmediate(r))
+  assert.equal(settled, true, 'waitForIdle resolves once the in-flight save settles')
   assert.deepEqual(saves.at(-1), { source: 'ab', base: 'h(a)', options: { keepalive: true } }, 'the newer text follows at once, with the options')
   release(); await second
   assert.equal(queue.pending(), false)
+  assert.equal(queue.saving(), null)
 })
 
 test('a retried save keeps the error on show until it succeeds', () => {

@@ -6,6 +6,7 @@ const RETRY_MAX = 5000
 export function createSaveQueue({ save, delay = 400, setTimeout = globalThis.setTimeout.bind(globalThis), clearTimeout = globalThis.clearTimeout.bind(globalThis), onSaving = () => {}, onSaved = () => {}, onConflict = () => {}, onError = () => {} }) {
   let base = null
   let latest = null
+  let savingSource = null
   let timer = null
   let inflight = null
   let paused = false
@@ -32,6 +33,7 @@ export function createSaveQueue({ save, delay = 400, setTimeout = globalThis.set
     if (latest == null || paused || base == null) return Promise.resolve()
     const source = latest
     latest = null
+    savingSource = source
     onSaving()
     inflight = Promise.resolve()
       .then(() => save(source, base, options))
@@ -41,7 +43,7 @@ export function createSaveQueue({ save, delay = 400, setTimeout = globalThis.set
         if (error?.conflict) { paused = true; onConflict(error) }
         else { retryDelay = Math.min(retryDelay * 2, RETRY_MAX); onError(error); schedule(retryDelay) }
       })
-      .finally(() => { inflight = null; if (latest != null && !paused && !timer) push(latest) })
+      .finally(() => { savingSource = null; inflight = null; if (latest != null && !paused && !timer) push(latest) })
     return inflight
   }
 
@@ -50,6 +52,9 @@ export function createSaveQueue({ save, delay = 400, setTimeout = globalThis.set
     flush,
     setBase(hash) { base = hash },
     base: () => base,
+    saving: () => savingSource,
+    waitForIdle: () => inflight ?? Promise.resolve(),
+    pause() { paused = true; clearTimeout(timer); timer = null },
     // After a conflict: overwrite keeps the local text and saves it over the disk version.
     overwrite(hash) { base = hash; paused = false; return flush() },
     // Reload drops the local text in favour of the disk version.

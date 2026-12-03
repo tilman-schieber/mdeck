@@ -38,10 +38,13 @@ export function useDeckDocument({ isLive = () => false } = {}) {
   useEffect(() => {
     load()
     const offChanged = onServerEvent('mdeck:deck-changed', async ({ hash }) => {
+      await queue.waitForIdle()
       if (hash === stateRef.current.hash || hash === queue.base()) return
       try {
         const payload = await loadDeck()
+        if (payload.hash === stateRef.current.hash || payload.hash === queue.base() || payload.source === queue.saving()) return
         if (stateRef.current.status === 'saved') queue.setBase(payload.hash)
+        else queue.pause()
         dispatch({ type: 'externalChange', source: payload.source, hash: payload.hash })
       } catch {}
     })
