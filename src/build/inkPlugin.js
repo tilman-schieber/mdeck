@@ -18,7 +18,7 @@ import { setSlideMeta } from '../core/editDeck.js'
 import { slideTitle } from '../core/outline.js'
 import { slug } from '../live/code.js'
 import { inkFileFor, normalizeInk, emptyInk, applyOp, serializeInk, isSlideId, isPageId, baseSlideId, pickInk } from '../core/ink.js'
-import { hashSource, isAllowedRequest, send, readJson, BACKUP_DIR } from './editorPlugin.js'
+import { hashSource, isAllowedRequest, send, readJson, backupDeck, BACKUP_DIR } from './editorPlugin.js'
 import { markOwnWrite } from './ownWrites.js'
 import { expandDeck } from './include.js'
 
@@ -64,7 +64,7 @@ function newSlideId(deck, slide, index) {
 export function createInkFile(deckPath, { debounceMs = 300, onChange = () => {} } = {}) {
   const abs = resolve(deckPath)
   const inkPath = inkFileFor(abs)
-  let ink = null, timer = null, backedUp = false
+  let ink = null, timer = null, backedUp = false, deckBackedUp = false
   // Ids given to slides, for devices that still saw the deck from before:
   // { from, to, before } applies only to requests made against `before`.
   const renames = []
@@ -100,6 +100,8 @@ export function createInkFile(deckPath, { debounceMs = 300, onChange = () => {} 
     clearTimeout(timer)
     timer = null
     if (!ink) return
+    // A deck that never kept drawings gets no empty file.
+    if (!Object.keys(ink.slides).length && !Object.keys(ink.rooms ?? {}).length && !Object.keys(ink.pages ?? {}).length && !existsSync(inkPath)) return
     backupOnce()
     const text = serializeInk(ink)
     markOwnWrite(inkPath, text)
@@ -177,6 +179,7 @@ export function createInkFile(deckPath, { debounceMs = 300, onChange = () => {} 
             if (deckHash !== hash) return refuse('The deck changed; reload')
             const id = newSlideId(deck, slide, index)
             renames.push({ from: slideId, to: id, before: hash })
+            if (!deckBackedUp) { backupDeck(abs, source); deckBackedUp = true }
             source = setSlideMeta(deck, slideId, { id })
             markOwnWrite(abs, source)
             writeAtomic(abs, source)
@@ -252,7 +255,7 @@ export function inkPlugin(slidesPath, { authorize } = {}) {
         const renamed = file.deckChanged()
         if (renamed.length) server.ws.send('mdeck:ink', { renamed })
       })
-      server.httpServer?.once('close', () => file.flush())
+      server.httpServer?.once('close', () => file.flushPending())
     },
   }
 }

@@ -2,8 +2,8 @@
 // it only ever writes the one deck path, rejects stale writes with the
 // current content, and tells the editor when the file changed on disk.
 // Before its first write it copies the file into .mdeck-backups/ beside it.
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs'
 import { resolve, basename, dirname, relative } from 'node:path'
 import { loadRegistry, removedBuiltIns, serializeRegistry, userExtensionsDir } from '../extensions/discover.js'
 import { findEntry, installedPackages, keyOf, loadCatalogue, PackageError } from '../extensions/packages.js'
@@ -54,7 +54,14 @@ export function createDeckFile(abs, { backup = true } = {}) {
       const current = read()
       if (base !== current.hash) return { ok: false, conflict: true, ...current }
       if (backup && !backupFile && source !== current.source) backupFile = backupDeck(abs, current.source)
-      writeFileSync(abs, source, 'utf8')
+      const temp = `${abs}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
+      try {
+        writeFileSync(temp, source, 'utf8')
+        renameSync(temp, abs)
+      } catch (error) {
+        rmSync(temp, { force: true })
+        throw error
+      }
       return { ok: true, hash: hashSource(source) }
     },
     get backupFile() { return backupFile },

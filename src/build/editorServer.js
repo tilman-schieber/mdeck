@@ -16,7 +16,7 @@ export function createEditorServer(slidesPath, { port = 5173, strictPort = false
     ...base,
     plugins: [preact(), slidesPlugin(abs, { editor: true }), editorPlugin(abs)],
     publicDir: dirname(abs),
-    server: { ...base.server, host: '127.0.0.1', cors: false, port, strictPort, open: open === true ? '/editor.html' : open || false, watch: { ignored: [`**/${BACKUP_DIR}/**`] } },
+    server: { ...base.server, host: '127.0.0.1', cors: false, port, strictPort, open: open === true ? '/editor.html' : open || false, watch: { ignored: [`**/${BACKUP_DIR}/**`, '**/*.tmp'] } },
   })
 }
 

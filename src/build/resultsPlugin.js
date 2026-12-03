@@ -88,7 +88,7 @@ export function resultsPlugin(slidesPath, { authorize } = {}) {
     api: { file },
     configureServer(server) {
       server.middlewares.use('/__mdeck/results', resultsMiddleware(file, { authorize }))
-      server.httpServer?.once('close', () => file.flush())
+      server.httpServer?.once('close', () => file.flushPending())
     },
   }
 }
