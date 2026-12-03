@@ -79,26 +79,34 @@ export async function launchChrome({ dir, chrome = findChrome(), timeout = 90000
   // `timeout` limits each step (starting Chrome, each command), not the whole
   // session: a long job with many quick steps must not fail at an arbitrary
   // step once a total budget runs out.
+  const rejectPending = reason => {
+    for (const [id, task] of pending) { clearTimeout(task.timer); pending.delete(id); task.reject(new Error(reason)) }
+  }
   const close = async () => {
-    for (const task of pending.values()) clearTimeout(task.timer)
+    rejectPending('Chrome closed')
     socket?.close()
     server.close()
-    if (browser.exitCode === null) { browser.kill(); await new Promise(done => browser.once('exit', done)) }
+    if (browser.exitCode === null && browser.signalCode === null) { browser.kill(); await new Promise(done => browser.once('exit', done)) }
     // Chrome's helper processes may still write to the profile for a moment
     // after the browser exits; retry, and never fail a finished job over a
     // temporary folder.
     try { rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) } catch {}
   }
   try {
-    const endpoint = await new Promise((resolveEndpoint, reject) => {
+    const endpoint = await new Promise((resolveEndpoint, rejectEndpoint) => {
       let log = ''
-      const startup = setTimeout(() => reject(new Error('Timed out while starting Chrome')), timeout)
-      browser.on('error', reject)
-      browser.on('exit', code => reject(new Error(`Chrome exited early (${code})`)))
+      const startup = setTimeout(() => rejectEndpoint(new Error('Timed out while starting Chrome')), timeout)
+      const fail = error => { clearTimeout(startup); rejectEndpoint(error) }
+      browser.on('error', fail)
+      browser.on('exit', (code, signal) => {
+        const detail = log.trim().split('\n')[0]
+        fail(new Error(`Chrome exited early (${code ?? signal})${detail ? `: ${detail}` : ''}`))
+      })
       browser.stderr.on('data', data => { log += data; const match = log.match(/DevTools listening on (ws:\/\/\S+)/); if (match) { clearTimeout(startup); resolveEndpoint(match[1]) } })
     })
     socket = new WebSocket(endpoint)
     await new Promise((done, reject) => { socket.addEventListener('open', done, { once: true }); socket.addEventListener('error', reject, { once: true }) })
+    socket.addEventListener('close', () => rejectPending('Chrome connection closed'))
     let nextId = 0
     socket.addEventListener('message', ({ data }) => {
       const message = JSON.parse(data)

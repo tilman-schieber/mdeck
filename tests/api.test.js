@@ -99,3 +99,15 @@ test('legacy URLs get an explicit correction without leaking keys', () => {
 test('API 2.0 registry envelope has its own schema version', () => {
   assert.equal(serializeRegistry(loadRegistry('slides.md')).schema, 2)
 })
+
+test('launchChrome cleans up without hanging when the browser process dies by signal', async t => {
+  const { launchChrome } = await import('../src/build/chrome.js')
+  const { chmodSync, readdirSync } = await import('node:fs')
+  const dir = fixture(t)
+  const fakeChrome = resolve(dir, 'fake-chrome.sh')
+  writeFileSync(fakeChrome, '#!/bin/sh\necho "sandbox trap" >&2\nkill -TERM $$\n')
+  chmodSync(fakeChrome, 0o755)
+  const before = readdirSync(tmpdir()).filter(name => name.startsWith('mdeck-chrome-')).length
+  await assert.rejects(() => launchChrome({ dir, chrome: fakeChrome, timeout: 5000 }), /Chrome exited early \(SIGTERM\): sandbox trap/)
+  assert.equal(readdirSync(tmpdir()).filter(name => name.startsWith('mdeck-chrome-')).length, before, 'temporary profile is cleaned up')
+})
