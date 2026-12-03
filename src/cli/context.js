@@ -21,6 +21,7 @@ export function commandContext(command, parsed) {
     if (given == null) return null
     try {
       const slides = parseSlideNumbers(given)
+      if (!slides.length) throw new Error('--slide needs at least one slide number')
       shareSlides(expandedSource(resolve(input)), { slides })
       return slides
     } catch (error) { err(error.message); process.exit(1) }

@@ -7,6 +7,7 @@ export default async function takeSnapshots({ options, hasFlag, outputOption, re
   const input = requireInput('snapshot')
   try {
     const slides = parseSlideNumbers(options['--slide'] ?? '')
+    if (options['--slide'] != null && !slides.length) throw new Error('--slide needs at least one slide number')
     const outDir = resolve(outputOption() ?? resolve(dirname(resolve(input)), '.mdeck-snapshots'))
     const appearance = hasFlag('--dark') ? 'dark' : hasFlag('--light') ? 'light' : ''
     const { snapshot } = await import('../../build/renderCheck.js')

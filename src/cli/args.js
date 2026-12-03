@@ -31,17 +31,23 @@ export function validateServerOrigin(address, option = '--server') {
   if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error(`${option} needs an http:// or https:// server origin, for example https://slides.example.org`)
 }
 
+const MAX_SLIDE = 10000
+
 // Slide numbers from "3", "3,5" or "2-4": in order, each once.
 export function parseSlideNumbers(text) {
-  const numbers = []
-  for (const part of String(text).split(',').map(part => part.trim()).filter(Boolean)) {
+  const raw = String(text ?? '')
+  if (!raw.trim()) return []
+  const parts = raw.split(',').map(part => part.trim()).filter(Boolean)
+  if (!parts.length) throw new Error(`--slide takes slide numbers such as 3, 3,5 or 2-4, not "${raw}"`)
+  const seen = new Set()
+  for (const part of parts) {
     const range = /^(\d+)(?:-(\d+))?$/.exec(part)
     if (!range) throw new Error(`--slide takes slide numbers such as 3, 3,5 or 2-4, not "${part}"`)
     const [from, to] = [Number(range[1]), Number(range[2] ?? range[1])]
-    if (!from || to < from) throw new Error(`--slide takes slide numbers from 1, with the smaller one first: not "${part}"`)
-    for (let n = from; n <= to; n++) if (!numbers.includes(n)) numbers.push(n)
+    if (!from || to < from || to > MAX_SLIDE) throw new Error(`--slide takes slide numbers from 1 to ${MAX_SLIDE}, with the smaller one first: not "${part}"`)
+    for (let n = from; n <= to; n++) seen.add(n)
   }
-  return numbers
+  return [...seen]
 }
 
 export function parseArgs(command, argv) {

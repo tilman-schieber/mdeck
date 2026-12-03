@@ -29,7 +29,7 @@ test('snapshot takes slide numbers, single, listed or as a range', () => {
   assert.deepEqual(parseSlideNumbers('3'), [3])
   assert.deepEqual(parseSlideNumbers('5, 2-4,3'), [5, 2, 3, 4])
   assert.deepEqual(parseSlideNumbers(''), [])
-  for (const text of ['0', '4-2', '2x', '-3']) assert.throws(() => parseSlideNumbers(text))
+  for (const text of ['0', '4-2', '2x', '-3', ',', '1-999999999']) assert.throws(() => parseSlideNumbers(text))
   assert.throws(() => parseArgs('snapshot', ['--dark', '--light']))
   assert.deepEqual(parseArgs('snapshot', ['a.md', '--sheet', '--slide', '2-4']).options, { '--sheet': true, '--slide': '2-4' })
   assert.deepEqual(parseArgs('check', ['a.md', '--render']).options, { '--render': true })
