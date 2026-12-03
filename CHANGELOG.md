@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.18.5 — 2026-12-03
+
+- Fixed: published decks served at `/d/<name>` are now sandboxed in an opaque origin via `Content-Security-Policy`, isolating uploaded HTML from the server's origin and APIs, and live room creation is rate-limited per address while presenters can reclaim unclaimed rooms.
+- Fixed: `MDECK_SERVER_KEY` stays in the local dev server instead of being sent to the launch page, and the tunnel rejects oversized uploads with 413 at once, bounds open WebSocket peers, and shares poll results and rehearsal timing routes with paired devices.
+- Fixed: headless Chrome cleanup no longer hangs when the browser exits on a signal, and `mdeck run` closes launched services on exit.
+- Fixed: `--slide` and `--no-polls` builds now count slides after expanding `:::include`, empty `--slide` values are rejected with bounded ranges, and reference-style Markdown images and file links are embedded and rewritten like inline ones.
+- Fixed: saving in `mdeck run` and `mdeck edit` no longer creates empty `.drawings.json` files on close, backs up the deck before writing generated slide ids, writes editor saves atomically, and waits for in-flight saves before flagging file-watcher conflicts.
+- Fixed: multi-language decks infer their bibliography locale from the file name (`talk.de.md`) and share sibling-language themed SVGs, citations, and assets across language switches.
+- Fixed: `CodeBlock` stays in sync when its props update and sanitizes code fence attributes, `ReaderView` outline items are keyboard-accessible and avoid loading the theme twice, and `WordCloud` throttles layout recalculation during rapid live votes.
+- Fixed: `mdeck check` warns on unknown top-level YAML settings, the launch page includes bibliography diagnostics, `mdeck docs --build` accepts `-o`, `playground/slides.md` uses a valid built-in theme, `mdeck skill` writes native `SKILL.md` targets, and the GitHub Actions release and PR review workflows are hardened.
+
 ## 3.18.4 — 2026-11-23
 
 - The ink toolbar stays on one line in narrower windows, such as an iPad held upright: its buttons get smaller with the window's width, down to 26 pixels, instead of wrapping onto a second line over the slide.
