@@ -17,18 +17,25 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Building and deploying are two jobs: deployed in the same job, seconds
+# after the upload, Pages at times did not find the artifact yet.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     container: node:22-bookworm
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - run: npm ci
       - run: node bin/mdeck.js docs --build
       - uses: actions/upload-pages-artifact@v4
         with: { path: docs/site/dist }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
