@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Word clouds are laid out faster and pack more tightly, so the words can be larger (d3-cloud 2). The words of an existing cloud are arranged differently than before.
+- Decks run on Preact 11. Deck components need no changes: numbers for lengths in a `style` are still pixels, and `defaultProps` still work.
+- Fixed: installing mdeck no longer reports `npm audit` warnings; the package that brought them in, `@preact/preset-vite`, is gone.
+
 ## 3.18.5 — 2026-12-03
 
 - Fixed: published decks served at `/d/<name>` are now sandboxed in an opaque origin via `Content-Security-Policy`, isolating uploaded HTML from the server's origin and APIs, and live room creation is rate-limited per address while presenters can reclaim unclaimed rooms.
