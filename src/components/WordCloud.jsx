@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import cloud from 'd3-cloud'
+import CloudLayout from 'd3-cloud'
 import { useRoom, latestByDevice } from '../live/client.js'
 import { JoinCode, ActivityFooter, ActivityQuestion, ActivityControls, useControls, wantsQr } from './activity.jsx'
 import { phoneQuestion } from './inlineText.js'
@@ -45,19 +45,19 @@ function layout(words, { width, height, font }) {
   let placed = []
   for (let scale = 1; scale > 0.3; scale *= 0.82) {
     const top = largest * scale, bottom = Math.max(18, 26 * scale)
-    cloud()
-      .size([width, height])
-      .words(words.map((word, i) => ({
-        text: word.text, n: word.n,
-        size: bottom + (top - bottom) * Math.sqrt(word.n / most),
-        rotate: i > 0 && hash(word.text) % 5 === 0 ? -90 : 0,
-      })))
-      .font(font).fontWeight('700').fontSize(word => word.size).rotate(word => word.rotate)
-      .padding(Math.max(2, 6 * scale)).spiral('archimedean')
+    const cloud = new CloudLayout().size([width, height]).overflow(false).strategy('archimedean')
       .random(seeded(words.length * 7919 + hash(words[0].text)))
-      .timeInterval(Infinity)
-      .on('end', output => { placed = output })
-      .start()
+    placed = []
+    for (const [i, word] of words.entries()) {
+      const sprite = cloud.getSprite(word.text, {
+        datum: word, font, weight: '700',
+        size: Math.trunc(bottom + (top - bottom) * Math.sqrt(word.n / most)),
+        rotate: i > 0 && hash(word.text) % 5 === 0 ? -90 : 0,
+        padding: Math.max(2, 6 * scale),
+      })
+      const result = sprite && cloud.place(sprite)
+      if (result) placed.push(result)
+    }
     if (placed.length === words.length) break
   }
   return placed
