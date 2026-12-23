@@ -1,7 +1,7 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import preact from '@preact/preset-vite'
+import preact from '../src/build/preact.js'
 import { createServer as createHttpServer } from 'node:http'
 import { mkdtempSync, existsSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'

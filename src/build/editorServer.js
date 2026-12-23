@@ -2,7 +2,7 @@
 // listens on loopback only and never reloads pages when the deck changes.
 // `open` is true for the editor, or the path of another page to open.
 import { createServer } from 'vite'
-import preact from '@preact/preset-vite'
+import preact from './preact.js'
 import { dirname, resolve } from 'node:path'
 import { baseConfig } from './config.js'
 import { slidesPlugin } from './slidesPlugin.js'
