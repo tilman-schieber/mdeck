@@ -1,6 +1,7 @@
 // The page's entry: reads the deck, checks it, and starts the view the
 // address asks for, the presenter view (presenter/) or one that shows the
 // deck (deckWindow.jsx).
+import './preactCompat.js'
 import { validatePageUrl } from '../core/urls.js'
 import { parseSlides, shownSlides } from '../core/parseSlides'
 import { validateDeck } from '../core/validateDeck'
