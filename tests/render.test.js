@@ -1,7 +1,7 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import preact from '@preact/preset-vite'
+import preact from '../src/build/preact.js'
 import { slidesPlugin } from '../src/build/slidesPlugin.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 import { marked } from 'marked'

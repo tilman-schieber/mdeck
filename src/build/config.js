@@ -1,6 +1,6 @@
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import preact from '@preact/preset-vite'
+import preact from './preact.js'
 import { slidesPlugin } from './slidesPlugin.js'
 import { frameworkRoot, runtimeRoot } from '../paths.js'
 import { componentFolders } from './components.js'

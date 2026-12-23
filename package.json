@@ -61,7 +61,7 @@
     "@citation-js/core": "^0.9.0",
     "@citation-js/plugin-bibtex": "^0.9.0",
     "@citation-js/plugin-csl": "^0.9.0",
-    "@preact/preset-vite": "^2.10.6",
+    "@prefresh/vite": "^2.4.12",
     "citeproc": "^2.4.63",
     "d3-cloud": "^1.2.9",
     "js-yaml": "^4.3.2",
