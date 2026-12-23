@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Word clouds are laid out faster and pack more tightly, so the words can be larger (d3-cloud 2). The words of an existing cloud are arranged differently than before.
-- Decks run on Preact 11. Deck components need no changes: numbers for lengths in a `style` are still pixels, and `defaultProps` still work.
+- Decks run on Preact 11. In components written for a deck, numbers for lengths in a `style` are still pixels, and `defaultProps` still work.
 - Fixed: installing mdeck no longer reports `npm audit` warnings; the package that brought them in, `@preact/preset-vite`, is gone.
 
 ## 3.18.5 — 2026-12-03
