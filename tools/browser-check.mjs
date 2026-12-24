@@ -406,7 +406,7 @@ try {
   await until(timed, `${newTimes} === '15s,30s'`)
   await timed.evaluate("document.querySelectorAll('.rehearsal-row')[0].querySelector('[aria-label=\"Keep the planned time\"]').click()")
   await until(timed, `${newTimes} === '1m,30s'`)
-  await until(timed, "document.querySelector('.rehearsal-save').disabled && /mdeck run/.test(document.querySelector('.rehearsal-summary [role=status]').textContent)")
+  await until(timed, "document.querySelector('.rehearsal-save').disabled && /copy the times/.test(document.querySelector('.rehearsal-summary [role=status]').textContent)")
 
   // A deck component's shared state (mdeck/component): one value on every
   // slide and in every window; a window opened later gets it; previews only read.
