@@ -10,9 +10,9 @@ Without a file name, in a folder without a `slides.md`, it opens the start page,
 
 This opens a page on your own computer with three parts:
 
-- **Slides**, on the left: the list of slides. Select one, add a new one from a list of layouts, duplicate it, remove it, or move it up and down, with the arrow buttons or by dragging it to its new place in the list. The eye beside a slide hides it in the talk: it stays in the deck, greyed out here, and the deck, presenter view, reader and PDF skip it (`hidden: true` in its settings).
+- **Slides**, on the left: the list of slides. Select one, add a new one by choosing a layout from pictures in your deck's look, duplicate it, remove it, or move it up and down, with the arrow buttons or by dragging it to its new place in the list. The eye beside a slide hides it in the talk: it stays in the deck, greyed out here, and the deck, presenter view, reader and PDF skip it (`hidden: true` in its settings).
 - **Preview**, in the middle: your presentation, always showing the selected slide. Use the buttons underneath to step through points and slides.
-- **Details**, on the right: what the selected slide contains. Every layout has one or more text areas for its content, and some have settings such as a picture or the width of two columns. Speaker notes and the slide's name are here too. The **Markdown** tab shows the same slide as plain text, if you prefer that.
+- **Details**, on the right: what the selected slide contains. Every layout has one or more text areas for its content, and some have settings such as a picture or the width of two columns. Speaker notes are here too, and under **More** the slide's name, its time and other details. The **Markdown** tab shows the same slide as plain text, if you prefer that.
 
 ## Write text without Markdown
 
@@ -25,6 +25,16 @@ Bullets typed as "•", or pasted from PowerPoint or Word, become a list.
 Drag a picture from your computer onto the slide in the preview, and it goes where the layout shows its picture, or below the text if the layout has no place for one. To choose the place yourself, drop or paste it into a text area, or click **Picture** above it. Layouts with a picture also have **Choose a picture** in their settings.
 
 mdeck copies the picture into an `img` folder beside your slide file and never changes the original. PNG, JPEG, GIF, WebP, AVIF and SVG work; save an iPhone's HEIC photo as JPEG first.
+
+## Insert a poll, a chart or a table
+
+**Insert**, beside the text buttons, opens a small form and puts the result below the line you are on:
+
+- **Poll**: a question and its answers, one per field. Tick the right answers if there are any. [Ask your audience](audience.html) explains how people answer on their phones.
+- **Chart**: names and numbers in a small grid, shown as bars, lines or a few key figures.
+- **Table**: the same grid, shown as a table.
+
+You can paste cells copied from Excel or another spreadsheet into the grid; it grows to fit. To change a poll, a chart or a table later, change its words and numbers in the text area. [Show data](data.html) lists what else charts can do.
 
 ## Change the whole presentation
 

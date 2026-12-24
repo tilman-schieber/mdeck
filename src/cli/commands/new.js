@@ -4,7 +4,8 @@ import { mkdir, writeFile } from 'fs/promises'
 import { resolve, dirname, basename } from 'path'
 import readline from 'readline/promises'
 import { manifestsOf } from '../../extensions/discover.js'
-import { DEFAULT_LAYOUTS, newDeckText, orderLayouts } from '../newDeck.js'
+import { DEFAULT_LAYOUTS, orderLayouts } from '../../core/layoutOrder.js'
+import { newDeckText } from '../newDeck.js'
 import { c, ok, err, tip } from '../ui.js'
 
 const ASPECT_RATIOS = [

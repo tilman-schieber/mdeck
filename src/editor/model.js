@@ -43,6 +43,12 @@ export function setSlideProp(deck, id, key, value) {
 // A layout's property that takes the path of a picture.
 export const isPictureProp = (name, schema) => name === 'image' && schema?.type === 'string'
 
+// A deck of one slide, the layout's example, with this deck's settings.
+export function starterDeck(deck, layout) {
+  const config = deck.configSource ? deck.source.slice(deck.configSource.start, deck.configSource.end) : ''
+  return `${config.trim() ? `---\n${config.trimEnd()}\n---\n\n` : ''}---\n${layout.starter}`
+}
+
 // Puts saved pictures on a slide: into the property or the text area (`region`,
 // after the line at `caret`) they were given to; without either, where the
 // layout shows its picture, and the rest into the text.

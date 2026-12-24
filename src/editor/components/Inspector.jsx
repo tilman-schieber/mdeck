@@ -1,5 +1,6 @@
 import { h } from 'preact'
 import { slideDiagnostics } from '../model.js'
+import { roomsIn } from '../../live/roomTag.js'
 import { LayoutSelect } from './LayoutSelect.jsx'
 import { RegionEditor } from './RegionEditor.jsx'
 import { PropsForm } from './PropsForm.jsx'
@@ -27,9 +28,9 @@ export function Inspector({ state, dispatch, edit, addPictures }) {
         ? <RawSlideEditor deck={deck} slide={slide} slideEdit={slideEdit} />
         : <>
           <LayoutSelect slide={slide} manifests={manifests} slideEdit={slideEdit} />
-          <RegionEditor slide={slide} manifest={manifest} slideEdit={slideEdit} addPictures={addPictures} />
+          <RegionEditor slide={slide} manifest={manifest} slideEdit={slideEdit} addPictures={addPictures} takenRooms={() => roomsIn(deck.source).map(({ room }) => room)} />
           <PropsForm slide={slide} manifest={manifest} slideEdit={slideEdit} addPictures={addPictures} />
-          <MetaFields slide={slide} slideEdit={slideEdit} />
+          <MetaFields key={selectedIndex} slide={slide} slideEdit={slideEdit} />
         </>}
     </div>
   </>

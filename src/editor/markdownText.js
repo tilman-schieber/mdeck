@@ -1,6 +1,7 @@
 // What the buttons above a text area do to its text. Each takes the text and
 // the selection and returns both as they are afterwards: { text, start, end }.
 import { fenceState } from '../core/source.js'
+import { closingTagOf, tagsIn } from '../core/tags.js'
 
 const BULLET = /^([ \t]*)[•◦▪‣●○∙][ \t]/
 const LISTS = { bullets: /^(\s*)[-*+] (?!\[[ x]\])/, numbers: /^(\s*)\d+[.)] / }
@@ -102,11 +103,34 @@ export function insertLink(text, start, end) {
   return { text: text.slice(0, start) + link + text.slice(end), start: at, end: at + (isAddress ? label : address).length }
 }
 
-// Puts pictures on lines of their own after the line the caret is on.
-export function insertPictures(text, caret, paths) {
-  const next = text.indexOf('\n', Math.min(caret, text.length))
-  const at = next < 0 ? text.length : next
-  const before = text.slice(0, at).trimEnd(), after = text.slice(at).replace(/^\s*\n/, '')
-  const pictures = paths.map(path => `![](${path})`).join('\n\n')
-  return [before, pictures, after].filter(part => part.trim()).join('\n\n')
+// The end of the line the caret is on, or of the code block, the poll or the
+// data around it, which a new block must not cut in two.
+function blockEnd(text, caret) {
+  let at = Math.min(caret, text.length), fence = null, offset = 0
+  for (const line of text.split('\n')) {
+    const before = fence
+    fence = fenceState(line, fence)
+    const end = offset + line.length
+    if (end >= at) { if (!fence) { at = before || end > at ? end : at; break } at = end + 1 }
+    offset = end + 1
+  }
+  at = Math.min(at, text.length)
+  const tags = tagsIn(text)
+  tags.forEach((open, index) => {
+    const close = closingTagOf(tags, index)
+    if (open.start != null && close?.end != null && open.start < at && at < close.end) at = close.end
+  })
+  const next = text.indexOf('\n', at)
+  return next < 0 ? text.length : next
 }
+
+// Puts `block` on lines of its own after what the caret is in.
+export function insertBlock(text, caret, block) {
+  const at = blockEnd(text, caret)
+  const before = text.slice(0, at).trimEnd(), after = text.slice(at).replace(/^\s*\n/, '')
+  const start = (before.trim() ? before.length + 2 : 0) + block.length
+  return { text: [before, block, after].filter(part => part.trim()).join('\n\n'), start, end: start }
+}
+
+// Puts pictures there, each on a line of its own.
+export const insertPictures = (text, caret, paths) => insertBlock(text, caret, paths.map(path => `![](${path})`).join('\n\n')).text

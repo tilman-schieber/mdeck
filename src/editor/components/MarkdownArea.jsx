@@ -1,7 +1,8 @@
 import { h } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
-import { bulletsToLists, pasteBullets, toggleMark, toggleHeading, toggleList, insertLink } from '../markdownText.js'
+import { bulletsToLists, pasteBullets, toggleMark, toggleHeading, toggleList, insertBlock, insertLink } from '../markdownText.js'
+import { InsertMenu } from './InsertMenu.jsx'
 import { TextArea } from './Field.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
 
@@ -16,7 +17,7 @@ const BUTTONS = [
 // A text area for slide content, with buttons for people who do not write
 // Markdown. `onPictures(files, caret)` saves dropped, pasted or chosen
 // pictures and puts them in the text.
-export function MarkdownArea({ label, value, onInput, onPictures, rows }) {
+export function MarkdownArea({ label, value, onInput, onPictures, takenRooms, rows }) {
   const area = useRef(null)
   const [over, setOver] = useState(false)
   // Goes through the area's own input event, as if typed.
@@ -64,6 +65,7 @@ export function MarkdownArea({ label, value, onInput, onPictures, rows }) {
       {BUTTONS.map(([icon, title, change]) => <button type="button" key={icon} class="btn is-small is-icon" title={title} aria-label={title}
         onMouseDown={event => event.preventDefault()} onClick={() => apply((...args) => change(...args))}><Icon name={icon} size={15} /></button>)}
       <PictureButton multiple class="is-small" onFiles={files => onPictures(files, area.current.selectionStart)}><Icon name="picture" size={15} />Picture</PictureButton>
+      <InsertMenu takenRooms={takenRooms} onInsert={block => apply((text, start, end) => insertBlock(text, end, block))} />
     </div>
     <TextArea inputRef={area} aria-label={label} rows={rows} value={value} onInput={typed} onPaste={paste} onKeyDown={keys}
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={drop} />

@@ -93,9 +93,27 @@ details.more > .form { padding: 10px 0 0; }
 .modal-scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 100; }
 .modal { background: #161616; border: 1px solid #2a2a2a; border-radius: 10px; padding: 18px; width: min(90vw, 560px); max-height: 80vh; overflow: auto; }
 .modal h2 { margin: 0 0 12px; font-size: 14px; color: #eee; }
-.picker { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.picker button { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; }
-.picker button small { color: #b0b0b0; }
+.modal.is-wide { width: min(92vw, 880px); }
+.layout-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.layout-grid button { width: 100%; height: 100%; }
+.layout-grid strong, .layout-grid small { padding: 0 4px; }
+.layout-grid small { color: #b0b0b0; padding-bottom: 4px; }
+.insert-menu { position: relative; }
+.insert-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 10; display: grid; min-width: 130px; padding: 4px; border: 1px solid #3a3a3a; border-radius: 6px; background: #1b1b1b; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
+.insert-list button { appearance: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: #e0e0e0; text-align: left; cursor: pointer; }
+.insert-list button:hover, .insert-list button:focus-visible { background: #27436a; color: #fff; outline: none; }
+.insert-form { display: grid; gap: 14px; }
+.insert-form h2 { margin: 0; }
+.insert-answers { display: grid; gap: 6px; }
+.field .insert-answers .row > input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; accent-color: #81c995; }
+.field label.insert-check { align-items: center; gap: 8px; color: #e0e0e0; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.insert-grid { max-height: 40vh; overflow: auto; }
+.insert-grid table { border-spacing: 4px; margin: -4px; width: calc(100% + 8px); }
+.insert-grid td { padding: 0; min-width: 90px; }
+.insert-grid .is-name { font-weight: 600; background: #232a33; }
+.insert-more { display: flex; gap: 6px; margin-top: -6px; }
+.insert-error { margin: 0; color: #f28b82; }
+.insert-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .swatches { display: inline-flex; gap: 2px; }
 .swatches i { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.08); }
 .empty { padding: 40px 20px; color: #a0a0a0; text-align: center; }

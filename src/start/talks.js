@@ -6,7 +6,8 @@ import { basename, relative, resolve, sep } from 'node:path'
 import { parseSlides } from '../core/parseSlides.js'
 import { slideTitle } from '../core/outline.js'
 import { manifestsOf } from '../extensions/discover.js'
-import { newDeckText, orderLayouts, DEFAULT_LAYOUTS } from '../cli/newDeck.js'
+import { DEFAULT_LAYOUTS } from '../core/layoutOrder.js'
+import { newDeckText } from '../cli/newDeck.js'
 import { frameworkRoot } from '../paths.js'
 
 export const EXAMPLES = [
@@ -61,7 +62,7 @@ function freeFolder(folder, name) {
 // Returns the slides file.
 export function createTalk(folder, { title, author = '' }, registry) {
   const manifests = manifestsOf(registry, 'layout')
-  const layouts = orderLayouts(DEFAULT_LAYOUTS.map(id => manifests[id]).filter(Boolean))
+  const layouts = DEFAULT_LAYOUTS.map(id => manifests[id]).filter(Boolean)
   const dir = freeFolder(folder, fileNameFor(title))
   mkdirSync(resolve(dir, 'img'), { recursive: true })
   const file = resolve(dir, `${basename(dir)}.md`)
