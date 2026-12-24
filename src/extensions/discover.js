@@ -6,6 +6,7 @@ import { resolve, dirname, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { MANIFEST_FILENAME, ManifestError, KINDS, parseManifestText, validateManifest } from './manifest.js'
 import { builtinExtensionsRoot } from '../paths.js'
+import { areaStarter } from '../layouts/areas.js'
 
 const SKIP = name => name.startsWith('.') || name === 'node_modules'
 
@@ -68,7 +69,7 @@ function* walk(dir) {
 }
 
 function readLayout(record) {
-  const starter = record.files.starter ? readFileSync(record.files.starter, 'utf8') : `:::meta\nlayout: ${record.id}\n:::\n`
+  const starter = record.manifest.areas ? areaStarter(record.manifest) : record.files.starter ? readFileSync(record.files.starter, 'utf8') : `:::meta\nlayout: ${record.id}\n:::\n`
   return { ...record, manifest: { ...record.manifest, starter } }
 }
 

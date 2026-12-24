@@ -109,6 +109,8 @@ export function slidesModuleCode(source, language, translations = {}) {
 export function generateExtensionsModule(registry) {
   const imports = []
   const layouts = Object.values(registry.layouts).map((t, i) => {
+    // Made of areas: nothing but data (layouts/AreaLayout.jsx draws it).
+    if (t.manifest.areas) return `${JSON.stringify(t.id)}: { manifest: ${JSON.stringify(t.manifest)} }`
     imports.push(`import L${i} from ${JSON.stringify(t.files.layout)}`, ...t.files.styles.map(s => `import ${JSON.stringify(s)}`))
     return `${JSON.stringify(t.id)}: { manifest: ${JSON.stringify(t.manifest)}, render: L${i} }`
   })
