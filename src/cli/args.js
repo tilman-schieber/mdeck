@@ -19,7 +19,7 @@ const commands = {
   list: { '--json': flag, max: 2 },
   starter: { max: 2 },
   docs: { ...common, '--build': flag, '--output': value, '-o': '--output', max: 1 },
-  server: { '--port': value, '--host': optional, '--check': optional, '--decks': value, max: 0 },
+  server: { '--port': value, '--host': optional, '--check': optional, '--decks': value, '--editor': value, max: 0 },
   publish: { '--no-drawings': flag, '--no-results': flag, '--slide': value, '--server': value, '--name': value, '--notes': flag, '--no-polls': flag, '--remove': flag, '--replace': flag, max: 1 },
   skill: { '--print': flag, '--install': 'list', '--project': flag, max: 0 },
   results: { '--output': value, '-o': '--output', '--summary': flag, '--json': flag, max: 1 },
@@ -92,7 +92,7 @@ export function parseArgs(command, argv) {
     validateServerOrigin(options['--server'])
   }
   if (command === 'server' && options['--check'] !== undefined) {
-    if (options['--port'] !== undefined || options['--host'] !== undefined) throw new Error('--check tests a running server and starts none: leave out --port and --host')
+    if (options['--port'] !== undefined || options['--host'] !== undefined || options['--editor'] !== undefined) throw new Error('--check tests a running server and starts none: leave out --port, --host and --editor')
     if (typeof options['--check'] === 'string') validateServerOrigin(options['--check'], '--check')
   }
   if (command === 'publish' && options['--replace'] && options['--remove']) throw new Error('Choose --replace or --remove')

@@ -17,7 +17,7 @@ function originOf(request) {
   return `${String(protocol).split(',')[0].trim()}://${String(host).split(',')[0].trim()}`
 }
 
-const PAGE = ({ origin, notice }) => `<!doctype html>
+const PAGE = ({ origin, notice, editor }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -56,7 +56,10 @@ const PAGE = ({ origin, notice }) => `<!doctype html>
   <h1>mdeck server</h1>
   <p class="up muted">Running · version ${escapeHtml(VERSION)}</p>
 
-  <h2>Use it in a deck</h2>
+${editor ? `  <h2>Write a deck here</h2>
+  <p><a href="/edit/editor.html">Open the editor</a>. Your deck stays in your browser; download it to keep it.</p>
+
+` : ''}  <h2>Use it in a deck</h2>
   <p>Set this server in the deck's settings; its polls then work for everyone who opens the deck:</p>
   <pre>server: ${escapeHtml(origin)}</pre>
   <p class="muted">To present from an iPad through it, start <code>mdeck run --server ${escapeHtml(origin)}</code> with the key in <code>MDECK_SERVER_KEY</code>.</p>
@@ -124,7 +127,7 @@ const text = (response, status, body, type = 'text/plain; charset=utf-8', header
  * The routes of a standalone server beyond its rooms: returns a function that
  * answers a request and says whether it was one of them.
  */
-export function infoRoutes({ rooms, tunnels, key = null, started = Date.now(), tries = createLimiter({ burst: 10, perMs: 60000 }) }) {
+export function infoRoutes({ rooms, tunnels, key = null, editor = false, started = Date.now(), tries = createLimiter({ burst: 10, perMs: 60000 }) }) {
   return (request, response) => {
     const { pathname, searchParams } = new URL(request.url, 'http://localhost')
     const reads = request.method === 'GET' || request.method === 'HEAD'
@@ -143,7 +146,7 @@ export function infoRoutes({ rooms, tunnels, key = null, started = Date.now(), t
     // A join code typed on this page leads to that talk's answer page.
     const code = searchParams.get('code')?.trim()
     if (code && CODE_RE.test(code)) { response.writeHead(302, { Location: `/${code}`, 'Cache-Control': 'no-store' }); response.end(); return true }
-    send(200, PAGE({ origin: originOf(request), notice: code ? 'A join code has 4 to 8 digits.' : '' }), 'text/html; charset=utf-8', {
+    send(200, PAGE({ origin: originOf(request), editor, notice: code ? 'A join code has 4 to 8 digits.' : '' }), 'text/html; charset=utf-8', {
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     })
     return true

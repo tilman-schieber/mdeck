@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { startLiveServer } from '../src/live/server.js'
 import { launchChrome, serveDirectory } from '../src/build/chrome.js'
 import { readZip } from '../browser/deckFiles.js'
 import { connectWebDriver } from './webdriver.mjs'
@@ -192,6 +193,24 @@ try {
   assert.deepEqual(Object.keys(second.files).sort(), Object.keys(deckFiles).map(path => `Übung/${path}`).sort())
   assert.match(textIn(second.files['Übung/slides.md']), /see @doe2020, p\. 3/)
   assert.deepEqual(Buffer.from(second.files['Übung/bilder/schön.png']), deckFiles['bilder/schön.png'])
+
+  // From `mdeck server --editor`: a poll written there gets answers from a phone.
+  const live = await startLiveServer({ port: 0, editor: dist })
+  try {
+    const writer = await browser.open(`${live.url}/edit/`)
+    await until(writer, `location.pathname === '/edit/editor.html' && !!${slide}?.textContent.includes('The city garden')`)
+    await writer.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = '# Lunch\\n\\n<poll room=\"lunch\" options=\"Thai|Pizza\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+    await until(writer, `${slide}?.textContent.includes('Pizza') && document.querySelector('.editor-status').classList.contains('is-saved')`)
+    const speaker = await browser.open(`${live.url}/edit/?view=presenter`)
+    await until(speaker, "!!localStorage['mdeck-browser-live'] && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
+    const { code } = JSON.parse(await speaker.evaluate("localStorage['mdeck-browser-live']"))
+    const phone = await browser.open(`${live.url}/${code}`)
+    await until(phone, `!!${button('Pizza')}`)
+    await phone.evaluate(`${button('Pizza')}.click()`)
+    await until(speaker, "[...document.querySelectorAll('iframe')].some(f => /Pizza\\s*(1|100)/.test(f.contentDocument?.querySelector('[data-deck-active]')?.innerText ?? ''))")
+    await picture(speaker, 'poll.png')
+    await picture(phone, 'phone.png')
+  } finally { await live.close() }
   console.log(`Browser-only editor works in ${browser.name}. Requests a plain file server refused: ${[...new Set(refused)].join(', ') || 'none'}`)
 } finally {
   await browser.close()

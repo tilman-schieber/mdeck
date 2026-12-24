@@ -137,9 +137,11 @@ export const COMMAND_HELP = {
       --no-drawings          leave out the drawings made on the slides
       --no-results           leave out the saved poll results`,
   server: `
-    ${c.green}mdeck server${c.reset} [--port 8787] [--host [address]] [--decks <folder>]
+    ${c.green}mdeck server${c.reset} [--port 8787] [--host [address]] [--decks <folder>] [--editor <folder>]
       --decks <folder>       keep decks published with mdeck publish there and show them at /d/<name>
                              (needs MDECK_SERVER_KEY)
+      --editor <folder>      prototype: hand out the built browser editor at /edit/; decks stay in
+                             each browser, polls run through this server (browser/README.md)
       --check [address]      test a running server from here instead of starting one: reachable,
                              version, CORS, live updates and WebSocket upgrades through your web
                              server; with its key in MDECK_SERVER_KEY, also presenting through it

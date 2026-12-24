@@ -25,9 +25,16 @@ let settings = { server: null, code: '000000', reactions: null }
 // deck; the dev server passes it in as __MDECK_SERVER__ and it wins.
 const givenServer = typeof __MDECK_SERVER__ === 'string' ? __MDECK_SERVER__ : null
 
+// The browser-only editor's page (browser/live.js) gives a session before the
+// deck starts: { server, code, token } for a deck without a `server`, or {}.
+// The deck is only in that browser, so no other device can follow its slides.
+let given = null
+export function giveSession(session) { given = session }
+
 export function configureLive(deckConfig = {}) {
-  const server = givenServer ?? deckConfig.server
-  settings = { server: typeof server === 'string' ? server.replace(/\/+$/, '') : null, code: sessionCode(deckConfig), reactions: reactionsOf(deckConfig) }
+  const server = givenServer ?? deckConfig.server ?? given?.server
+  const own = !!given?.token && server === given.server
+  settings = { token: own ? given.token : null, server: typeof server === 'string' ? server.replace(/\/+$/, '') : null, code: own ? given.code : sessionCode(deckConfig), reactions: reactionsOf(deckConfig) }
   infoRequest = null
   takeKeyFromAddress()
 }
@@ -88,6 +95,7 @@ function ownServer() {
   try { return new URL(settings.server).origin === window.location.origin } catch { return false }
 }
 function presenterKey() {
+  if (settings.token) return settings.token
   // A relayed page always uses its own pairing, even if this origin once
   // stored a master key for a different presentation.
   if (/^\/t\/[^/]+\/$/.test(devPath('')) || proxyControls || (import.meta.env?.DEV && ownServer())) return pairToken()
@@ -147,7 +155,7 @@ const localJoinUrl = () => `${serverBase()}/${settings.code}`
 // then opens the follow view here, for trying it out.
 const relayed = () => /^\/t\/[^/]+\/$/.test(devPath(''))
 function followUrl(info) {
-  if (relayed()) return null
+  if (relayed() || given) return null
   if (import.meta.env?.DEV || proxyControls) return info.network ? new URL(`${devPath('')}?view=follow`, info.network).href : null
   return settings.server ? `${window.location.origin}${window.location.pathname}?view=follow` : null
 }
