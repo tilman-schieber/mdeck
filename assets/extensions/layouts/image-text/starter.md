@@ -1,6 +1,6 @@
 :::meta
 layout: image-text
 :::
-# Visual context
+# A picture and a few words
 
-Add an image using props.image.
+Say here what the picture shows.

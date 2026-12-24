@@ -18,6 +18,7 @@ import { createRelayAccess } from '../../build/relayAccess.js'
 import { sessionCode } from '../../live/code.js'
 import { startTunnel, newTunnelId, loopbackUrl } from '../../build/tunnelClient.js'
 import { baseConfig } from '../../build/config.js'
+import { atTerminal, openStartPage } from '../startPage.js'
 import { c, ok, err, tip } from '../ui.js'
 
 // Whether a poll server answers at `address`, within a few seconds.
@@ -43,8 +44,14 @@ function stripRelayBase(base) {
   }
 }
 
-export default async function run({ command, hasFlag, portOption, serverOption, requireInput, onPort }) {
-  const input = requireInput(command)
+export default async function run(context) {
+  const { command, hasFlag, hasInput, requireInput } = context
+  if (command === 'run' && !hasInput() && atTerminal()) return openStartPage({ open: !hasFlag('--no-open'), run: file => present(context, file, { open: false }) })
+  await present(context, requireInput(command))
+}
+
+// Presents `input`; returns the address of its launch page.
+export async function present({ command, hasFlag, portOption, serverOption, onPort }, input, { open = !hasFlag('--no-open') } = {}) {
   const abs = resolve(input)
   try { assertDrawings(abs) } catch (error) { err(error.message); process.exit(1) }
   const port = portOption()
@@ -112,7 +119,7 @@ export default async function run({ command, hasFlag, portOption, serverOption, 
       ...base.server,
       ...(port ? { port, strictPort: true } : {}),
       host: exposed ? true : base.server.host,
-      open: hasFlag('--no-open') ? false : command === 'rehearse' ? `${mountBase}?view=presenter&rehearse=1` : `${mountBase}home.html`,
+      open: !open ? false : command === 'rehearse' ? `${mountBase}?view=presenter&rehearse=1` : `${mountBase}home.html`,
     },
   })
   await onPort(port, () => server.listen())
@@ -162,4 +169,5 @@ export default async function run({ command, hasFlag, portOption, serverOption, 
   if (relay) tip(`iPad:        in the presenter view, click the connection icons and choose "iPad" or "Phone clicker"; it opens ${relay.url}`)
   ok(`Watching ${c.cyan}${abs}${c.reset}`)
   tip('Edit and save to reload.\n')
+  return new URL('home.html', local).href
 }

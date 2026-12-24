@@ -2,9 +2,13 @@
 import { resolve } from 'path'
 import { BACKUP_DIR } from '../../build/editorPlugin.js'
 import { createEditorServer } from '../../build/editorServer.js'
+import { atTerminal, openStartPage } from '../startPage.js'
+import { present } from './run.js'
 import { c, ok, tip } from '../ui.js'
 
-export default async function edit({ hasFlag, portOption, requireInput, registryFor, onPort }) {
+export default async function edit(context) {
+  const { hasFlag, hasInput, portOption, requireInput, registryFor, onPort } = context
+  if (!hasInput() && atTerminal()) return openStartPage({ editor: true, open: !hasFlag('--no-open'), run: file => present(context, file, { open: false }) })
   const input = requireInput('edit')
   const abs = resolve(input)
   registryFor(input)

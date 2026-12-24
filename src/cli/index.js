@@ -5,6 +5,7 @@ import { parseArgs } from './args.js'
 import { err, tip } from './ui.js'
 import { HELP, COMMAND_HELP } from './help.js'
 import { commandContext } from './context.js'
+import { atTerminal } from './startPage.js'
 
 // The module of each command; some share one.
 const COMMANDS = {
@@ -14,12 +15,15 @@ const COMMANDS = {
 }
 
 // ── Argument parsing ──────────────────────────────────────────────────────────
-const [command, ...argv] = process.argv.slice(2)
+const [given, ...argv] = process.argv.slice(2)
 
-if (command === '--version' || command === '-v' || command === 'version') {
+if (given === '--version' || given === '-v' || given === 'version') {
   console.log(JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version)
   process.exit(0)
 }
+
+// `mdeck` alone at a terminal is `mdeck run`: this folder's slides.md, or the start page.
+const command = given ?? (atTerminal() ? 'run' : undefined)
 
 if (!command || command === '--help' || command === '-h') {
   console.log(HELP)

@@ -159,7 +159,8 @@ tips, follow-up requests and what to check before presenting.
 ## First steps
 
 ```sh
-mdeck new                    # no assistant? answer a few questions, get a starter file
+mdeck                        # no assistant? start page: make a talk, open one, or copy an example
+mdeck new                    # the same with questions in the terminal
 mdeck run talk.md            # launch page: present, edit, send and check; reloads on save
 mdeck run talk.md --network  # also reachable from phones, e.g. for a poll
 mdeck run talk.md --server   # present from an iPad on any network, through your server
@@ -180,7 +181,7 @@ mdeck send talk.md           # one file to email, with a PDF inside
 - **Data:** numbers as CSV in the slide or a file beside it, shown as a table, bar or line chart, scatter plot, key figures, heatmap or dumbbell chart in the palette's colours (`<data show="bar">`); add your own ways to show data as small folders beside the deck.
 - **Content:** pictures, video, tables, callouts, code with syntax highlighting and live execution, formulas, QR codes, and your own Preact components, kept with one deck or shared between decks.
 - **New designs on request:** ask your assistant for a palette, theme, layout or interactive component; it keeps them as small folders beside the deck.
-- **Editing in the browser:** `mdeck edit talk.md` opens an editor with a live preview and forms for slides and settings, and `mdeck design` shows themes and palettes on a sample deck for fine-tuning. It writes back into your text file.
+- **Editing in the browser:** `mdeck edit talk.md` opens an editor with a live preview, forms for slides and settings, buttons for headings, lists and links, and pictures you drop on the slide, and `mdeck design` shows themes and palettes on a sample deck for fine-tuning. It writes back into your text file.
 
 ## Read the docs
 
@@ -203,6 +204,7 @@ complete folder.
 |---|---|---|
 | [Tour](examples/showcase/slides.en.md) | Neue | Start here: each slide shows the Markdown beside what it becomes, from headings to layouts, live code, citations, notes, drawing, zooming into a part, timing the talk, a poll, a word cloud and reactions from the room, and sharing; in English, [German](examples/showcase/slides.de.md) and [Arabic](examples/showcase/slides.ar.md) |
 | [Python](examples/python/slides.en.md) | Academic | A real lesson: live code to try out, points revealed step by step, notes on every slide, a poll to check understanding; in English, [German](examples/python/slides.de.md), [Hindi](examples/python/slides.hi.md) and [Farsi](examples/python/slides.fa.md), switched in the presenter view |
+| [Project update](examples/project-update/slides.md) | Work | A short talk for a team, to copy and change: key figures, a bar chart, two columns and a poll |
 | [Custom layouts](examples/custom-layouts/slides.md) | Neue | A deck-local comparison design and named regions |
 
 The docs home page embeds a short talk, and the screenshots above show Neue.

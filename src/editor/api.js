@@ -20,6 +20,13 @@ export async function loadDeck() {
   return response.json()
 }
 
+// Saves a picture file beside the deck; returns { path } as the slides name it.
+export async function savePictureFile(file) {
+  const response = await fetch(`/__mdeck/picture?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
 // `keepalive` lets the request finish after its page has closed.
 export async function saveSource(source, base, { keepalive = false } = {}) {
   const response = await fetch('/__mdeck/source', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source, base }), keepalive })

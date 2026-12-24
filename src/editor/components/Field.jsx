@@ -5,14 +5,15 @@ const normalize = text => String(text ?? '').replace(/\r?\n/g, '\n').trim()
 
 // A textarea whose value derives from the deck source. It keeps a local
 // draft so trimming and newline normalization never move the caret, and only
-// resyncs when the model really differs from what is being typed.
-export function TextArea({ value, onInput, rows = 4, tall = false, ...rest }) {
+// resyncs when the model really differs from what is being typed. `onInput` may
+// return a changed text, which is then the draft.
+export function TextArea({ value, onInput, rows = 4, tall = false, inputRef, ...rest }) {
   const [draft, setDraft] = useState(value ?? '')
   useEffect(() => { if (normalize(value) !== normalize(draft)) setDraft(value ?? '') }, [value])
   // Grow with the text so nothing has to be scrolled inside a small box.
   const lines = draft.split('\n').length + 1
-  return <textarea rows={tall ? rows : Math.min(40, Math.max(rows, lines))} class={tall ? 'is-tall' : ''} value={draft} spellcheck={false}
-    onInput={event => { setDraft(event.currentTarget.value); onInput(event.currentTarget.value) }} {...rest} />
+  return <textarea ref={inputRef} rows={tall ? rows : Math.min(40, Math.max(rows, lines))} class={tall ? 'is-tall' : ''} value={draft} spellcheck={false}
+    onInput={event => { const text = event.currentTarget.value; const changed = onInput(text); setDraft(typeof changed === 'string' ? changed : text) }} {...rest} />
 }
 
 // A number box that writes to the deck when the typing is done (Enter or

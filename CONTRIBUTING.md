@@ -21,6 +21,7 @@ src/
   dataviews/         Shared API for built-in and deck-local data views
   live/              Audience rooms: server, `mdeck/live` client, answer-page lookup, and the
                      server's relay for `--server` (tunnel.js; its other end is build/tunnelClient.js)
+  start/             Start page that `mdeck` opens where there is no slides.md
   home/              Launch page that `mdeck run` opens
   layouts/         Shared rendering API, slide frame, typed properties
   extensions/        Manifest contract, discovery registry, appearance rules

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `mdeck` alone, or `mdeck run` and `mdeck edit` in a folder without a `slides.md`, opens a start page: make a talk, open one from the folder, or copy an example. Scripts and assistants still get the help or the error message.
+- The editor adds pictures: drop them on the slide or into the text, paste them, or choose a file. They are kept in `img/` beside the deck.
+- Buttons above the editor's text areas make a heading, bold text, lists, links and pictures, and "•" bullets, typed or pasted from PowerPoint, become lists.
+- The editor's **Insert** menu adds a poll, a chart or a table from a small form; cells can be pasted from a spreadsheet.
+- Adding a slide in the editor shows a picture of each layout in the deck's look, and a slide's id, hotspots and time moved under **More**.
+- `mdeck new` starts with a title slide showing the talk's title, no longer fills in an author or organization, and its example words explain themselves.
+- New example: a [project update](examples/project-update/slides.md) with figures, a chart and a poll.
 - Word clouds are laid out faster and pack more tightly, so the words can be larger (d3-cloud 2). The words of an existing cloud are arranged differently than before.
 - Decks run on Preact 11. In components written for a deck, numbers for lengths in a `style` are still pixels, and `defaultProps` still work.
 - Fixed: installing mdeck no longer reports `npm audit` warnings; the package that brought them in, `@preact/preset-vite`, is gone.
