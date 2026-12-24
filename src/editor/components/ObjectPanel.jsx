@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon.jsx'
 import { listOf } from '../../core/dataset.js'
 import { parseTarget, targetOn } from '../../components/pinpoint.js'
 import { CALLOUT_LABELS } from '../../core/labels.js'
+import { sharesOf } from '../../core/sizes.js'
 import { fieldKind } from '../schema.js'
 import { plainNumber } from '../insert.js'
 import * as objects from '../objects.js'
@@ -52,6 +53,15 @@ function SwitchSetting({ of, name, label, on = true }) {
   return <Check label={label} checked={on === true ? isOn(value) : value === on} onChange={checked => set(checked ? on : null)} />
 }
 const Check = ({ label, checked, onChange }) => <label class="insert-check"><input type="checkbox" checked={checked} onChange={event => onChange(event.currentTarget.checked)} /> {label}</label>
+
+// A share of the slide's width; `none` is what it is without one.
+function PercentField({ label, value, min = 10, max = 100, none, onChange }) {
+  return <Field label={label}><div class="row">
+    <input type="range" min={min} max={max} step="5" aria-label={label} value={value ?? max} onInput={event => onChange(Number(event.currentTarget.value))} />
+    <span class="muted" style={{ flex: '0 0 auto' }}>{value ? `${value} %` : none}</span>
+    {none && value && <button type="button" class="btn is-small is-icon" title="Back to its own size" aria-label="Back to its own size" onClick={() => onChange(null)}><Icon name="close" size={13} /></button>}
+  </div></Field>
+}
 
 // ─── Questions ───────────────────────────────────────────────────────────
 
@@ -187,6 +197,7 @@ function VideoForm(props) {
     <ChoiceSetting of={props} name="play" label="Start" options={[['', 'When I press play'], ['auto', 'When the slide appears, without sound']]} />
     <SwitchSetting of={props} name="muted" label="Without sound" />
     <ChoiceSetting of={props} name="aspect" label="Shape" options={[['', 'As it is'], ['16/9', '16:9'], ['4/3', '4:3'], ['1/1', 'Square'], ['9/16', '9:16, upright']]} />
+    <PercentField label="Width" value={parseInt(attrs.width) || null} none="full" onChange={width => props.write(objects.setAttribute(props.text, 'width', width ? `${width}%` : null), 'width')} />
   </>
 }
 
@@ -328,11 +339,13 @@ function BoxForm({ text, write }) {
 }
 
 function ColumnsForm({ text, write }) {
-  const count = objects.columnCount(text)
+  const count = objects.columnCount(text), shares = objects.columnShares(text)
   return <>
     <div class="row"><button type="button" class="btn is-small" onClick={() => write(objects.addColumn(text))}><Icon name="add" size={13} />Column</button>
       <button type="button" class="btn is-small" disabled={count < 2} onClick={() => write(objects.removeColumn(text))}><Icon name="remove" size={13} />Column</button></div>
-    <p class="hint-text">{count} columns of the same width. For two of different widths, use the layout "Split content".</p>
+    {count === 2 && <PercentField label="Width of the first" value={Math.round(shares[0] / (shares[0] + shares[1]) * 100)} min={10} max={90} onChange={value => write(objects.setColumnShares(text, sharesOf(value)), 'widths')} />}
+    <div class="row">{new Set(shares).size > 1 && <button type="button" class="btn is-small" onClick={() => write(objects.setColumnShares(text, null))}>Same widths</button>}</div>
+    <p class="hint-text">Drag the line between two columns on the slide to change their widths.</p>
   </>
 }
 
@@ -347,10 +360,11 @@ function PicturesForm({ text, write, pickFile }) {
       <div class="row"><img src={picture.src} alt="" /><PictureButton class="is-small" onFiles={copy(src => write(objects.setPicture(text, i, { src })))}>Replace</PictureButton>
         {pictures.length > 1 && <button type="button" class="btn is-small" onClick={() => write(objects.setPicture(text, i, null))}>Remove</button>}</div>
       <Field label="Description" hint="for people who cannot see it"><input type="text" aria-label="Description" value={picture.alt} onInput={event => write(objects.setPicture(text, i, { alt: event.currentTarget.value }), `alt:${i}`)} /></Field>
+      <PercentField label="Width" value={picture.width} none="its own" onChange={width => write(objects.setPicture(text, i, { width }), `width:${i}`)} />
     </div>)}
     <div class="row"><PictureButton class="is-small" onFiles={copy(src => write(`${text} ![](${src})`))}><Icon name="add" size={13} />Picture beside it</PictureButton></div>
     {error && <p class="insert-error" role="alert">{error}</p>}
-    <p class="hint-text">The slide sizes pictures to fit. To crop one or let it fill the slide, choose a layout with a picture above.</p>
+    <p class="hint-text">Drag a picture's edge on the slide to change its size; it always fits. To crop one or let it fill the slide, choose a layout with a picture above.</p>
   </>
 }
 

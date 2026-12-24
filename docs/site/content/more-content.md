@@ -69,7 +69,7 @@ For two or more equal-width columns within a slide, use a columns block. The `++
 :::
 ```
 
-You can put a tip inside a column. Give each opening block its own closing `:::` line. For unequal widths, use the [split layout](layouts.html#two-areas-side-by-side).
+You can put a tip inside a column. Give each opening block its own closing `:::` line. For unequal widths, write a number for each column: `:::columns 2 1` makes the first twice as wide as the second.
 
 ## Cite a source
 

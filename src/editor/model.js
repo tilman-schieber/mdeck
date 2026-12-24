@@ -121,13 +121,14 @@ const replacePicture = (text, path) => text.replace(/(!\[[^\]]*\]\()(?:<[^>]*>|[
  * the slide's regions, and settings. Does nothing when the slide is no longer
  * the one the change was made to.
  */
-export function applyCanvasEdit(deck, { index, changes, meta }) {
+export function applyCanvasEdit(deck, { index, changes, meta, props }) {
   let next = deck
   const slide = () => next.slides[index]
   if (!slide()) return deck.source
   if (changes.some(({ region, expected }) => regionText(next, slide().id, region).trim() !== expected.trim())) return deck.source
   for (const { region, content } of changes) next = parseSlides(setRegion(next, slide().id, region, content))
   if (meta) next = parseSlides(setSlideMeta(next, slide().id, Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, metaValue(key, value)]))))
+  for (const [key, value] of Object.entries(props ?? {})) next = parseSlides(setSlideProp(next, slide().id, key, value ?? undefined))
   return next.source
 }
 const metaValue = (key, value) => value == null ? undefined : key === 'number' && /^(?:0|[1-9]\d*)$/.test(value) ? Number(value) : value

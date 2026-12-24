@@ -7,6 +7,7 @@ import { scanDirectives, sourceLines, fenceState } from '../core/source.js'
 import { CALLOUT_LABELS, labelSetFor } from '../core/labels.js'
 import { expandPollLists } from '../core/pollList.js'
 import { expandDataTags } from '../core/dataTag.js'
+import { pictureSizes } from '../core/sizes.js'
 
 function readDirective(src, name) {
   if (!/^:::\s*[\w-]+/.test(src)) return null
@@ -33,11 +34,18 @@ function splitColumns(src) {
   return columns
 }
 
+// `:::columns 2 1`: the columns' widths, when there is a number for each.
+function columnWidths(argument, count) {
+  const widths = argument.split(/[\s:,]+/).filter(Boolean).map(Number)
+  return widths.length === count && widths.every(width => width > 0 && Number.isFinite(width)) ? widths : null
+}
+
 function escapeHtml(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 marked.use(...mathExtensions('html'))
+marked.use(pictureSizes)
 // A poll's options written as a list inside the tag (src/core/pollList.js).
 marked.use({ hooks: { preprocess: markdown => expandDataTags(expandPollLists(markdown)) } })
 
@@ -84,7 +92,7 @@ marked.use({
       const m = readDirective(src, 'columns')
       if (!m) return
       const colSrcs = splitColumns(m.body)
-      const token = { type: 'columns', raw: m.raw, columns: [] }
+      const token = { type: 'columns', raw: m.raw, widths: columnWidths(m.argument, colSrcs.length), columns: [] }
       for (const colSrc of colSrcs) {
         const colTokens = []
         this.lexer.blockTokens(colSrc.trim(), colTokens)
@@ -94,7 +102,7 @@ marked.use({
     },
     renderer(token) {
       const cols = token.columns
-        .map(colTokens => `<div class="column">${this.parser.parse(colTokens)}</div>`)
+        .map((colTokens, i) => `<div class="column"${token.widths ? ` style="flex: ${token.widths[i]}"` : ''}>${this.parser.parse(colTokens)}</div>`)
         .join('\n')
       return `<div class="columns">\n${cols}\n</div>\n`
     },
@@ -136,6 +144,7 @@ marked.use({
   }],
 })
 
+const { image } = marked.Renderer.prototype
 // The editor's marks around a text (editor/canvas) are not part of it.
 const unmarked = (tokens = []) => tokens.filter(token => !(token.type === 'html' && /^<\/?mdeck-t\b/.test(token.raw)))
 
@@ -165,7 +174,12 @@ marked.use({
     paragraph({ tokens }) {
       const content = unmarked(tokens)
       const pictures = content.some(t => t.type === 'image') && content.every(t => t.type === 'image' || t.type === 'br' || (t.type === 'text' && !t.raw.trim()))
-      return `<p${pictures ? ' class="pictures"' : ''}>${this.parser.parseInline(tokens)}</p>\n`
+      const sized = pictures && content.some(t => t.width)
+      return `<p${pictures ? ` class="pictures${sized ? ' is-sized' : ''}"` : ''}>${this.parser.parseInline(tokens)}</p>\n`
+    },
+    image(token) {
+      const html = image.call(this, token)
+      return token.width ? html.replace(/^<img/, `<img style="width: ${token.width}%"`) : html
     },
   },
 })

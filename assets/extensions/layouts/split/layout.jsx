@@ -11,7 +11,7 @@ export default function SplitLayout({ content, regions, props }) {
   // The shared heading sits in the slide body, where themes style headings.
   return <div class="slide-body">
     {named && content && <MarkdownRegion class="split-heading" region={regions.body} />}
-    <div class="split-columns">
+    <div class="split-columns" data-ratio="ratio">
       <div class="split-left" data-region="left" style={{ flex: props.ratio[0] }}><HtmlContent html={left} /></div>
       <div class="split-right" data-region="right" style={{ flex: props.ratio[1] }}><HtmlContent html={right} /></div>
     </div>

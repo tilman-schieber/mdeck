@@ -23,3 +23,13 @@ default = "cover"
 [properties.position]
 type = "string"
 default = "center"
+
+[properties.ratio]
+type = "array"
+description = "Relative widths of the picture and the text; the theme sets them otherwise"
+minItems = 2
+maxItems = 2
+
+[properties.ratio.items]
+type = "number"
+minimum = 0.01

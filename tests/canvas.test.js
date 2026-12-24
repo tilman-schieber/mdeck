@@ -188,7 +188,7 @@ test('forms read and write code, formulas, boxes, columns and pictures', () => {
   assert.equal(objects.columnCount(columns), 3)
   assert.equal(objects.columnCount(objects.removeColumn(columns)), 2)
   const pictures = '![a \\[b\\]](./a.png) ![](<./b c.png> "Title")'
-  assert.deepEqual(objects.picturesIn(pictures), [{ alt: 'a [b]', src: './a.png' }, { alt: '', src: './b c.png' }])
+  assert.deepEqual(objects.picturesIn(pictures), [{ alt: 'a [b]', src: './a.png', width: null }, { alt: '', src: './b c.png', width: null }])
   assert.equal(objects.setPicture(pictures, 0, null), '![](<./b c.png> "Title")')
   assert.equal(objects.setPicture(pictures, 1, { alt: 'x' }), '![a \\[b\\]](./a.png) ![x](<./b c.png> "Title")')
 })
@@ -198,4 +198,41 @@ test('everything the Insert menu puts on a slide is one thing there', () => {
     const { blocks } = readBlocks(make(room => room), { opaque: new Set([...opaque, 'numeric', 'wordcloud', 'question', 'pinpoint', 'bibliography']) })
     assert.equal(blocks.filter(block => block.group === '').length, 1, name)
   }
+})
+
+test('sizes: a picture, columns and a layout keep the width they were dragged to', () => {
+  const pictures = '![a](a.png) ![b](<b c.png> "T")'
+  const sized = objects.setPicture(pictures, 1, { width: 40 })
+  assert.equal(sized, '![a](a.png) ![b](<b c.png> "T"){width=40%}')
+  assert.deepEqual(objects.picturesIn(sized).map(picture => picture.width), [null, 40])
+  assert.equal(objects.setPicture(sized, 1, { alt: 'x' }), '![a](a.png) ![x](<b c.png> "T"){width=40%}')
+  assert.equal(objects.setPicture(sized, 1, { width: null }), pictures)
+  assert.equal(read(sized).leaves[0].kind, 'pictures')
+  assert.match(marked.parse(sized), /<p class="pictures is-sized"><img src="a.png" alt="a"> <img style="width: 40%" src="b%20c.png"/)
+  assert.match(marked.parse('![a](a.png){.wide}'), /\{\.wide\}/)
+
+  const columns = ':::columns\nA\n+++\nB\n:::'
+  const wide = objects.setColumnShares(columns, [2, 1])
+  assert.equal(wide, columns.replace('columns', 'columns 2 1'))
+  assert.match(marked.parse(wide), /<div class="column" style="flex: 2">[\s\S]*<div class="column" style="flex: 1">/)
+  assert.doesNotMatch(marked.parse(':::columns 2 1 1\nA\n+++\nB\n:::'), /style/)
+  assert.deepEqual(objects.columnShares(columns), [1, 1])
+  assert.equal(objects.setColumnShares(wide, [1, 1]), columns)
+  assert.equal(objects.addColumn(wide), ':::columns\nA\n+++\nB\n+++\nText\n:::')
+
+  const deck = parseSlides('---\nlayout: split\n---\n# T\n')
+  const changed = model.applyCanvasEdit(deck, { index: 0, changes: [], props: { ratio: [2, 1] } })
+  assert.deepEqual(parseSlides(changed).slides[0].meta.props.ratio, [2, 1])
+  assert.equal(parseSlides(model.applyCanvasEdit(parseSlides(changed), { index: 0, changes: [], props: { ratio: null } })).slides[0].meta.props, undefined)
+})
+
+test('citations: in brackets, in a sentence, of two works', () => {
+  for (const raw of ['[@a2020]', '[@a2020, p. 12]', '@a2020', '@a2020 [p. 12]', '[-@a2020]', '[@a2020, p. 3; @b2021]']) assert.equal(inline.writeCitation(inline.readCitation(raw)), raw)
+  for (const raw of ['[see @a2020]', '[@a; @b; @c]']) assert.equal(inline.readCitation(raw), null)
+  assert.equal(inline.writeCitation({ id: 'a2020', page: '12', also: '', style: 'sentence' }), '@a2020 [p. 12]')
+  inline.knowWorks(['a2020'])
+  const cells = readInline('As @a2020 [p. 1] says, a@a2020 and @other')
+  assert.deepEqual(cells.filter(cell => cell.atom).map(cell => cell.raw), ['@a2020 [p. 1]'])
+  assert.equal(writeInline(cells), 'As @a2020 [p. 1] says, a@a2020 and @other')
+  inline.knowWorks([])
 })

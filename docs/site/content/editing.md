@@ -46,7 +46,17 @@ New things come from the buttons above the slide and go below what you selected:
 - **Insert**: tables, columns, boxes such as tips and warnings, quotes, code, formulas, videos, QR codes and references
 - Under **Insert** too, everything you can ask your audience: polls, scales, numbers, word clouds, open questions and a tap on a picture. [Ask your audience](audience.html) explains how people answer on their phones.
 
-You place things in order, not in free positions: the layout and theme decide where they stand and how large they are. That keeps every slide consistent, and lets you change the whole look with one setting. Another layout keeps everything that is on the slide.
+### Change sizes
+
+Drag the blue handle at the edge of the selected thing:
+
+- the line between the two sides of a split slide, between a picture and its text, or between columns
+- the side of a picture, a video or a QR code
+- the bottom of a chart, a word cloud or a picture people tap on
+
+A double-click on the handle goes back to the size the theme gives it. A picture never grows out of the slide.
+
+You place things in order, not in free positions: the layout and theme decide where they stand. That keeps every slide consistent, and lets you change the whole look with one setting. Another layout keeps everything that is on the slide.
 
 ## Change charts, questions and the rest
 

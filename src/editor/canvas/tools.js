@@ -10,7 +10,7 @@ const STYLE = `
 .selected { border: 2px solid #3b82f6; }
 .selected.is-text { border: 1.5px solid #3b82f6; }
 .line { position: fixed; pointer-events: none; height: 4px; border-radius: 2px; background: #3b82f6; }
-.bar { position: fixed; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; background: #1c1c1e; color: #eee; box-shadow: 0 4px 18px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.12); white-space: nowrap; }
+.bar { position: fixed; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; background: #1c1c1e; color: #eee; box-shadow: 0 4px 18px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.12); white-space: nowrap; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 12px); }
 .bar button, .bar select { appearance: none; border: 0; border-radius: 5px; background: transparent; color: inherit; height: 28px; min-width: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
 .bar select { background: #2c2c2f url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23aaa" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>') no-repeat right 6px center / 13px; padding: 0 24px 0 8px; }
 .bar select option { background: #2c2c2f; color: #eee; }
@@ -20,10 +20,16 @@ const STYLE = `
 .bar button:focus-visible, .bar select:focus-visible, .bar input:focus-visible { outline: 2px solid #60a5fa; }
 .bar hr { width: 1px; height: 18px; margin: 0 3px; border: 0; background: #48484c; }
 .bar .name { padding: 0 8px; color: #b8b8bd; }
-.bar select { max-width: 280px; }
+.bar select { max-width: 230px; }
 .bar input { width: 240px; height: 28px; border: 1px solid #48484c; border-radius: 5px; background: #111; color: #eee; padding: 0 8px; }
 .grip { position: fixed; width: 22px; height: 28px; border-radius: 5px; background: #1c1c1e; color: #ccc; display: flex; align-items: center; justify-content: center; cursor: grab; box-shadow: 0 1px 6px rgb(0 0 0 / 0.35); touch-action: none; }
 .grip:hover { background: #3a3a3e; }
+.edge { position: fixed; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ew-resize; }
+.edge.is-y { cursor: ns-resize; }
+.edge i { width: 6px; height: 100%; border-radius: 3px; background: #3b82f6; box-shadow: 0 0 0 1.5px #fff, 0 1px 5px rgb(0 0 0 / 0.4); }
+.edge.is-y i { width: 100%; height: 6px; }
+.edge.is-quiet:not(:hover) i { background: rgb(59 130 246 / 0.45); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.6); }
+.size { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: #1c1c1e; color: #eee; white-space: nowrap; transform: translate(14px, 14px); }
 [hidden] { display: none !important; }
 `
 
@@ -31,19 +37,25 @@ const place = (element, { left, top, width, height }, by = 0) => {
   Object.assign(element.style, { left: `${left - by}px`, top: `${top - by}px`, width: `${width + 2 * by}px`, height: `${height + 2 * by}px` })
 }
 
-export function createTools({ onGrip }) {
+export function createTools({ onGrip, onEdge }) {
   const host = document.createElement('div')
   host.className = 'mdeck-canvas-tools'
   host.setAttribute('data-no-tap', '')
   Object.assign(host.style, { position: 'fixed', zIndex: 2147483000, left: 0, top: 0 })
   const root = host.attachShadow({ mode: 'open' })
-  root.innerHTML = `<style>${STYLE}</style><div class="box hover" hidden></div><div class="box selected" hidden></div><div class="line" hidden></div><div class="grip" title="Drag to move" hidden>${iconSvg('grip')}</div><div class="bar" role="toolbar" aria-label="Selected part of the slide" hidden></div>`
-  const [hover, selected, line, grip, bar] = ['.hover', '.selected', '.line', '.grip', '.bar'].map(name => root.querySelector(name))
+  root.innerHTML = `<style>${STYLE}</style><div class="box hover" hidden></div><div class="box selected" hidden></div><div class="line" hidden></div><div class="grip" title="Drag to move" hidden>${iconSvg('grip')}</div><div class="edges"></div><div class="size" hidden></div><div class="bar" role="toolbar" aria-label="Selected part of the slide" hidden></div>`
+  const [hover, selected, line, grip, bar, edges, size] = ['.hover', '.selected', '.line', '.grip', '.bar', '.edges', '.size'].map(name => root.querySelector(name))
   document.documentElement.append(host)
   // A press on a button must not take the selection from the text.
   bar.addEventListener('pointerdown', event => event.stopPropagation())
   bar.addEventListener('mousedown', event => { if (!event.target.closest('select, input')) event.preventDefault() })
   grip.addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation(); onGrip(event) })
+
+  // The edges that can be dragged, by their place in the list last shown.
+  let dragged = []
+  const edgeAt = target => { const index = [...edges.children].indexOf(target.closest('.edge')); return dragged[index] }
+  edges.addEventListener('pointerdown', event => { const edge = edgeAt(event.target); event.preventDefault(); event.stopPropagation(); if (edge && !event.button) onEdge(edge, event) })
+  edges.addEventListener('dblclick', event => edgeAt(event.target)?.reset?.())
 
   // The buttons stay while only what they work on changes.
   let shown = '', live = []
@@ -121,9 +133,25 @@ export function createTools({ onGrip }) {
       }
       bar.hidden = false
       bar.replaceChildren(...inputs, ok)
+      // The fields may need more room than the buttons did.
+      bar.style.left = `${Math.max(6, Math.min(parseFloat(bar.style.left) || 6, innerWidth - bar.offsetWidth - 6))}px`
       inputs[0].focus()
       if (inputs[0].select) inputs[0].select()
     },
+    // `list`: see resize.js; a quiet one belongs to something that is not selected.
+    edges(list) {
+      dragged = list
+      while (edges.children.length > list.length) edges.lastChild.remove()
+      while (edges.children.length < list.length) edges.append(Object.assign(document.createElement('div'), { innerHTML: '<i></i>' }))
+      list.forEach((edge, index) => {
+        const element = edges.children[index]
+        const long = Math.max(18, edge.length), [width, height] = edge.axis === 'x' ? [18, long] : [long, 18]
+        element.className = `edge${edge.axis === 'y' ? ' is-y' : ''}${edge.quiet ? ' is-quiet' : ''}`
+        element.title = edge.title
+        place(element, { left: edge.x - width / 2, top: edge.y - height / 2, width, height })
+      })
+    },
+    size(text, x, y) { size.hidden = text == null; if (text != null) { size.textContent = text; Object.assign(size.style, { left: `${x}px`, top: `${y}px` }) } },
     line(rect) { line.hidden = !rect; if (rect) place(line, rect) },
   }
 }

@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icon.jsx'
 import { useState } from 'preact/hooks'
 import { resolveLayoutProps, propertyErrors } from '../../layouts/layoutProps.js'
 import { fieldKind, parseFieldValue, formatFieldValue } from '../schema.js'
+import { sharesOf } from '../../core/sizes.js'
 import { isPictureProp, propSource, setSlideProp } from '../model.js'
 import { Field, TextArea } from './Field.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
@@ -41,7 +42,7 @@ const isShares = schema => schema.type === 'array' && schema.minItems === 2 && s
 function Shares({ value, onChange }) {
   const [left, right] = Array.isArray(value) && value.every(Number.isFinite) ? value : [1, 1]
   const share = Math.round(left / (left + right) * 100)
-  const set = percent => { const by = [50, 25, 20, 10, 5].find(step => percent % step === 0) ?? 1; onChange([percent / by, (100 - percent) / by]) }
+  const set = percent => { onChange(sharesOf(percent)) }
   return <>
     <input type="range" min="10" max="90" step="5" aria-label="Share of the first" value={share} onInput={event => set(Number(event.currentTarget.value))} />
     <span class="muted" style={{ flex: '0 0 auto' }}>{share} : {100 - share}</span>

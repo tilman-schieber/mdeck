@@ -12,10 +12,12 @@ import { currentBibliography, renderCitations } from '../../runtime/citations.js
 import { registry } from '../../runtime/registry.jsx'
 import { bulletsToLists } from '../markdownText.js'
 import { EMPTY, readBlocks, withMarks } from './source.js'
-import { isMarked, plainText, readInline, setLink, toggleMark, writeInline } from './inline.js'
+import { isMarked, knowWorks, plainText, readCitation, readInline, writeCitation, setLink, toggleMark, writeInline } from './inline.js'
 import * as edits from './edits.js'
 import { createRichText } from './richText.js'
 import { createTools } from './tools.js'
+import { betweenColumns, componentEdges, pictureEdges } from './resize.js'
+import * as objects from '../objects.js'
 import './canvas.css'
 
 const opaque = new Set([...Object.keys(registry), 'svg', 'style', 'script', 'iframe', 'video', 'audio', 'table'])
@@ -23,6 +25,7 @@ const read = content => readBlocks(content, { opaque })
 const unix = text => String(text ?? '').replace(/\r\n?/g, '\n')
 const KINDS = [['h1', 'Heading'], ['h2', 'Subheading'], ['h3', 'Small heading'], ['p', 'Text'], ['ul', 'Bullets'], ['ol', 'Numbers']]
 const INSERTS = [['', 'Add…'], ['formula', 'Formula'], ['footnote', 'Footnote'], ['citation', 'Citation'], ['break', 'New line']]
+const CITED = [['brackets', '(Name, year)'], ['sentence', 'Name (year)'], ['year', '(year)']]
 const ALIGN = [['left', 'Left'], ['center', 'Centred'], ['right', 'Right']]
 const NAMES = { component: '', table: 'Table', code: 'Code', quote: 'Quote', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', blockKatex: 'Formula', hr: 'Line' }
 const PLACEHOLDER = { heading: 'Heading', item: 'Point', paragraph: 'Text' }
@@ -83,6 +86,7 @@ export function createCanvas({ post, mount }) {
   }
 
   function draw({ selection = null } = {}) {
+    knowWorks(currentBibliography()?.ids ?? [])
     mount({ ...context, selection, deck: prepared(context.deck) })
     stage()?.toggleAttribute('data-canvas', true)
     stage()?.toggleAttribute('data-no-tap', true)
@@ -200,7 +204,7 @@ export function createCanvas({ post, mount }) {
 
   // ─── Sending changes ────────────────────────────────────────────────────
 
-  function send(regions, { group = null, meta = null } = {}) {
+  function send(regions, { group = null, meta = null, props = null } = {}) {
     const index = slideIndex()
     const changes = Object.entries(regions).map(([region, content]) => {
       const clean = edits.withoutEmpty(content, read).trim()
@@ -208,9 +212,9 @@ export function createCanvas({ post, mount }) {
       known[region] = clean
       return { region, content: clean, expected }
     }).filter(change => change.content !== change.expected)
-    if (!changes.length && !meta) return
+    if (!changes.length && !meta && !props) return
     rev++
-    post({ canvasEdit: { index, slideId: slideOf(index)?.id, changes, meta, rev, group: group && `canvas:${index}:${group}` } })
+    post({ canvasEdit: { index, slideId: slideOf(index)?.id, changes, meta, props, rev, group: group && `canvas:${index}:${group}` } })
   }
 
   // A change made on the slide: `result` from edits.js, for one region.
@@ -486,13 +490,14 @@ export function createCanvas({ post, mount }) {
       }
       if (kind === 'citation') {
         const bib = currentBibliography()
-        const [, key, page] = /^\[@([\w][\w:.#$%&+?<>~/-]*)(?:,\s*([^;\]]*))?\]$/.exec(old ?? '') ?? []
-        if (old && !key) return ask([{ label: 'Citation', value: old.slice(1, -1) }], range, ([text]) => put(text && `[${text}]`))
+        const cited = old ? readCitation(old) : { style: 'brackets', page: '', also: '' }
+        if (!cited) return ask([{ label: 'Citation', value: old.slice(1, -1) }], range, ([text]) => put(text && `[${text}]`))
         if (!bib?.ids.length) return ask([{ label: 'Choose a file with your references under Deck first', value: '' }], range, () => {})
         const plain = html => Object.assign(document.createElement('template'), { innerHTML: html }).content.textContent.replace(/\s+/g, ' ').trim()
         const works = bib.ids.map(id => [id, plain(bib.names?.[id] ?? bib.singles[id] ?? '').slice(0, 90) || id]).sort((a, b) => a[1].localeCompare(b[1]))
-        return ask([{ label: 'Work', options: [...(old ? [['', 'No citation']] : []), ...works], value: key ?? works[0][0] }, { label: 'Page, if any', value: page ?? '', size: 110 }], range,
-          ([id, where]) => put(id && `[@${id}${where ? `, ${/^\d/.test(where) ? 'p. ' : ''}${where}` : ''}]`))
+        return ask([{ label: 'Work', options: [...(old ? [['', 'No citation']] : []), ...works], value: cited.id ?? works[0][0] }, { label: 'Page, if any', value: cited.page, size: 100 },
+          { label: 'Shown as', options: CITED, value: cited.style }, { label: 'Another work beside it', options: [['', 'no other work'], ...works], value: cited.also }], range,
+        ([id, page, style, also]) => put(id && writeCitation({ id, page, style, also: also === id ? '' : also })))
       }
     },
   }
@@ -538,7 +543,7 @@ export function createCanvas({ post, mount }) {
 
   // ─── The tools over the slide ───────────────────────────────────────────
 
-  const tools = createTools({ onGrip: event => startDrag(event) })
+  const tools = createTools({ onGrip: event => startDrag(event), onEdge: (edge, event) => startResize(edge, event) })
 
   function barItems() {
     const both = [{ icon: 'copy', title: 'Duplicate (⌘D)', run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
@@ -574,9 +579,58 @@ export function createCanvas({ post, mount }) {
 
   function show() {
     const rect = selected && rectOf(selected)
+    if (!resizing) tools.edges(document.documentElement.hasAttribute('data-canvas-dragging') ? [] : edges())
     if (!rect || document.documentElement.hasAttribute('data-canvas-dragging')) return tools.select(null)
     if (asking) return
     tools.select(rect, barItems(), { text: !!session, movable: selected.kind === 'block' })
+  }
+
+  // What can be made wider, narrower or taller by its edge: the columns of the
+  // slide's layout, and the selected thing.
+  function edges() {
+    const list = []
+    for (const box of section()?.querySelectorAll('[data-ratio]') ?? []) {
+      list.push(...betweenColumns([...box.children].slice(0, 2), { write: shares => send({}, { props: { [box.dataset.ratio]: shares } }) }).map(edge => ({ ...edge, quiet: true })))
+    }
+    const block = !session && blockOf(selected), element = block && elementOf(selected)
+    if (!element) return list
+    const { region } = selected
+    const text = contentOf(region).slice(block.start, block.end)
+    const write = next => { const content = contentOf(region); apply(region, { content: content.slice(0, block.start) + next + content.slice(block.end), at: block.start }, { kind: block.kind }) }
+    if (block.kind === 'columns') list.push(...betweenColumns([...element.querySelectorAll(':scope > .column')], { write: shares => write(objects.setColumnShares(text, shares)) }))
+    else if (block.kind === 'component') list.push(...componentEdges(element, block.name, text, write))
+    else if (block.kind === 'paragraph' && leavesIn(selected)[0]?.kind === 'pictures') list.push(...pictureEdges(element, text, write))
+    return list
+  }
+  let resizing = false
+  function startResize(edge, down) {
+    if (session) {
+      // The edge belongs to the slide as it is drawn after the text is closed.
+      closeText()
+      edge = edges().find(other => other.axis === edge.axis && Math.hypot(other.x - edge.x, other.y - edge.y) < 40)
+      if (!edge) return
+    }
+    let drag = null
+    const move = event => {
+      if (!drag) {
+        if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 3) return
+        resizing = true
+        drag = edge.start()
+      }
+      tools.size(drag.to(event), event.clientX, event.clientY)
+      tools.edges([{ ...edge, ...(edge.axis === 'x' ? { x: event.clientX } : { y: event.clientY }) }])
+      show()
+    }
+    const end = event => {
+      for (const [name, listener] of listeners) window.removeEventListener(name, listener, true)
+      tools.size(null)
+      resizing = false
+      drag?.stop(event.type === 'pointerup')
+      show()
+    }
+    const cancel = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); end(event) } }
+    const listeners = [['pointermove', move], ['pointerup', end], ['pointercancel', end], ['keydown', cancel]]
+    for (const [name, listener] of listeners) window.addEventListener(name, listener, true)
   }
 
   // The editor shows a form for what is selected.
@@ -662,7 +716,7 @@ export function createCanvas({ post, mount }) {
       event.stopPropagation()
       const atom = event.target.closest('.mdeck-atom')
       const index = atom && rich.indexOf(session.host, atom), raw = atom && cellsNow()[index]?.raw
-      const kind = !raw ? null : labelOf(raw) ? 'footnote' : /^\$/.test(raw) ? 'formula' : /^\[.*@/.test(raw) ? 'citation' : null
+      const kind = !raw ? null : labelOf(raw) ? 'footnote' : /^\$/.test(raw) ? 'formula' : /^(?:\[.*)?@/.test(raw) ? 'citation' : null
       if (kind) { event.preventDefault(); act.thing(kind, index) }
       return
     }

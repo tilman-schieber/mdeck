@@ -112,26 +112,34 @@ function columnLines(text) {
   return at
 }
 export const columnCount = text => columnLines(text).length + 1
-export const addColumn = text => text.replace(/\n:::[ \t]*$/, '\n+++\nText\n:::')
+/** The columns' widths as numbers, [1, 1] when they are the same; for null, the same again. */
+export function columnShares(text) {
+  const count = columnCount(text)
+  const shares = (/^:::\s*columns([^\n]*)/.exec(text)?.[1] ?? '').split(/[\s:,]+/).filter(Boolean).map(Number)
+  return shares.length === count && shares.every(share => share > 0) ? shares : Array(count).fill(1)
+}
+export const setColumnShares = (text, shares) => text.replace(/^:::[^\n]*/, `:::columns${shares && new Set(shares).size > 1 ? ` ${shares.join(' ')}` : ''}`)
+export const addColumn = text => setColumnShares(text, null).replace(/\n:::[ \t]*$/, '\n+++\nText\n:::')
 /** Takes the last column away; what is in it goes into the one before. */
 export function removeColumn(text) {
   const last = columnLines(text).at(-1)
-  return last == null ? text : text.split('\n').map((line, i) => i === last ? '' : line).join('\n')
+  return last == null ? text : setColumnShares(text, null).split('\n').map((line, i) => i === last ? '' : line).join('\n')
 }
 
 // ─── Pictures ────────────────────────────────────────────────────────────
 
-const PICTURE = /!\[((?:\\.|[^\]\\])*)\]\((?:<([^>]*)>|([^)\s]*))((?:\s+"[^"]*")?)\)/g
-/** The pictures of a paragraph: [{ alt, src }]. */
-export const picturesIn = text => [...text.matchAll(PICTURE)].map(([, alt, angled, plain]) => ({ alt: alt.replace(/\\([[\]\\])/g, '$1'), src: angled ?? plain }))
+const PICTURE = /!\[((?:\\.|[^\]\\])*)\]\((?:<([^>]*)>|([^)\s]*))((?:\s+"[^"]*")?)\)(?:\{\s*width\s*=\s*"?(\d{1,3})%"?\s*\})?/g
+/** The pictures of a paragraph: [{ alt, src, width }], `width` in percent or null. */
+export const picturesIn = text => [...text.matchAll(PICTURE)].map(([, alt, angled, plain, , width]) => ({ alt: alt.replace(/\\([[\]\\])/g, '$1'), src: angled ?? plain, width: width ? Number(width) : null }))
 /** The paragraph with one picture changed or, for null, taken away. */
 export function setPicture(text, index, change) {
   let at = -1
-  return text.replace(PICTURE, (all, alt, angled, plain, title) => {
+  return text.replace(PICTURE, (all, alt, angled, plain, title, width) => {
     if (++at !== index) return all
     if (!change) return ''
     const src = change.src ?? angled ?? plain
-    return `![${change.alt == null ? alt : change.alt.replace(/[[\]\\]/g, '\\$&').replace(/\n/g, ' ')}](${/[\s()]/.test(src) ? `<${src}>` : src}${title})`
+    const size = change.width === undefined ? width : change.width
+    return `![${change.alt == null ? alt : change.alt.replace(/[[\]\\]/g, '\\$&').replace(/\n/g, ' ')}](${/[\s()]/.test(src) ? `<${src}>` : src}${title})${size ? `{width=${size}%}` : ''}`
   }).trim()
 }
 

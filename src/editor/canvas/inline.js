@@ -10,6 +10,7 @@
 import { marked } from 'marked'
 import { scanTags } from '../../core/tags.js'
 import { INLINE_MATH } from '../../core/katexOptions.js'
+import { scanCitations } from '../../core/citations.js'
 
 const WRAPS = new Set(['strong', 'em', 'del'])
 const VOID = new Set(['br', 'img', 'wbr', 'hr', 'input'])
@@ -24,13 +25,33 @@ const PIECES = /(\[[^\][\n]*@[\w][^\][\n]*\]|\[\^[^\]\s]+\])|(&(?:#\d+|#x[0-9a-f
 const same = (a, b) => a.type === b.type && a.key === b.key
 const has = (cell, type) => cell.marks.some(mark => mark.type === type)
 
+// The works `@smith2020` may name in a sentence; other words with an @ are text.
+let works = new Set()
+export const knowWorks = ids => { works = new Set(ids) }
+
+/** How a citation of one or two works is written; null for one with more to it. */
+export function readCitation(raw) {
+  const [cited] = scanCitations(raw)
+  if (cited?.raw !== raw || cited.items.length > 2 || cited.items.some((item, i) => item.prefix || item.suffix || (i && (item.locator || item.suppressAuthor)))) return null
+  const [first, also] = cited.items
+  if (also && first.suppressAuthor) return null
+  return { id: first.id, page: raw.match(cited.narrative ? /\[(.*)\]$/ : /,\s*([^;\]]*)/)?.[1].trim() ?? '', also: also?.id ?? '', style: cited.narrative ? 'sentence' : first.suppressAuthor ? 'year' : 'brackets' }
+}
+export function writeCitation({ id, page, also, style }) {
+  const where = /^\d/.test(page) ? `p. ${page}` : page
+  if (style === 'sentence') return `@${id}${where ? ` [${where}]` : ''}`
+  return `[${style === 'year' ? '-' : ''}@${id}${where ? `, ${where}` : ''}${also && style !== 'year' ? `; @${also}` : ''}]`
+}
+
 export function readInline(markdown) {
   const cells = []
   let codes = 0
   const chars = (text, marks) => { for (const char of text.split('')) cells.push({ char, marks }) }
   const text = (raw, marks) => {
     let last = 0
-    for (const match of raw.matchAll(PIECES)) {
+    const inSentence = works.size && raw.includes('@') ? scanCitations(raw, { isKey: id => works.has(id) }).filter(cited => cited.narrative).map(cited => Object.assign([cited.raw, cited.raw], { index: cited.start })) : []
+    for (const match of [...raw.matchAll(PIECES), ...inSentence].sort((a, b) => a.index - b.index)) {
+      if (match.index < last) continue
       chars(raw.slice(last, match.index), marks)
       last = match.index + match[0].length
       const char = match[2] && decode(match[2])

@@ -66,7 +66,13 @@ Jul, 80
 | Bed | Crop |
 |---|---|
 | 1 | Beans |
+
+---
+# A picture
+
+![Dots](./dots.svg)
 `
+writeFileSync(resolve(folder, 'dots.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400"><circle cx="400" cy="200" r="150" fill="#1f3fd1"/></svg>')
 writeFileSync(file, deck)
 const source = () => readFileSync(file, 'utf8')
 
@@ -198,6 +204,18 @@ try {
   await page.drag([grip, [grip[0] + 20, grip[1] + 10], [goal[0], goal[1] - 10], [goal[0], goal[1] + 40]])
   await file(/:::slot left\n- One\n:::[\s\S]*:::slot right\n- Three\n- Two\n:::/)
   await picture('split.png')
+
+  // The line between the two sides, and a picture's edge.
+  const pull = async (dx, dy = 0) => { const edge = `${tools}.querySelector('.edge')`; const [x, y] = await place(edge); await page.drag([[x, y], [x + dx / 2, y + dy / 2], [x + dx, y + dy]]) }
+  await pull(-80)
+  await file(/ratio: \[\d+, \d+\]\n:::\n# Two sides/)
+  const [, less, more] = /ratio: \[(\d+), (\d+)\]/.exec(source()).map(Number)
+  if (less >= more) throw new Error(`The left side is not narrower: ${less}, ${more}`)
+  await goTo(5)
+  await click(`${slide}.querySelector('p.pictures img')`)
+  await pull(-60)
+  await file(/!\[Dots\]\(\.\/dots\.svg\)\{width=\d+%\}/)
+  await picture('size.png')
 
   // A table: a cell, and Tab at the end adds a row.
   await goTo(4)

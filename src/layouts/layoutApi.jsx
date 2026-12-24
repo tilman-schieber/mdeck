@@ -104,7 +104,8 @@ export function inlineThemedPictures(html) {
     const markup = tag.name === 'img' && !tag.closing && themedSvg(tag.attrs.src)
     if (!markup) continue
     const alt = (tag.attrs.alt ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-    out += html.slice(last, tag.index) + `<span class="themed-picture themed-picture--inline" role="img" aria-label="${alt}">${markup}</span>`
+    const width = /^width: (\d+%)$/.exec(tag.attrs.style ?? '')?.[1]
+    out += html.slice(last, tag.index) + `<span class="themed-picture themed-picture--inline" role="img" aria-label="${alt}"${width ? ` style="--picture-width: ${width}"` : ''}>${markup}</span>`
     last = tag.end
   }
   return out + html.slice(last)

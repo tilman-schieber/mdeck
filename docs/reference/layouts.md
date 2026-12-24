@@ -93,6 +93,11 @@ and hydrates both built-in and deck-local components. It exposes a `data-region`
 attribute for integrations. Footnotes are numbered across all regions and placed
 in the shared frame.
 
+When two areas stand side by side and a property holds their relative widths (an
+array of two numbers), name it on the element around them,
+`<div data-ratio="ratio">`, and give its first two children `flex` from it. The
+editor then lets people drag the line between them.
+
 For a picture from a property, render `<Picture src={props.image} alt={props.alt}
 fit={props.fit} position={props.position} class="…" />` instead of an `<img>`.
 It is an `<img>` for ordinary pictures; an SVG that uses the palette's colours
