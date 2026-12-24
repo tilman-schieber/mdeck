@@ -33,7 +33,7 @@ function item(title, text, body) {
 $('new').addEventListener('submit', event => {
   event.preventDefault()
   const form = new FormData(event.currentTarget)
-  choose({ action: 'new', title: form.get('title'), author: form.get('author') })
+  choose({ action: 'new', title: form.get('title'), author: form.get('author'), outline: form.get('outline') })
 })
 
 try {

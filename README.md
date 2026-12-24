@@ -159,7 +159,7 @@ tips, follow-up requests and what to check before presenting.
 ## First steps
 
 ```sh
-mdeck                        # no assistant? start page: make a talk, open one, or copy an example
+mdeck                        # no assistant? start page: make a talk (from an outline, too), open one, or copy an example
 mdeck new                    # the same with questions in the terminal
 mdeck run talk.md            # launch page: present, edit, send and check; reloads on save
 mdeck run talk.md --network  # also reachable from phones, e.g. for a poll

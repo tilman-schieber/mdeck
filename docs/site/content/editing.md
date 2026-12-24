@@ -14,6 +14,24 @@ This opens a page on your own computer with three parts:
 - **Preview**, in the middle: your presentation, always showing the selected slide. Use the buttons underneath to step through points and slides.
 - **Details**, on the right: what the selected slide contains. Every layout has one or more text areas for its content, and some have settings such as a picture or the width of two columns. Speaker notes are here too, and under **More** the slide's name, its time and other details. The **Markdown** tab shows the same slide as plain text, if you prefer that.
 
+## Start from an outline
+
+**Add**, then **Paste an outline**, turns notes into slides. Write a line for each slide and its points below it, indented or as a list:
+
+```text
+Our garden
+
+What grew well
+- Beans
+- Courgettes
+  - too many of them
+
+Next steps
+- Order seeds
+```
+
+An outline or a list copied from Word works too, and so does Markdown, where headings start the slides. A first line of its own is the talk's title. The form lists the slides before you add them, and one undo takes them all away again. mdeck keeps your words as they are; it does not shorten or add anything.
+
 ## Write text without Markdown
 
 The buttons above each text area work on the selected text or the line you are on: a heading, **bold** (⌘B, or Ctrl+B), a list, a numbered list or a link. Click one again to take a heading, bold or a list away. The marks you see in the text, such as `#` and `-`, are what the slide file keeps.

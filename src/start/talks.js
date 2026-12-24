@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, wri
 import { homedir } from 'node:os'
 import { basename, relative, resolve, sep } from 'node:path'
 import { parseSlides } from '../core/parseSlides.js'
+import { outlineMarkdown, readOutline } from '../core/outlineSlides.js'
 import { slideTitle } from '../core/outline.js'
 import { manifestsOf } from '../extensions/discover.js'
 import { DEFAULT_LAYOUTS } from '../core/layoutOrder.js'
@@ -59,14 +60,22 @@ function freeFolder(folder, name) {
 }
 
 // Makes a new talk in a folder of its own, where its pictures go too.
-// Returns the slides file.
-export function createTalk(folder, { title, author = '' }, registry) {
+// With an `outline`, its slides follow the title slide in place of the
+// examples, and without a `title` the outline's, or its first slide's, is the
+// talk's. Returns the slides file.
+export function createTalk(folder, { title: given = '', author = '', outline = '' }, registry) {
+  const read = readOutline(outline)
+  const title = given || read.title || read.slides.find(slide => slide.title)?.title
+  if (!title) throw Object.assign(new Error('Give the talk a title'), { status: 400 })
+  // The outline's own title, when another one was given, is not lost.
+  const slides = outlineMarkdown({ ...read, title: read.title === title ? null : read.title }, { titleLayout: 'chapter' })
   const manifests = manifestsOf(registry, 'layout')
-  const layouts = DEFAULT_LAYOUTS.map(id => manifests[id]).filter(Boolean)
+  // Beside someone's own slides, the title slide has no example subtitle.
+  const layouts = slides.length ? [{ id: 'title', starter: ':::meta\nlayout: title\n:::\n# \n' }] : DEFAULT_LAYOUTS.map(id => manifests[id]).filter(Boolean)
   const dir = freeFolder(folder, fileNameFor(title))
   mkdirSync(resolve(dir, 'img'), { recursive: true })
   const file = resolve(dir, `${basename(dir)}.md`)
-  writeFileSync(file, newDeckText({ theme: 'neue', title, author, layouts }), { encoding: 'utf8', flag: 'wx' })
+  writeFileSync(file, newDeckText({ theme: 'neue', title, author, layouts, slides }), { encoding: 'utf8', flag: 'wx' })
   return file
 }
 

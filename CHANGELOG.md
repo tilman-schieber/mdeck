@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `mdeck` alone, or `mdeck run` and `mdeck edit` in a folder without a `slides.md`, opens a start page: make a talk, open one from the folder, or copy an example. Scripts and assistants still get the help or the error message.
+- Paste an outline, get slides: on the start page and under **Add** in the editor. A line for each slide with its points below it, a list copied from Word, or Markdown headings all work.
 - The editor adds pictures: drop them on the slide or into the text, paste them, or choose a file. They are kept in `img/` beside the deck.
 - Buttons above the editor's text areas make a heading, bold text, lists, links and pictures, and "•" bullets, typed or pasted from PowerPoint, become lists.
 - The editor's **Insert** menu adds a poll, a chart or a table from a small form; cells can be pasted from a spreadsheet.

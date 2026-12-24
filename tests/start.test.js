@@ -28,6 +28,16 @@ test('a new talk opens on a title slide with its title and passes the check', ()
   assert.notEqual(createTalk(dir, { title }, registry), file)
 })
 
+test('a new talk from an outline has its slides instead of the examples', () => {
+  const dir = folder(), registry = loadRegistry(resolve(dir, 'slides.md'))
+  const headings = options => parseSlides(readFileSync(createTalk(dir, options, registry), 'utf8')).slides.map(slide => slide.content.match(/^# (.*)$/m)[1])
+  const outline = 'Our garden\n\nBeans\n- grew\n\nPeas\n- did not'
+  assert.deepEqual(headings({ outline }), ['Our garden', 'Beans', 'Peas'])
+  assert.deepEqual(headings({ title: 'Spring', outline }), ['Spring', 'Our garden', 'Beans', 'Peas'])
+  assert.deepEqual(headings({ outline: 'One\nTwo' }), ['One', 'One', 'Two'])
+  assert.throws(() => createTalk(dir, { outline: ' ' }, registry), { status: 400 })
+})
+
 test('starter texts do not mention settings a newcomer cannot know', () => {
   for (const layout of Object.values(loadRegistry(resolve(folder(), 'slides.md')).layouts)) assert.doesNotMatch(layout.manifest.starter, /props\.image/)
   assert.doesNotMatch(newDeckText({ theme: 'neue', title: 'T', layouts: [] }), /FHNW|Your Name/)
