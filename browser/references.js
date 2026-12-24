@@ -9,7 +9,9 @@ import { basename } from './node/path.js'
 
 export let current = { default: null, languages: {} }
 
-async function format(path, source) {
+export const useReferences = references => { current = references }
+
+export async function format(path, source) {
   const text = expanded(path, source)
   if (!parseSlides(text).deckConfig?.bibliography) return null
   const { resolveBibliography } = await import('../src/build/bibliography.js')

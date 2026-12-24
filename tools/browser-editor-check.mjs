@@ -21,7 +21,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pictures = process.argv[2] && resolve(process.argv[2])
 if (pictures) mkdirSync(pictures, { recursive: true })
 const dist = mkdtempSync(resolve(tmpdir(), 'mdeck-browser-editor-'))
-await build({ configFile: resolve(root, 'browser/vite.config.js'), logLevel: 'error', build: { outDir: dist } })
+for (const mode of ['production', 'reader']) await build({ configFile: resolve(root, 'browser/vite.config.js'), mode, logLevel: 'error', build: { outDir: dist } })
 
 // Plain files only: no request but GET, and nothing outside /try/.
 const files = serveDirectory(dist)
@@ -58,7 +58,10 @@ const browser = process.env.MDECK_WEBDRIVER
   : await chrome()
 try {
   const until = async (page, expression) => {
-    if (await page.waitFor(expression, { attempts: 200, interval: 50 })) return
+    // A page that reloads meanwhile is asked again.
+    for (let reloads = 0; reloads < 3; reloads++) {
+      try { if (await page.waitFor(expression, { attempts: 200, interval: 50 })) return; break } catch (error) { if (!/context was destroyed|navigation/i.test(error.message)) throw error }
+    }
     await picture(page, 'failed.png')
     throw new Error(`Condition did not become true: ${expression}`)
   }
@@ -195,16 +198,16 @@ try {
   assert.deepEqual(Buffer.from(second.files['Übung/bilder/schön.png']), deckFiles['bilder/schön.png'])
 
   // From `mdeck server --editor`: a poll written there gets answers from a phone.
-  const live = await startLiveServer({ port: 0, key: 'right code', editor: dist })
+  const live = await startLiveServer({ port: 0, key: 'right code', editor: dist, decks: resolve(dist, 'published') })
   try {
     const writer = await browser.open(`${live.url}/edit/`)
     await until(writer, `location.pathname === '/edit/editor.html' && !!${slide}?.textContent.includes('The city garden')`)
     await writer.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = '# Lunch\\n\\n<poll room=\"lunch\" options=\"Thai|Pizza\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
     await until(writer, `${slide}?.textContent.includes('Pizza') && document.querySelector('.editor-status').classList.contains('is-saved')`)
-    const connect = async key => {
-      await writer.evaluate(`(() => { const input = document.querySelector('.polls-form [name=key]'); input.value = ${JSON.stringify(key)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-      await until(writer, `document.querySelector('.polls-form [name=key]').value === ${JSON.stringify(key)}`)
-      await writer.evaluate(`${button('Connect')}.click()`)
+    const connect = async (key, from = writer) => {
+      await from.evaluate(`(() => { const input = document.querySelector('.polls-form [name=key]'); input.value = ${JSON.stringify(key)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+      await until(from, `document.querySelector('.polls-form [name=key]').value === ${JSON.stringify(key)}`)
+      await from.evaluate(`${button('Connect')}.click()`)
     }
     await writer.evaluate(`${button('Polls')}.click()`)
     await until(writer, `document.querySelector('.polls-form [name=address]')?.value === ${JSON.stringify(live.url)}`)
@@ -223,6 +226,66 @@ try {
     await until(speaker, "[...document.querySelectorAll('iframe')].some(f => /Pizza\\s*(1|100)/.test(f.contentDocument?.querySelector('[data-deck-active]')?.innerText ?? ''))")
     await picture(speaker, 'poll.png')
     await picture(phone, 'phone.png')
+
+    // The answer is kept with the deck, and the check finds no mistakes.
+    await until(writer, "(async () => { for (const name of await caches.keys()) if ((await (await caches.open(name)).keys()).some(key => key.url.endsWith('.results.json'))) return true; return false })()")
+    await writer.evaluate(`${button('Talk')}.click()`)
+    await until(writer, "/1 phone/.test(document.querySelector('.talk-answers')?.textContent) && !!document.querySelector('.talk-ok')")
+    await picture(writer, 'talk.png')
+
+    // A rehearsal's times go into the slides.
+    const rehearsal = await browser.open(`${live.url}/edit/?view=presenter&rehearse=1`)
+    const { saved } = JSON.parse(await rehearsal.evaluate(`(async () => {
+      const wait = async find => { for (let i = 0; i < 200; i++) { const found = find(); if (found) return found; await new Promise(done => setTimeout(done, 50)) } throw new Error(String(find)) }
+      const named = name => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === name || b.title === name || b.getAttribute('aria-label') === name)
+      await wait(() => named('Finish the rehearsal') ?? named('Finish')).then(b => b.click())
+      const more = await wait(() => document.querySelector('.rehearsal-summary [aria-label="15 seconds more"]'))
+      more.click()
+      const save = await wait(() => { const b = document.querySelector('.rehearsal-save'); return b && !b.disabled && b })
+      save.click()
+      await wait(() => !document.querySelector('.rehearsal-summary'))
+      return JSON.stringify({ saved: JSON.parse(localStorage['mdeck-browser-deck']).source.match(/^time: .*/m)?.[0] ?? null })
+    })()`))
+    assert.ok(saved, 'the rehearsed time is in the deck')
+
+    // Browsers allow six connections per server, which live windows hold.
+    for (const done of [rehearsal, speaker, phone, writer]) await done.close()
+
+    // Published from another address: the opened deck with its code, pictures and references, without its notes.
+    await page.evaluate(`${button('Polls')}.click()`)
+    await until(page, "!!document.querySelector('.polls-form [name=address]')")
+    await page.evaluate(`(() => { const input = document.querySelector('.polls-form [name=address]'); input.value = ${JSON.stringify(live.url)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await page.evaluate('window.__before = true')
+    await connect('right code', page)
+    await until(page, `!window.__before && !!${button('Share')}`)
+    await page.evaluate(`${button('Share')}.click()`)
+    await until(page, `!!${button('Publish')}`)
+    await picture(page, 'share.png')
+    await page.evaluate(`${button('Publish')}.click()`)
+    await until(page, "!!document.querySelector('.share-done a, .share-form [role=alert]')")
+    assert.equal(await page.evaluate("document.querySelector('.share-form [role=alert]')?.textContent ?? document.querySelector('.share-done a').href"), `${live.url}/d/ubung`)
+    const reader = await browser.open(`${live.url}/d/ubung?view=deck`)
+    const sent = "document.querySelector('[data-deck-active]')"
+    const sentShows = async (id, expression) => {
+      await until(reader, "document.querySelector('deck-stage')?.length > 0")
+      await reader.evaluate(`(() => { const stage = document.querySelector('deck-stage'); stage.goTo([...document.querySelectorAll('section[data-slide-id]:not([data-room-page])')].findIndex(s => s.dataset.slideId === ${JSON.stringify(id)})) })()`)
+      await until(reader, `(() => { const slide = ${sent}; return slide?.dataset.slideId === ${JSON.stringify(id)} && !!(${expression}) })()`)
+    }
+    await sentShows('start', "slide.querySelector('img[src^=data]')?.naturalWidth === 1 && slide.querySelectorAll('.slide-ink path').length === 1")
+    await sentShows('data', "slide.querySelectorAll('.dataview--bar svg path').length === 2")
+    await sentShows('cite', "slide.querySelector('cite')?.textContent.includes('Doe, 2020')")
+    await sentShows('drawing', "slide.querySelector('rect[id^=themed]')")
+    await sentShows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 4 times'")
+    await sentShows('layout', "slide.querySelector('.own-banner')?.textContent.includes('Own layout')")
+
+    // The print page: every slide, for the browser's own dialog.
+    await page.evaluate(`(() => { window.__open = window.open; window.open = (...given) => (window.__tab = window.__open(...given)); })()`)
+    // A real click: only that lets a page open a tab.
+    await page.click(button('PDF…'))
+    await until(page, "(() => { const page = window.__tab?.document; if (page && !window.__tab.__print) { window.__tab.__print = true; window.__tab.print = () => { window.__printed = true } } return window.__printed || document.querySelector('.share-form [role=alert]') })() && true")
+    assert.equal(await page.evaluate("document.querySelector('.share-form [role=alert]')?.textContent ?? null"), null)
+    assert.equal(await page.evaluate("window.__tab.document.querySelector('deck-stage').length"), 7)
+    await page.evaluate('window.__tab.close()')
   } finally { await live.close() }
   console.log(`Browser-only editor works in ${browser.name}. Requests a plain file server refused: ${[...new Set(refused)].join(', ') || 'none'}`)
 } finally {

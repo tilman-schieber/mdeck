@@ -9,7 +9,8 @@
 // answers.
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import { sessionCode } from './code.js'
-import { pairToken, pairHeaders } from './pairing.js'
+import { pairToken } from './pairing.js'
+import { canKeepAnswers, saveAnswers } from '../runtime/deckWrites.js'
 import { keptAnswers, answersAsMessages } from '../core/results.js'
 import { devPath } from '../core/devPath.js'
 import { t, deckLanguage } from '../core/labels.js'
@@ -177,11 +178,11 @@ export function setSavedResults(results) { savedRooms = results?.rooms ?? {} }
 // one came in. Elsewhere there is nothing to keep them in.
 const keeping = new Map()
 export function keepAnswers(room, messages, { closed = false, solution = null } = {}) {
-  if (!import.meta.env?.DEV) return
+  if (!canKeepAnswers()) return
   clearTimeout(keeping.get(room))
   keeping.set(room, setTimeout(() => {
     keeping.delete(room)
-    fetch(devPath('__mdeck/results'), { method: 'POST', headers: pairHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ room, closed, answers: keptAnswers(messages), ...(solution != null ? { solution } : {}) }) }).catch(() => {})
+    saveAnswers(room, { closed, answers: keptAnswers(messages), ...(solution != null ? { solution } : {}) }).catch(error => console.warn(`The answers were not kept: ${error.message}`))
   }, 800))
 }
 

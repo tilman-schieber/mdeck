@@ -52,6 +52,11 @@ export function deckRoutes({ dir, key, guard, maxBytes = MAX_DECK_BYTES }) {
 
     const manage = pathname.match(/^\/decks(?:\/([^/]+))?$/)
     if (!manage) return false
+    // The browser-only editor publishes from its own address, too; the key is what counts.
+    response.setHeader('Access-Control-Allow-Origin', '*')
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Mdeck-Replace')
+    response.setHeader('Access-Control-Allow-Methods', 'GET, PUT, DELETE, OPTIONS')
+    if (request.method === 'OPTIONS') { response.writeHead(204); response.end(); return true }
     if (!key) { json(response, 404, { error: 'Publishing is off: this server has no key' }); return true }
     const name = manage[1]
     if (name !== undefined && !DECK_NAME_RE.test(name)) { json(response, 400, { error: 'A deck name has lowercase letters, digits and hyphens, and starts with a letter or digit (at most 63)' }); return true }

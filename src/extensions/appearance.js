@@ -105,3 +105,14 @@ export function paletteColor(token, { theme, palettes = {}, palette, appearance 
   const resolved = resolvePalette({ theme, palettes, palette, appearance })
   return resolved.palette?.[resolved.appearance]?.[token] ?? null
 }
+
+// A file for readers carries only the deck's own theme and the palette it
+// shows: the reader view offers light and dark, nothing else, and only that
+// theme's fonts travel with the file.
+export function deckLookOnly(registry, deckConfig = {}) {
+  const theme = registry.themes[deckConfig.theme ?? 'neue']
+  if (!theme) return registry
+  const palettes = Object.fromEntries(Object.entries(registry.palettes).map(([id, record]) => [id, record.manifest]))
+  const { palette } = resolvePalette({ theme: theme.manifest, palettes, palette: deckConfig.palette })
+  return { ...registry, themes: { [theme.id]: theme }, palettes: palette ? { [palette.id]: registry.palettes[palette.id] } : {} }
+}

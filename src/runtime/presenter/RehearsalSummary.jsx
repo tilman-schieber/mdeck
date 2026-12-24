@@ -8,16 +8,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { S } from '../chrome.jsx'
 import { Icon } from '../../components/Icon.jsx'
 import { slideTitle } from '../../core/outline.js'
-import { devPath } from '../../core/devPath.js'
-import { pairHeaders } from '../../live/pairing.js'
+import { canSaveTimes, saveTimes } from '../deckWrites.js'
 import { formatTime, formatClock, roundTime, initialTimes, changedTimes, TIME_STEP } from '../../core/timing.js'
-
-const ENDPOINT = devPath('__mdeck/timing')
-
-// Whether this page can save into the deck: only `mdeck run` answers.
-async function canSaveTimes() {
-  try { return (await fetch(ENDPOINT, { cache: 'no-store', headers: pairHeaders() })).ok } catch { return false }
-}
 
 const dash = <span style={{ color: '#555' }}>—</span>
 const sum = values => values.reduce((total, t) => total + (t ?? 0), 0)
@@ -36,12 +28,10 @@ export function RehearsalSummary({ slides, plan, spent, onSaved, onDiscard, onCl
   async function save() {
     setStatus({ busy: true })
     try {
-      const reply = await fetch(ENDPOINT, { method: 'POST', headers: pairHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ ids: slides.map(slide => slide.id), times: changes }) })
-      const body = await reply.json().catch(() => ({}))
-      if (!reply.ok) return setStatus({ error: body.error ?? `The deck was not saved (${reply.status})` })
-      onSaved(changes, body.changed ?? changeCount)
+      const { changed } = await saveTimes(slides.map(slide => slide.id), changes)
+      onSaved(changes, changed ?? changeCount)
     } catch (error) {
-      setStatus({ error: `The deck was not saved: ${error.message}` })
+      setStatus({ error: error.message })
     }
   }
 
@@ -116,7 +106,7 @@ export function RehearsalSummary({ slides, plan, spent, onSaved, onDiscard, onCl
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span role="status" style={{ flex: 1, color: status?.error ? '#f28b82' : '#888' }}>
-            {status?.error ?? status?.note ?? (canSave === false ? 'Saving into the deck needs mdeck run; copy the times instead.' : `${changeCount} slide${changeCount === 1 ? '' : 's'} change.`)}
+            {status?.error ?? status?.note ?? (canSave === false ? 'This copy of the deck cannot be changed; copy the times instead.' : `${changeCount} slide${changeCount === 1 ? '' : 's'} change.`)}
           </span>
           <button style={{ ...S.btn, color: '#888' }} title="Go on rehearsing (Esc)" onClick={onClose}>Back</button>
           <button style={{ ...S.btn, color: '#888' }} title="End the rehearsal without saving" onClick={onDiscard}>Discard</button>

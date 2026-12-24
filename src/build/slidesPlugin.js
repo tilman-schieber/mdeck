@@ -1,24 +1,23 @@
 import { readFileSync, existsSync, readdirSync } from 'fs'
 import { resolve, dirname, basename, sep } from 'path'
-import { parseSlides, shownSlides } from '../core/parseSlides.js'
+import { parseSlides } from '../core/parseSlides.js'
 import { validateDeck, formatDiagnostics } from '../core/validateDeck.js'
 import { loadRegistry, extensionRoots, manifestsOf } from '../extensions/discover.js'
-import { resolvePalette } from '../extensions/appearance.js'
+import { deckLookOnly } from '../extensions/appearance.js'
 import { embedFonts } from './fonts.js'
-import { stripNotes as stripNotesFrom, shareSlides, emptyHiddenSlides } from '../core/editDeck.js'
-import { activitiesIn } from '../core/resultsReport.js'
+import { sharedSource, sharedInk, sharedResults, inlineAssets } from './shareParts.js'
 import { componentFolders, componentFiles } from './components.js'
-import { inkFileFor, normalizeInk, emptyInk, pickInk } from '../core/ink.js'
+import { inkFileFor, normalizeInk, emptyInk } from '../core/ink.js'
 import { resultsFileFor, normalizeResults } from '../core/results.js'
 import { isOwnWrite } from './ownWrites.js'
 import { fileURLToPath } from 'node:url'
 import { assertDrawings } from './drawings.js'
-import { replaceTagsIn } from '../core/tags.js'
 import { resolveBibliography, sampleBibliography } from './bibliography.js'
 import { languageOfFile, languageFiles } from '../core/languages.js'
 import { expandDeck, withoutSettings } from './include.js'
-import { isLocalAssetRef, cleanAssetRef, REF_ATTRS, withMappedRefs, themedSvg, themedSvgs, dataFiles, outsideCodeFences } from './assetRefs.js'
+import { isLocalAssetRef, cleanAssetRef, themedSvg, themedSvgs, dataFiles } from './assetRefs.js'
 
+export { deckLookOnly }
 export { collectLocalAssetRefs, dataFiles, lineNaming, rewriteAssetRefs, themedSvgs } from './assetRefs.js'
 
 const VIRTUAL_ID = 'virtual:slides'
@@ -69,59 +68,9 @@ function toDataUrl(ref, baseDir) {
   return `data:${mime};base64,${b64}`
 }
 
-function inlineMarkdownImages(markdown, baseDir) {
-  const refImages = new Set()
-  for (const match of markdown.matchAll(/!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()/g)) {
-    const label = (match[2] || match[1]).trim().toLowerCase()
-    if (label) refImages.add(label)
-  }
-  let out = markdown.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (m, alt, src, title) => {
-    const dataUrl = toDataUrl(src, baseDir)
-    if (!dataUrl || !dataUrl.startsWith('data:image/')) return m
-    return `![${alt}](${dataUrl}${title ? ` "${title}"` : ''})`
-  })
-  if (!refImages.size) return out
-  return out.replace(/^([ \t]{0,3}\[([^\]^][^\]]*)\]:[ \t]*)(<?)([^>\s]+)(>?)(.*)$/gm, (m, head, label, open, src, close, tail) => {
-    if (!refImages.has(label.trim().toLowerCase())) return m
-    const dataUrl = toDataUrl(src, baseDir)
-    if (!dataUrl || !dataUrl.startsWith('data:image/')) return m
-    return `${head}${open}${dataUrl}${close}${tail}`
-  })
-}
-
-// The local files tags name (`src`, `poster`, `srcset`, url(…) in `style`),
-// as data: URLs; `media` says whether video and audio are embedded too.
-// Links to files stay links: a file cannot be sent inside a link.
-function inlineTagSources(markdown, baseDir, { media }) {
-  return replaceTagsIn(markdown, tag => {
-    if (tag.closing) return
-    return withMappedRefs(tag, ref => {
-      const dataUrl = toDataUrl(ref, baseDir)
-      if (!dataUrl || (!media && /^data:(video|audio)/.test(dataUrl))) return ref
-      return dataUrl
-    }, REF_ATTRS.filter(name => name !== 'href'))
-  })
-}
-
-function inlineYamlImageFields(markdown, baseDir) {
-  return markdown.replace(/^(\s*)(image|logo|logo-dark):\s*(["']?)([^"'\n]+)\3\s*$/gm, (m, indent, key, quote, value) => {
-    const dataUrl = toDataUrl(value.trim(), baseDir)
-    if (!dataUrl) return m
-    const q = quote || '"'
-    return `${indent}${key}: ${q}${dataUrl}${q}`
-  })
-}
-
 export function maybeInlineAssets(markdown, abs, { inlineImages, inlineMedia }) {
   if (!inlineImages && !inlineMedia) return markdown
-  const baseDir = dirname(abs)
-  return outsideCodeFences(markdown, text => {
-    let out = text
-    if (inlineImages) out = inlineMarkdownImages(out, baseDir)
-    if (inlineImages) out = inlineYamlImageFields(out, baseDir)
-    out = inlineTagSources(out, baseDir, { media: inlineMedia })
-    return out
-  })
+  return inlineAssets(markdown, ref => toDataUrl(ref, dirname(abs)), { inlineImages: !!inlineImages, inlineMedia: !!inlineMedia })
 }
 
 // The deck's text as a module: the file's, and with other languages each
@@ -176,17 +125,6 @@ export function generateExtensionsModule(registry) {
   return `${imports.join('\n')}\nexport const layouts = {\n${layouts.join(',\n')}\n}\nexport const themes = {\n${themes.join(',\n')}\n}\nexport const palettes = {\n${palettes.join(',\n')}\n}\nexport const dataviews = {\n${dataviews.join(',\n')}\n}\n`
 }
 
-// A file for readers carries only the deck's own theme and the palette it
-// shows: the reader view offers light and dark, nothing else, and only that
-// theme's fonts travel with the file.
-export function deckLookOnly(registry, deckConfig = {}) {
-  const theme = registry.themes[deckConfig.theme ?? 'neue']
-  if (!theme) return registry
-  const palettes = Object.fromEntries(Object.entries(registry.palettes).map(([id, record]) => [id, record.manifest]))
-  const { palette } = resolvePalette({ theme: theme.manifest, palettes, palette: deckConfig.palette })
-  return { ...registry, themes: { [theme.id]: theme }, palettes: palette ? { [palette.id]: registry.palettes[palette.id] } : {} }
-}
-
 // The same deck in its other languages (talk.en.md beside talk.de.md), for
 // the presenter view's language switch: `[{ lang, file }]`, or none.
 export function deckLanguages(abs) {
@@ -214,12 +152,8 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
   }
   const watchDeck = context => { if (given === null) context.addWatchFile(abs) }
   // `stripHidden`: a built file keeps of a hidden slide only its place.
-  const withoutHidden = raw => stripHidden ? emptyHiddenSlides(raw).source : raw
-  const sourceFor = raw => {
-    const shown = withoutHidden(raw)
-    const shared = stripNotes ? stripNotesFrom(shown) : shown
-    return stripActivities || slides ? shareSlides(shared, { activities: stripActivities, slides }).source : shared
-  }
+  const parts = { notes: !stripNotes, activities: !stripActivities, hidden: !stripHidden, slides }
+  const sourceFor = raw => sharedSource(raw, parts)
   const inkPath = inkFileFor(abs)
   // The language the file name gives, for a deck that sets no `lang`.
   const fileLanguage = given === null ? languageOfFile(basename(abs))?.lang ?? null : null
@@ -348,19 +282,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
         if (ink && existsSync(inkPath)) {
           try { data = normalizeInk(JSON.parse(readFileSync(inkPath, 'utf-8')), size) } catch (error) { this.warn(`${inkPath}: ${error.message}; showing no ink`) }
         }
-        // Drawings on hidden slides stay on this computer, as the slides do.
-        if (stripHidden) {
-          const gone = new Set(emptyHiddenSlides(readDeck()).ids)
-          if (gone.size) data = pickInk(data, id => !gone.has(id))
-        }
-        // Without the activity slides or those not chosen, drawings follow their slides to their new ids.
-        if (stripActivities || slides) {
-          try {
-            const { ids, removed } = shareSlides(withoutHidden(readDeck()), { activities: stripActivities, slides })
-            const gone = new Set(removed)
-            data = pickInk(data, id => !gone.has(id), id => ids[id] ?? id)
-          } catch {}
-        }
+        try { data = sharedInk(data, readDeck(), parts) } catch {}
         return `export default ${JSON.stringify(data)}\nexport const inkFileName = ${JSON.stringify(basename(inkPath))}`
       }
       // The answers kept in the talk (<deck>.results.json): builds show them
@@ -370,13 +292,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
         let data = normalizeResults({})
         if (results && !serving && existsSync(resultsPath)) {
           try { data = normalizeResults(JSON.parse(readFileSync(resultsPath, 'utf-8'))) } catch (error) { this.warn(`${resultsPath}: ${error.message}; showing no results`) }
-          // The answers to what only hidden slides ask stay here too.
-          if (stripHidden) {
-            const deck = parseSlides(readDeck())
-            const shown = new Set(activitiesIn(shownSlides(deck)).map(activity => activity.room))
-            const gone = new Set(activitiesIn({ slides: deck.slides.filter(slide => slide.meta.hidden === true) }).map(activity => activity.room).filter(room => !shown.has(room)))
-            if (gone.size) data = { ...data, rooms: Object.fromEntries(Object.entries(data.rooms).filter(([room]) => !gone.has(room))) }
-          }
+          if (stripHidden) data = sharedResults(data, readDeck())
         }
         return `export default ${JSON.stringify(data)}`
       }

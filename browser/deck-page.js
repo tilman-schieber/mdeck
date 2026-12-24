@@ -1,12 +1,13 @@
 // Starts the deck's page (src/runtime/main.jsx) once the kept deck is read.
-import { store, loadFiles, onDeckChange } from './deck.js'
-import { formatReferences } from './references.js'
+import { store, loadFiles, onDeckChange, embedded } from './deck.js'
+import { formatReferences, useReferences } from './references.js'
 import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
 import { liveSession } from './live.js'
 
 start()
 async function start() {
+  if (embedded) return startEmbedded()
   await Promise.all([loadFiles(), navigator.serviceWorker?.getRegistration().then(underWorker).catch(() => {})])
   await Promise.all([formatReferences(store.read().source), prepareCode()])
   const { giveSession } = await import('../src/live/client.js')
@@ -17,4 +18,20 @@ async function start() {
   if (new URLSearchParams(location.search).get('editor') !== '1') return
   const { setBibliography } = await import('../src/runtime/citations.js')
   onDeckChange({ changed: async ({ source }) => setBibliography(await formatReferences(source)) })
+}
+
+async function startEmbedded() {
+  await loadFiles()
+  useReferences(embedded.references)
+  await import('./host.js')
+  await import('../src/runtime/main.jsx')
+  if (new URLSearchParams(location.search).has('print')) print()
+}
+
+// The browser's own dialog saves the PDF, one page per slide (deck-stage.js).
+async function print() {
+  const ready = () => document.querySelector('deck-stage')?.length > 0 && document.fonts.status === 'loaded' && [...document.images].every(image => image.complete)
+  for (let tries = 0; tries < 200 && !ready(); tries++) await new Promise(done => setTimeout(done, 50))
+  document.querySelector('deck-stage').printing = true
+  setTimeout(() => window.print(), 300)
 }

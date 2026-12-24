@@ -8,7 +8,11 @@ import { builtinExtensionsRoot, deckRoot } from './paths.js'
 import { loadRegistry } from '../src/extensions/discover.js'
 import { expandDeck } from '../src/build/include.js'
 
-export const store = createStore({ example })
+// A file for readers carries its deck (readerFile.js), and the page that
+// prints one gets it from the editor that opened it (share.js).
+const printing = () => { try { return new URLSearchParams(location.search).has('print') ? window.opener?.mdeckPrint : null } catch { return null } }
+export const embedded = JSON.parse(document.getElementById('mdeck-deck')?.textContent || 'null') ?? printing() ?? null
+export const store = embedded ? { read: () => embedded.deck } : createStore({ example })
 export const deck = store.read()
 export const deckPath = `${deckRoot}/${deck.file}`
 export const base = new URL('./', document.baseURI).href
@@ -21,12 +25,27 @@ export const addFile = async (path, response) => files.set(`${deckRoot}/${path}`
 
 export async function loadFiles() {
   for (const [path, text] of Object.entries(extensions)) files.set(`${builtinExtensionsRoot}/${path}`, text)
+  if (embedded) {
+    for (const [path, text] of Object.entries(embedded.files)) files.set(`${deckRoot}/${path}`, text)
+    files.set(deckPath, deck.source)
+    return
+  }
   // No Cache API outside https and localhost: the deck then has no files.
   if (globalThis.caches && await caches.has(cacheName(deck.id))) {
     for (const [path, response] of await keptFiles(await openCache(), { base })) await addFile(path, response)
   }
   if (globalThis.caches) window.addEventListener('pagehide', () => { if (opened) holdFiles(cacheName(deck.id)) })
   files.set(deckPath, deck.source)
+}
+
+// The files and the text as they are now: another page may have changed them.
+export async function readAgain() {
+  if (globalThis.caches && await caches.has(cacheName(deck.id))) {
+    for (const [path, response] of await keptFiles(await openCache(), { base })) await addFile(path, response)
+  }
+  const now = store.read()
+  files.set(deckPath, now.source)
+  return now
 }
 
 // mdeck's extensions and the deck's own; a mistake in one of the deck's

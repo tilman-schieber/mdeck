@@ -7,6 +7,9 @@ import { holdFiles } from './worker.js'
 import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from './deckFiles.js'
 import { drawnInk, forgetInk } from './ink.js'
 import { PollsMenu } from './PollsMenu.jsx'
+import { ShareMenu } from './ShareMenu.jsx'
+import { TalkMenu } from './TalkMenu.jsx'
+import { saveFile } from './saveFile.js'
 import { inkFileFor } from '../src/core/ink.js'
 
 const bytesOf = async blob => new Uint8Array(await blob.arrayBuffer())
@@ -17,9 +20,7 @@ async function download() {
   const files = Object.fromEntries(await Promise.all(kept.map(async ([path, response]) => [path, await bytesOf(response)])))
   const ink = drawnInk(now)
   if (ink) files[inkFileFor(now.file)] = new TextEncoder().encode(JSON.stringify(ink))
-  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([deckZip({ ...now, files })], { type: 'application/zip' })), download: `${now.folder}.zip` })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+  saveFile(`${now.folder}.zip`, new Blob([deckZip({ ...now, files })], { type: 'application/zip' }))
   store.markKept(now.hash)
 }
 
@@ -74,6 +75,8 @@ export function DeckMenu({ flush }) {
   return <>
     <button class="btn is-small" onClick={async () => { await flush(); setStep({ name: 'choose' }) }} title="Open a deck from this computer">Open…</button>
     <button class="btn is-small" onClick={save} title="Download the deck with its pictures as a zip file">Download</button>
+    <ShareMenu flush={flush} />
+    <TalkMenu flush={flush} />
     <PollsMenu flush={flush} />
     <input ref={zip} type="file" accept=".zip,.md,application/zip,text/markdown" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />

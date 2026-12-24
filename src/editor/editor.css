@@ -75,7 +75,7 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea, f
 .field .row > .btn { flex: 0 0 auto; }
 .field .error { color: #f28b82; font-size: 12px; }
 .field small { color: #8e8e8e; }
-input[type="text"], input[type="number"], select, textarea { width: 100%; box-sizing: border-box; background: #1b1b1b; color: #f2f2f2; border: 1px solid #3a3a3a; border-radius: 5px; padding: 6px 8px; }
+input[type="text"], input[type="number"], input[type="password"], select, textarea { width: 100%; box-sizing: border-box; background: #1b1b1b; color: #f2f2f2; border: 1px solid #3a3a3a; border-radius: 5px; padding: 6px 8px; }
 input[type="text"]:focus, input[type="number"]:focus, select:focus, textarea:focus { outline: none; border-color: #4a6a8a; }
 input[type="color"] { width: 32px; height: 28px; padding: 2px; border: 1px solid #3a3a3a; border-radius: 5px; background: #1b1b1b; cursor: pointer; }
 textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; line-height: 1.55; resize: vertical; min-height: 64px; }
@@ -178,4 +178,11 @@ details.more > .form { padding: 10px 0 0; }
 .advanced[open] summary { margin-bottom: 8px; }
 .deck-choices { display: grid; gap: 8px; margin: 12px 0; }
 .polls-form label { display: grid; gap: 4px; margin: 10px 0; }
-.polls-actions { display: flex; gap: 8px; margin-top: 14px; }
+.polls-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.share-form h2:not(:first-child), .talk-form h2:not(:first-child) { margin-top: 18px; }
+.share-form fieldset { border: 0; margin: 0; padding: 0; }
+.share-choice { display: block; margin: 6px 0; }
+.modal input.share-slides { width: 9em; }
+.modal input.share-name { width: 16em; margin-inline-start: 4px; }
+.share-done { overflow-wrap: anywhere; }
+.talk-answers { margin: 0; padding-inline-start: 18px; }
