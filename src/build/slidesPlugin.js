@@ -315,7 +315,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
       // that none of it travels in the deck (bibliography.js).
       if (id === RESOLVED_BIB_ID) {
         watchDeck(this)
-        const data = bibliography => bibliography && { ids: bibliography.ids, clusters: bibliography.clusters, singles: bibliography.singles, entries: bibliography.entries, order: bibliography.order }
+        const data = bibliography => bibliography && { ids: bibliography.ids, ...(serving ? { names: bibliography.names } : {}), clusters: bibliography.clusters, singles: bibliography.singles, entries: bibliography.entries, order: bibliography.order }
         const others = otherLanguages()
         return Promise.all([
           resolveBibliography(abs, sourceFor(readDeck()), { sample: serving }),

@@ -1,0 +1,155 @@
+// The things on a slide that are more than text, as forms see them: read from
+// the Markdown they are written in and written back into it. What a form does
+// not show stays as it was written.
+import { scanTags, closingTagOf } from '../core/tags.js'
+import { listChoices } from '../core/pollList.js'
+import { parseCsv } from '../core/csv.js'
+import { choicesOf } from '../components/inlineText.js'
+import { filledCells } from './insert.js'
+
+const escapeAttribute = text => String(text).replace(/\s*\n\s*/g, ' ').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+/** The first tag of a text: { tag, attrs, body, bodyStart, bodyEnd }; `body` null when it holds nothing. */
+export function readTag(text) {
+  const tags = scanTags(text)
+  const at = tags.findIndex(tag => !tag.closing)
+  if (at < 0) return null
+  const tag = tags[at], close = closingTagOf(tags, at)
+  return { tag, attrs: tag.attrs, body: close ? text.slice(tag.end, close.index) : null, bodyStart: tag.end, bodyEnd: close?.index ?? null }
+}
+
+/** The text with one attribute set (`true`: without a value) or, for null, taken away. */
+export function setAttribute(text, name, value) {
+  const { tag } = readTag(text)
+  const { raw } = tag
+  const pattern = new RegExp(`\\s+${name.replace(/[^\w-]/g, '')}(?=[\\s=/>])(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>"']+))?`, 'i')
+  const written = value == null || value === false ? '' : value === true ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`
+  // Quoted values are hidden, so that a word in one is not taken for the name.
+  const masked = raw.replace(/=\s*("[^"]*"|'[^']*')/g, (all, quoted) => all.slice(0, -quoted.length) + quoted[0] + '\u0000'.repeat(quoted.length - 2) + quoted[0])
+  const found = Object.hasOwn(tag.attrs, name) && pattern.exec(masked)
+  const next = found ? raw.slice(0, found.index) + written + raw.slice(found.index + found[0].length)
+    : raw.replace(/\s*(\/?>)$/, (_, end) => written + (end === '/>' ? ' />' : '>'))
+  return text.slice(0, tag.index) + next + text.slice(tag.end)
+}
+
+// ─── Polls ───────────────────────────────────────────────────────────────
+
+/** A poll's answers, from its list or its attributes: [{ text, right }]. */
+export function pollAnswers(text) {
+  const { attrs, body } = readTag(text)
+  const listed = body && listChoices(body)
+  if (listed) return listed
+  const right = choicesOf(attrs.answer ?? '')
+  return choicesOf(attrs.options ?? '').map(choice => ({ text: choice, right: right.includes(choice) }))
+}
+
+/** The poll with these answers, one to a line. */
+export function setPollAnswers(text, answers) {
+  const filled = answers.map(({ text: answer, right }) => ({ text: answer.replace(/\s*\n\s*/g, ' ').trim(), right })).filter(answer => answer.text)
+  const marked = filled.some(answer => answer.right)
+  const list = filled.map(answer => `- ${marked ? `[${answer.right ? 'x' : ' '}] ` : ''}${answer.text}`).join('\n')
+  const { tag } = readTag(setAttribute(setAttribute(text, 'options', null), 'answer', null))
+  return `${tag.raw.replace(/\s*\/?>$/, '>')}\n\n${list}${list ? '\n\n' : ''}</${tag.name}>`
+}
+
+// ─── Data ────────────────────────────────────────────────────────────────
+
+/** The cells of a <data> tag, the names of the columns first; null when they are in a file. */
+export function dataCells(text) {
+  const { attrs, body } = readTag(text)
+  if (attrs.src && !body?.trim()) return null
+  const { header, rows } = parseCsv(body ?? '')
+  return header.length ? [header, ...rows] : [['', ''], ['', '']]
+}
+
+const quoted = cell => /[",;\t\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell
+export function setDataCells(text, cells) {
+  const { tag } = readTag(setAttribute(text, 'src', null))
+  const csv = filledCells(cells).map(row => row.map(cell => quoted(cell.replace(/\n/g, ' '))).join(', ')).join('\n')
+  return `${tag.raw.replace(/\s*\/?>$/, '>')}\n${csv}\n</data>`
+}
+
+// ─── Code ────────────────────────────────────────────────────────────────
+
+/** A fenced code block: { language, flags, code }. */
+export function readCode(text) {
+  const [, , info, code] = /^\s*(`{3,}|~{3,})([^\n]*)\n?([\s\S]*?)(?:\n?\s*(?:`{3,}|~{3,})\s*)?$/.exec(text) ?? [null, '', '', text]
+  const [language = '', ...flags] = info.trim().split(/\s+/).filter(Boolean)
+  return { language, flags, code }
+}
+export function writeCode({ language, flags, code }) {
+  let fence = '```'
+  while (code.includes(fence)) fence += '`'
+  return `${fence}${[language || (flags.length ? 'text' : ''), ...flags].filter(Boolean).join(' ')}\n${code}\n${fence}`
+}
+
+// ─── Formulas ────────────────────────────────────────────────────────────
+
+export const readFormula = text => text.trim().replace(/^\$\$\s*/, '').replace(/\s*\$\$$/, '')
+// An empty line would end the formula.
+export const writeFormula = tex => `$$\n${tex.replace(/\n\s*\n/g, '\n').trim()}\n$$`
+
+// ─── Boxes and columns ───────────────────────────────────────────────────
+
+/** A box (:::tip Title): { type, title }. */
+export function readBox(text) {
+  const [, type = 'note', title = ''] = /^:::\s*([\w-]+)([^\n]*)/.exec(text) ?? []
+  return { type, title: title.trim() }
+}
+export const writeBox = (text, { type, title }) => text.replace(/^:::[^\n]*/, `:::${type}${title.trim() ? ` ${title.trim()}` : ''}`)
+
+const COLUMN = /^\+\+\+[ \t]*$/
+function columnLines(text) {
+  let depth = 0
+  const at = []
+  text.split('\n').forEach((line, i) => {
+    if (/^:::\s*[\w-]+/.test(line)) depth++
+    else if (/^:::\s*$/.test(line)) depth--
+    else if (depth === 1 && COLUMN.test(line)) at.push(i)
+  })
+  return at
+}
+export const columnCount = text => columnLines(text).length + 1
+export const addColumn = text => text.replace(/\n:::[ \t]*$/, '\n+++\nText\n:::')
+/** Takes the last column away; what is in it goes into the one before. */
+export function removeColumn(text) {
+  const last = columnLines(text).at(-1)
+  return last == null ? text : text.split('\n').map((line, i) => i === last ? '' : line).join('\n')
+}
+
+// ─── Pictures ────────────────────────────────────────────────────────────
+
+const PICTURE = /!\[((?:\\.|[^\]\\])*)\]\((?:<([^>]*)>|([^)\s]*))((?:\s+"[^"]*")?)\)/g
+/** The pictures of a paragraph: [{ alt, src }]. */
+export const picturesIn = text => [...text.matchAll(PICTURE)].map(([, alt, angled, plain]) => ({ alt: alt.replace(/\\([[\]\\])/g, '$1'), src: angled ?? plain }))
+/** The paragraph with one picture changed or, for null, taken away. */
+export function setPicture(text, index, change) {
+  let at = -1
+  return text.replace(PICTURE, (all, alt, angled, plain, title) => {
+    if (++at !== index) return all
+    if (!change) return ''
+    const src = change.src ?? angled ?? plain
+    return `![${change.alt == null ? alt : change.alt.replace(/[[\]\\]/g, '\\$&').replace(/\n/g, ' ')}](${/[\s()]/.test(src) ? `<${src}>` : src}${title})`
+  }).trim()
+}
+
+// ─── New things ──────────────────────────────────────────────────────────
+
+/** What a new one is written as; `room(name)` finds a free name for a question. */
+export const NEW = {
+  scale: room => `<scale room="${room('scale')}" question="How is the pace?" min="1" max="5" low="Too slow" high="Too fast" />`,
+  numeric: room => `<numeric room="${room('number')}" question="How many?" />`,
+  wordcloud: room => `<wordcloud room="${room('words')}" question="One word about today?" placeholder="One word" />`,
+  question: room => `<question room="${room('questions')}" question="What would you like to ask?" placeholder="Your question" />`,
+  pinpoint: room => `<pinpoint room="${room('picture')}" question="Where is it?" />`,
+  textTable: () => '| Column | Column |\n|---|---|\n| Text | Text |\n| Text | Text |',
+  code: () => '```python\nprint("Hello")\n```',
+  formula: () => '$$\nE = mc^2\n$$',
+  quote: () => '> Quote',
+  box: () => ':::note\nText\n:::',
+  columns: () => ':::columns\nText\n+++\nText\n:::',
+  video: () => '<videoplayer src="" />',
+  qrcode: () => '<qrcode url="https://example.org" size="240" />',
+  join: () => '<qrcode join />',
+  bibliography: () => '<bibliography />',
+}

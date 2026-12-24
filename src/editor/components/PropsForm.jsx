@@ -7,7 +7,7 @@ import { isPictureProp, propSource, setSlideProp } from '../model.js'
 import { Field, TextArea } from './Field.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
 
-function PropControl({ name, schema, value, authored, onChange, onPictures }) {
+function PropControl({ name, schema, value, authored, onChange, onPictures, picture }) {
   const kind = fieldKind(schema)
   const [error, setError] = useState(null)
   const commit = raw => {
@@ -18,9 +18,10 @@ function PropControl({ name, schema, value, authored, onChange, onPictures }) {
   const errors = value === undefined ? [] : propertyErrors(value, schema, name)
   const shown = error ?? errors[0]?.replace(`${name} `, '') ?? null
   let control
-  if (kind === 'select') control = <select value={value ?? ''} onChange={e => commit(e.currentTarget.value)}>{schema.enum.map(option => <option key={option} value={option}>{String(option)}</option>)}</select>
+  if (kind === 'select') control = <select value={value ?? ''} onChange={e => commit(e.currentTarget.value)}>{schema.enum.map(option => <option key={option} value={option}>{name === 'fit' ? FITS[option] ?? option : String(option)}</option>)}</select>
   else if (kind === 'checkbox') control = <label class="row" style={{ textTransform: 'none', letterSpacing: 0, color: '#e0e0e0', fontSize: '13px' }}><input type="checkbox" checked={Boolean(value)} onChange={e => commit(e.currentTarget.checked)} style={{ flex: '0 0 auto' }} /> <span>{value ? 'on' : 'off'}</span></label>
   else if (kind === 'number') control = <input type="number" value={value ?? ''} min={schema.minimum} max={schema.maximum} step={schema.type === 'integer' ? 1 : 'any'} onInput={e => commit(e.currentTarget.value)} />
+  else if (isShares(schema)) control = <Shares value={value} onChange={onChange} />
   else if (kind === 'yaml') control = <TextArea rows={2} value={formatFieldValue(kind, value)} onInput={commit} />
   else if (isPictureProp(name, schema)) control = <div class="picture-field" onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }}
     onDrop={event => { const files = pictureFiles(event.dataTransfer); if (files.length) { event.preventDefault(); onPictures(files) } }}
@@ -28,19 +29,57 @@ function PropControl({ name, schema, value, authored, onChange, onPictures }) {
     <PictureButton onFiles={onPictures}><Icon name="picture" size={15} />{value ? 'Replace picture' : 'Choose a picture'}</PictureButton>
     <input type="text" aria-label="Path of the picture" placeholder="or drop, paste or type its path" value={value ?? ''} onInput={e => commit(e.currentTarget.value)} />
   </div>
+  else if (name === 'position' && picture) control = <FocalPoint picture={picture} value={value} onChange={onChange} />
   else control = <input type="text" value={value ?? ''} onInput={e => commit(e.currentTarget.value)} />
-  return <Field label={schema.title ?? name} required={schema.required} hint={schema.description} error={shown}>
+  return <Field label={schema.title ?? TITLES[name] ?? name} required={schema.required} hint={schema.description} error={shown}>
     <div class="row">{control}{authored && <button class="btn is-small is-icon" title="Back to the default" aria-label="Back to the default" onClick={() => onChange(undefined)}><Icon name="close" size={14} /></button>}</div>
   </Field>
 }
+
+// Two numbers that share a width, such as a split slide's.
+const isShares = schema => schema.type === 'array' && schema.minItems === 2 && schema.maxItems === 2 && schema.items?.type === 'number'
+function Shares({ value, onChange }) {
+  const [left, right] = Array.isArray(value) && value.every(Number.isFinite) ? value : [1, 1]
+  const share = Math.round(left / (left + right) * 100)
+  const set = percent => { const by = [50, 25, 20, 10, 5].find(step => percent % step === 0) ?? 1; onChange([percent / by, (100 - percent) / by]) }
+  return <>
+    <input type="range" min="10" max="90" step="5" aria-label="Share of the first" value={share} onInput={event => set(Number(event.currentTarget.value))} />
+    <span class="muted" style={{ flex: '0 0 auto' }}>{share} : {100 - share}</span>
+  </>
+}
+
+const pictureOf = (properties, values) => values[Object.keys(properties).find(name => isPictureProp(name, properties[name]))]
+const WORDS = { left: 0, top: 0, center: 50, right: 100, bottom: 100 }
+// Which part of a cropped picture stays in view: a press on that part.
+function FocalPoint({ picture, value, onChange }) {
+  const parts = String(value ?? 'center').trim().split(/\s+/)
+  if (parts.length < 2) parts.push('center')
+  if (/^(?:top|bottom)$/.test(parts[0]) || /^(?:left|right)$/.test(parts[1])) parts.reverse()
+  const [x, y] = parts.map(part => WORDS[part] ?? (parseFloat(part) || 0))
+  const set = event => {
+    const box = event.currentTarget.getBoundingClientRect()
+    const percent = (at, size) => `${Math.round(Math.min(1, Math.max(0, at / size)) * 100)}%`
+    onChange(`${percent(event.clientX - box.left, box.width)} ${percent(event.clientY - box.top, box.height)}`)
+  }
+  return <div class="spot-field is-point" title="Press on the part that must stay in view" onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); set(event) }}
+    onPointerMove={event => event.buttons && set(event)}>
+    <img src={picture} alt="" draggable={false} />
+    <svg><circle cx={`${x}%`} cy={`${y}%`} r="7" /></svg>
+  </div>
+}
+
+const TITLES = { image: 'Picture', alt: 'Description of the picture', fit: 'Size of the picture', position: 'Part in view', overlay: 'Darker behind the text', ratio: 'Widths' }
+const FITS = { cover: 'fills its place', contain: 'shown whole' }
 
 export function PropsForm({ slide, manifest, slideEdit, addPictures }) {
   const properties = manifest?.properties ?? {}
   if (!Object.keys(properties).length) return null
   const values = resolveLayoutProps(manifest, slide.meta)
   const write = (key, value) => slideEdit((deck, id) => setSlideProp(deck, id, key, value), { group: `prop:${key}` })
+  // How a picture is shown matters once there is one.
+  const unused = name => ['alt', 'fit', 'position', 'overlay'].includes(name) && 'image' in properties && !values.image && !propSource(slide.authoredMeta, name)
   return <>
     <p class="section-title">Settings</p>
-    {Object.entries(properties).map(([name, schema]) => <PropControl key={name} name={name} schema={schema} value={values[name]} authored={Boolean(propSource(slide.authoredMeta, name))} onChange={value => write(name, value)} onPictures={files => addPictures(files, { prop: name })} />)}
+    {Object.entries(properties).filter(([name]) => !unused(name)).map(([name, schema]) => <PropControl key={name} name={name} schema={schema} value={values[name]} authored={Boolean(propSource(slide.authoredMeta, name))} onChange={value => write(name, value)} picture={name === 'position' && values.fit !== 'contain' ? pictureOf(properties, values) : null} onPictures={files => addPictures(files, { prop: name })} />)}
   </>
 }

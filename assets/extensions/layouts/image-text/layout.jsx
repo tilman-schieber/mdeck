@@ -6,10 +6,10 @@ export default function ImageTextLayout({ meta, content, props }) {
   return <div class="slide-body">
     <div class="image-pane">
       {props.image ? <Picture src={props.image} alt={props.alt} fit={props.fit} position={props.position} />
-        : <div class="image-placeholder"><span>{t('layout.imagePlaceholder')}</span></div>}
+        : <div class="image-placeholder" data-layout-picture><span>{t('layout.imagePlaceholder')}</span></div>}
     </div>
     <div class="text-pane">
-      {(headings[2] ?? meta.eyebrow) && <div class="eyebrow" dangerouslySetInnerHTML={{ __html: headings[2] ?? meta.eyebrow }} />}
+      {(headings[2] ?? meta.eyebrow) && <div class="eyebrow" data-meta={headings[2] ? undefined : 'eyebrow'} dangerouslySetInnerHTML={{ __html: headings[2] ?? meta.eyebrow }} />}
       {headings[1] && <h2 class="title" dangerouslySetInnerHTML={{ __html: headings[1] }} />}
       <HtmlContent class="text-content" html={bodyHtml.replace(/<p>/g, '<p class="body-text">')} />
     </div>

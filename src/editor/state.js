@@ -23,6 +23,8 @@ export const initialState = {
   deck: null, diagnostics: [], registry: null, manifests: { layouts: {}, themes: {}, palettes: {} }, warnings: [],
   selectedIndex: 0, tab: 'slide', inspectorMode: 'form',
   history: { past: [], future: [] },
+  // The last change made on the slide itself that is in `source` (canvas/canvas.js).
+  canvasRev: 0,
   status: 'saved', conflict: null, error: null, preview: { error: null, slideCount: 0 },
 }
 
@@ -39,6 +41,7 @@ export function reduce(state, action) {
         registry: action.registry ?? null, manifests, warnings: action.warnings ?? [], selectedIndex: clamp(state.selectedIndex, deck), history: { past: [], future: [] }, status: 'saved', conflict: null, error: null }
     }
     case 'edit': {
+      if (action.canvasRev) state = { ...state, canvasRev: action.canvasRev }
       const result = action.apply(state.deck)
       const source = typeof result === 'string' ? result : result.source
       const index = typeof result === 'string' ? action.selectIndex ?? state.selectedIndex : result.index

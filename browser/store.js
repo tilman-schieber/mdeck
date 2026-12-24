@@ -1,7 +1,7 @@
 // The decks of the browser-only editor, kept in this browser: text and name
 // in localStorage, the files beside each in the Cache API, where the service
 // worker (public/files-worker.js) finds the open deck's under their paths.
-import { pictureName, pictureExtension, numberedName } from '../src/core/pictureNames.js'
+import { pictureName, pictureExtension, numberedName, folderFor } from '../src/core/pictureNames.js'
 
 export const DECK_KEY = 'mdeck-browser-deck'
 // The decks that are kept but not open, one entry each.
@@ -91,13 +91,13 @@ const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte =
 // Keeps a picture and returns its path as the slides name it. The same
 // picture is kept once; another one of that name gets a number.
 export async function keepPicture(cache, file, { base }) {
-  const extension = pictureExtension(file.type, file.size)
+  const extension = pictureExtension(file.type, file.size, file.name)
   const data = new Uint8Array(await file.arrayBuffer())
   const wanted = pictureName(file.name, extension)
   for (let n = 1; ; n++) {
-    const path = `img/${numberedName(wanted, extension, n)}`
+    const path = `${folderFor(extension)}${numberedName(wanted, extension, n)}`
     const kept = await cache.match(fileUrl(path, base))
-    if (!kept) await putFile(cache, path, data, { base, type: file.type })
+    if (!kept) await putFile(cache, path, data, { base, type: file.type || typeOf(path) })
     else if (!sameBytes(new Uint8Array(await kept.arrayBuffer()), data)) continue
     return `./${path}`
   }

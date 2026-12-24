@@ -1,0 +1,11 @@
+/* The editor's marks on the slide itself; its tools have a shadow root of their own (tools.js). */
+deck-stage[data-canvas] [data-step]:not([data-step-visible]) { opacity: 0.45 !important; }
+deck-stage[data-canvas] .slide { cursor: default; }
+deck-stage[data-canvas] a { cursor: text; }
+[data-mdeck-editing] { outline: none; cursor: text; -webkit-user-select: text; user-select: text; min-width: 0.6em; }
+mdeck-t[data-mdeck-editing] { display: inline-block; vertical-align: baseline; }
+[data-mdeck-editing] * { -webkit-user-select: text; user-select: text; }
+[data-mdeck-editing] .mdeck-atom { border-radius: 0.15em; background: color-mix(in srgb, #3b82f6 14%, transparent); -webkit-user-select: all; user-select: all; }
+[data-mdeck-editing][data-mdeck-empty]::before { content: attr(data-mdeck-empty); opacity: 0.4; pointer-events: none; position: absolute; font-weight: inherit; white-space: nowrap; }
+[data-mdeck-editing][data-mdeck-empty] { min-height: 1.2em; }
+mdeck-t:empty { display: inline-block; min-width: 0.6em; }

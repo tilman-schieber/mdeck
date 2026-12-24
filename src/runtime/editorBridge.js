@@ -12,7 +12,7 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
 
   // `config` merges over the deck's own settings (e.g. to preview a palette);
   // `overrides` carries unsaved theme and palette manifests.
-  async function run(source, { selection = null, config = null, overrides = null } = {}) {
+  async function run(source, { selection = null, config = null, overrides = null, rev } = {}) {
     const deck = parse(source)
     const runtime = []
     const requested = applyOverrides({ ...deck.deckConfig, ...(config ?? {}) })
@@ -32,7 +32,7 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
       themeConfig = config
     }
     let error = null
-    try { mount({ deck, deckConfig: themeConfig, selection }) } catch (caught) { error = caught?.message ?? String(caught) }
+    try { mount({ deck, deckConfig: themeConfig, selection, rev }) } catch (caught) { error = caught?.message ?? String(caught) }
     current = { deck, deckConfig: themeConfig }
     post({ deckRendered: { slideCount: deck.slides.length, diagnostics: [...deck.diagnostics, ...validate(deck), ...runtime], error } })
   }
@@ -51,8 +51,8 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
 
   function handleMessage(data) {
     if (!data || typeof data !== 'object' || !data.deckSource) return false
-    const { source, selection, config, overrides } = data.deckSource
-    if (typeof source === 'string') render(source, { selection: selection ?? null, config: config ?? null, overrides: overrides ?? null })
+    const { source, selection, config, overrides, rev } = data.deckSource
+    if (typeof source === 'string') render(source, { selection: selection ?? null, config: config ?? null, overrides: overrides ?? null, rev })
     return true
   }
 

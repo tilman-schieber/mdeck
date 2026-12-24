@@ -136,29 +136,35 @@ marked.use({
   }],
 })
 
+// The editor's marks around a text (editor/canvas) are not part of it.
+const unmarked = (tokens = []) => tokens.filter(token => !(token.type === 'html' && /^<\/?mdeck-t\b/.test(token.raw)))
+
 marked.use({
   renderer: {
     code({ text: code, lang: infoString }) {
       const [lang = 'text', ...flags] = (infoString || '').split(/\s+/).filter(Boolean)
+      // Where the block is in the slide's text, in the editor (editor/canvas).
+      const mark = flags.find(f => f.startsWith('mdeck-mark='))?.slice(11)
       const attrs = flags.filter(f => /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(f)).map(f => `${f}=""`).join(' ')
       const encoded = (code || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-      return `<codeblock lang="${escapeHtml(lang)}"${attrs ? ' ' + attrs : ''}>${encoded}</codeblock>`
+      return `<codeblock lang="${escapeHtml(lang)}"${attrs ? ' ' + attrs : ''}${mark ? ` data-mdeck-i="${escapeHtml(mark)}"` : ''}>${encoded}</codeblock>`
     },
     // An item that begins in bold (`- **Title** and its text`) is marked, so a
     // theme can set the bold part as its title; bold later in an item is not.
     listitem(item) {
       const first = item.tokens[0]
-      const lead = (first?.type === 'text' || first?.type === 'paragraph') && first.tokens?.[0]?.type === 'strong'
+      const lead = (first?.type === 'text' || first?.type === 'paragraph') && unmarked(first.tokens)[0]?.type === 'strong'
       return `<li${lead ? ' class="lead"' : ''}>${this.parser.parse(item.tokens)}</li>\n`
     },
     // A paragraph of nothing but pictures (one, or several side by side) is
     // marked, so themes can fit it into the slide or set it as a row; a
     // sentence with an icon in it stays a sentence.
     paragraph({ tokens }) {
-      const pictures = tokens.some(t => t.type === 'image') && tokens.every(t => t.type === 'image' || t.type === 'br' || (t.type === 'text' && !t.raw.trim()))
+      const content = unmarked(tokens)
+      const pictures = content.some(t => t.type === 'image') && content.every(t => t.type === 'image' || t.type === 'br' || (t.type === 'text' && !t.raw.trim()))
       return `<p${pictures ? ' class="pictures"' : ''}>${this.parser.parseInline(tokens)}</p>\n`
     },
   },
