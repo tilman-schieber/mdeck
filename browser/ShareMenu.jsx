@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ago, publish, unpublish } from './publish.js'
 import { DECK_NAME_RE, nameFrom } from './deckFiles.js'
-import { hasKey } from './live.js'
+import { hasKey, keepPublished, liveSession } from './live.js'
 import { deckServer } from './PollsMenu.jsx'
 import { deck } from './deck.js'
 import { saveFile } from './saveFile.js'
@@ -50,12 +50,15 @@ export function ShareMenu({ flush }) {
     })()
   }
   const put = replace => run('Publishing…', async options => {
+    // Whoever follows on a phone needs the slides the talk has.
+    const whole = options.activities && !options.slides
     const { readerFile } = await import('./share.js')
-    const { html, warnings } = await readerFile({ ...options, languages: true })
+    const { html, warnings } = await readerFile({ ...options, languages: true, session: whole ? { server: form.server, code: liveSession().code } : null })
     const url = await publish(form.server, form.name, html, { replace })
-    return { warnings, done: { text: 'Published. Anyone with this link can open it:', url } }
+    keepPublished(form.server, whole ? url : null)
+    return { warnings, done: { text: 'Published. Anyone with this link can open it:', url, follow: whole } }
   })
-  const takeDown = run('Taking it down…', async () => { await unpublish(form.server, form.name); return { done: { text: `${form.name} is no longer on the server.` } } })
+  const takeDown = run('Taking it down…', async () => { await unpublish(form.server, form.name); keepPublished(); return { done: { text: `${form.name} is no longer on the server.` } } })
   const nameFits = form && DECK_NAME_RE.test(form.name)
 
   return <>
@@ -86,7 +89,7 @@ export function ShareMenu({ flush }) {
           : <p class="hint-text">Enter the server and its code under Polls first.</p>}
         <div role="status">
           {form.busy && <p class="hint-text">{form.busy}</p>}
-          {form.done && <p class="share-done">{form.done.text} {form.done.url && <a href={form.done.url} target="_blank" rel="noopener">{form.done.url}</a>}</p>}
+          {form.done && <p class="share-done">{form.done.text} {form.done.url && <a href={form.done.url} target="_blank" rel="noopener">{form.done.url}</a>}{form.done.follow && ' Phones that join the talk can follow the slides there, too. Publish again after changing the slides.'}</p>}
           {(form.warnings ?? []).map(warning => <p key={warning} class="hint-text">{warning}</p>)}
         </div>
         {form.error && <p class="online-error" role="alert">{form.error}</p>}

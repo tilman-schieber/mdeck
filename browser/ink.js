@@ -15,10 +15,12 @@ export function savedInk({ file, source }) {
   }
 }
 
+export const inkLogKey = deck => `${LOG}${inkFileFor(deck.file)}:${new URL('./', location.href).pathname}`
+
 // The drawings as `mdeck run` would have saved them, or null without new ones.
 export function drawnInk(deck, storage = localStorage) {
   let log = []
-  try { log = JSON.parse(storage.getItem(`${LOG}${inkFileFor(deck.file)}:${new URL('./', location.href).pathname}`) ?? '[]') } catch {}
+  try { log = JSON.parse(storage.getItem(inkLogKey(deck)) ?? '[]') } catch {}
   return log.length ? log.reduce(applyOp, savedInk(deck)) : null
 }
 

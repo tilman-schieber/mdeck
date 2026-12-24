@@ -9,6 +9,7 @@ import { drawnInk, forgetInk } from './ink.js'
 import { PollsMenu } from './PollsMenu.jsx'
 import { ShareMenu } from './ShareMenu.jsx'
 import { TalkMenu } from './TalkMenu.jsx'
+import { forgetTalk } from './live.js'
 import { saveFile } from './saveFile.js'
 import { inkFileFor } from '../src/core/ink.js'
 import { parseSlides } from '../src/core/parseSlides.js'
@@ -64,6 +65,7 @@ async function takeUp(id) {
 }
 async function drop(id) {
   store.drop(id)
+  forgetTalk(id)
   await globalThis.caches?.delete(cacheName(id))
 }
 

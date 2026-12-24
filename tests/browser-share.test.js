@@ -44,7 +44,7 @@ test('rehearsed times go into the file each slide is written in', () => {
   const file = join(dir, 'slides.md')
   writeFileSync(file, '# One\n\n---\nid: two\n---\n# Two\n')
   const ids = shownIds(file)
-  const { status, changed, writes } = timesInto(file, ids, { two: '90' })
+  const { status, changed, writes } = timesInto(file, ids, { two: '90s' })
   assert.deepEqual([status, changed, writes.length], [200, 1, 1])
   assert.match(writes[0].source, /id: two\ntime: 1m ?30s/)
   assert.equal(timesInto(file, [...ids, 'x'], {}).status, 409)

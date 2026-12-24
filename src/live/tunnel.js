@@ -16,6 +16,15 @@ import { timingSafeEqual } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 import { keyMatches } from './rooms.js'
 
+// A page cannot send an Authorization header with a WebSocket. The
+// browser-only editor (browser/relay.js) names the key among its protocols.
+export const TUNNEL_PROTOCOL = 'mdeck-tunnel'
+const KEY_PROTOCOL = 'mdeck-key.'
+function withKeyHeader(request) {
+  const named = String(request.headers['sec-websocket-protocol'] ?? '').split(',').map(item => item.trim()).find(item => item.startsWith(KEY_PROTOCOL))
+  return named ? { headers: { authorization: `Bearer ${Buffer.from(named.slice(KEY_PROTOCOL.length), 'base64url')}` } } : request
+}
+
 export const TUNNEL_ID_RE = /^[A-Za-z0-9_-]{16,64}$/
 const ROUTE_RE = /^\/t\/([A-Za-z0-9_-]{16,64})(\/.*)?$/
 const MB = 1024 * 1024
@@ -172,7 +181,7 @@ export function createTunnels({ key = null, guard = null, bodyLimit = 2 * MB, ma
       if (own) {
         if (!key) { refuse(404, 'Not Found'); return true }
         if (guard?.blocked(request)) { refuse(429, 'Too Many Requests'); return true }
-        if (!keyMatches(request, key)) { guard?.failed(request); refuse(401, 'Unauthorized'); return true }
+        if (!keyMatches(withKeyHeader(request), key)) { guard?.failed(request); refuse(401, 'Unauthorized'); return true }
         if (!tunnels.has(own[1]) && tunnels.size >= maxTunnels) { refuse(503, 'Service Unavailable'); return true }
         sockets.handleUpgrade(request, socket, head, ws => open(own[1], ws))
         return true

@@ -10,7 +10,7 @@ import { Icon } from '../../components/Icon.jsx'
 import QrCode from '../../components/QrCode.jsx'
 import { ConnectedViews } from '../../components/ConnectedViews.jsx'
 import { devicesText, phonesText } from '../../live/presence.js'
-import { devPath } from '../../core/devPath.js'
+import { hasComputer, homeAction, homeInfo } from './computer.js'
 
 export const tool = { ...S.btn, minWidth: '40px', height: '40px', padding: '0 10px', borderRadius: '10px', fontSize: '15px' }
 export const toolOn = { background: '#f0f0f0', borderColor: '#f0f0f0', color: '#111' }
@@ -84,9 +84,9 @@ export function SlideControls({ controls, press, zoom, big = false }) {
 // as the join link changes with the laptop's network.
 function useHomeInfo() {
   const [info, setInfo] = useState(null)
-  const load = () => fetch(devPath('__mdeck/home/info'), { cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(setInfo, () => setInfo(null))
+  const load = () => homeInfo().then(setInfo, () => setInfo(null))
   useEffect(() => {
-    if (!import.meta.env.DEV) return
+    if (!hasComputer) return
     load()
     window.addEventListener('focus', load)
     return () => window.removeEventListener('focus', load)
@@ -137,10 +137,8 @@ export function Connections({ presence, phones, problem }) {
   const [info, reload] = useHomeInfo()
   const [code, setCode] = useState(null)
   const [error, setError] = useState(null)
-  const action = body => fetch(devPath('__mdeck/home/action'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    .then(async response => { const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.error ?? response.status); return result })
-  const pair = layout => action({ action: 'pair', layout }).then(result => { setCode({ url: result.url, layout }); setError(null); reload() }, failure => setError(failure.message))
-  const unpair = () => action({ action: 'unpair' }).then(() => { setCode(null); reload() }, failure => setError(failure.message))
+  const pair = layout => homeAction({ action: 'pair', layout }).then(result => { setCode({ url: result.url, layout }); setError(null); reload() }, failure => setError(failure.message))
+  const unpair = () => homeAction({ action: 'unpair' }).then(() => { setCode(null); reload() }, failure => setError(failure.message))
   const views = presence?.views ?? []
   const kinds = Object.keys(VIEW_NAME).filter(view => views.some(entry => entry.view === view))
   const trigger = kinds.length || phones
@@ -157,6 +155,8 @@ export function Connections({ presence, phones, problem }) {
     {info?.pairing && <PanelSection title="Pair a device" class="presenter-pairing">
       {info.pairing.offline
         ? <span style={{ color: '#f28b82' }}>This computer is in no network an iPad or a phone can reach right now. Connect it to their Wi-Fi, then open this again.</span>
+        : info.pairing.hint
+        ? <span style={muted}>{info.pairing.hint}</span>
         : !info.pairing.available
         ? <span style={muted}>Start <code>mdeck run</code> with <code>--network</code> so an iPad or a phone in the same network can reach it, or with <code>--server</code>.</span>
         : <>
@@ -167,7 +167,7 @@ export function Connections({ presence, phones, problem }) {
           {code && <span style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start', '--qr-ink': '#000', '--qr-bg': '#fff' }}>
             <span style={{ background: '#fff', padding: '8px', borderRadius: '8px', lineHeight: 0 }}><QrCode url={code.url} size="168" /></span>
             <span>{PAIR[code.layout].scan}</span>
-            <span style={muted}>The code works once, for ten minutes. It leads to {new URL(code.url).host}; the device must be in that network.</span>
+            <span style={muted}>The code works once, for ten minutes. It leads to {new URL(code.url).host}; {info.pairing.note ?? 'the device must be in that network.'}</span>
           </span>}
           {error && <span style={{ color: '#f28b82' }}>{error}</span>}
         </>}

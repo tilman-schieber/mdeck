@@ -194,7 +194,7 @@ try {
 
   // The preview formats a citation once it is saved; an edit comes along in the download.
   await until(page, `!!${slide} && !!document.querySelector('.editor-panel textarea')`)
-  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value += '\\n\\nAs said by [see @doe2020, p. 3].'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value += '\\n\\nAs said by [see @doe2020, p. 3].\\n\\n<poll room=\"tea\" options=\"Tea|Coffee\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, `${slide}?.querySelector('cite')?.textContent.includes('see Doe, 2020, p. 3')`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   const second = await downloaded()
@@ -294,8 +294,8 @@ try {
     await connect('right code')
     await until(writer, `!window.__before && ${slide}?.textContent.includes('Pizza')`)
     const speaker = await browser.open(`${live.url}/edit/?view=presenter`)
-    await until(speaker, "!!localStorage['mdeck-browser-join'] && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
-    const [, code] = (await speaker.evaluate("localStorage['mdeck-browser-join']")).split(' ')
+    await until(speaker, "Object.keys(localStorage).some(key => key.startsWith('mdeck-browser-join:')) && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
+    const code = await speaker.evaluate("localStorage[Object.keys(localStorage).find(key => key.startsWith('mdeck-browser-join:'))]")
     const phone = await browser.open(`${live.url}/${code}`)
     await until(phone, `!!${button('Pizza')}`)
     await phone.evaluate(`${button('Pizza')}.click()`)
@@ -308,6 +308,36 @@ try {
     await writer.evaluate(`${button('Talk')}.click()`)
     await until(writer, "/1 phone/.test(document.querySelector('.talk-answers')?.textContent) && !!document.querySelector('.talk-ok')")
     await picture(writer, 'talk.png')
+
+    // An iPad presents through the server: it gets the slides, steers, and draws.
+    await phone.close()
+    const inFrame = (page, words) => until(page, `[...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes(${JSON.stringify(words)}))`)
+    await speaker.evaluate("document.querySelector('.presenter-connections button').click()")
+    await until(speaker, "!!document.querySelector('.presenter-pair--slide, .presenter-pairing')")
+    await until(speaker, "!!document.querySelector('.presenter-pair--slide')")
+    await speaker.evaluate("document.querySelector('.presenter-pair--slide').click()")
+    await until(speaker, "/works once/.test(document.querySelector('.presenter-pairing').textContent) || !!document.querySelector('.presenter-pairing [style*=\"f28b82\"]')")
+    await picture(speaker, 'pair.png')
+    const relay = JSON.parse(await speaker.evaluate("localStorage['mdeck-browser-relay']"))
+    // Under another name, so that nothing kept in this browser helps it.
+    const shared = `${live.url.replace('127.0.0.1', 'localhost')}/t/${relay.id}/`
+    const tablet = await browser.open(`${shared}?view=presenter&layout=slide&pair=${Object.keys(relay.offers)[0]}`)
+    await inFrame(tablet, 'Pizza')
+    await picture(tablet, 'tablet.png')
+    await tablet.pressRight()
+    await inFrame(tablet, 'This season in figures')
+    await inFrame(speaker, 'This season in figures')
+    const drawn = await tablet.evaluate(`(async () => {
+      const token = localStorage[Object.keys(localStorage).find(key => key.startsWith('mdeck-pair:'))], headers = { Authorization: 'Bearer ' + token }
+      const stroke = { id: 'tablet:1', tool: 'pen', color: '#e00', size: 4, points: [[10, 10, 0.5], [90, 90, 0.5]] }
+      const bare = (await fetch('__mdeck/ink')).status
+      const saved = (await fetch('__mdeck/ink/ops', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: [{ type: 'add', slideId: 'slide-2', stroke }] }) })).status
+      const other = (await fetch('__mdeck/home/info', { headers })).status
+      return [bare, saved, JSON.stringify((await (await fetch('__mdeck/ink', { headers })).json()).ink).includes('tablet:1'), other]
+    })()`)
+    assert.deepEqual(drawn, [403, 200, true, 403])
+    assert.ok(await writer.evaluate("Object.keys(localStorage).some(key => key.startsWith('mdeck-ink:') && localStorage[key].includes('tablet:1'))"), 'what the iPad draws is kept with the deck')
+    await tablet.close()
 
     // A rehearsal's times go into the slides.
     const rehearsal = await browser.open(`${live.url}/edit/?view=presenter&rehearse=1`)
@@ -325,7 +355,7 @@ try {
     assert.ok(saved, 'the rehearsed time is in the deck')
 
     // Browsers allow six connections per server, which live windows hold.
-    for (const done of [rehearsal, speaker, phone, writer]) await done.close()
+    for (const done of [rehearsal, speaker, writer]) await done.close()
 
     // Published from another address: the opened deck with its code, pictures and references, without its notes.
     await page.evaluate(`${button('Polls')}.click()`)
@@ -353,6 +383,22 @@ try {
     await sentShows('drawing', "slide.querySelector('rect[id^=themed]')")
     await sentShows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 4 times'")
     await sentShows('layout', "slide.querySelector('.own-banner')?.textContent.includes('Own layout')")
+
+    await reader.close()
+    // A phone follows the slides in the published deck.
+    const talking = await browser.open(`${address}?view=presenter`)
+    await inFrame(talking, 'Opened from a zip')
+    const follower = await browser.open(`${live.url}/d/ubung?view=follow`)
+    await until(follower, `!!${sent}?.textContent.includes('Opened from a zip')`)
+    await talking.pressRight()
+    await until(follower, `${sent}?.dataset.slideId === 'data'`)
+    const session = await talking.evaluate("localStorage['mdeck-browser-join:' + JSON.parse(localStorage['mdeck-browser-deck']).id]")
+    const events = await fetch(`${live.url}/rooms/${session}/events`, { signal: AbortSignal.timeout(8000) })
+    let announced = ''
+    try { for await (const part of events.body) { announced += Buffer.from(part).toString(); if (announced.includes('"follow":')) break } } catch {}
+    assert.ok(announced.includes(`${live.url}/d/ubung?view=follow`), 'phones are told where to follow')
+    await follower.close()
+    await talking.close()
 
     // The print page: every slide, for the browser's own dialog.
     await page.evaluate(`(() => { window.__open = window.open; window.open = (...given) => (window.__tab = window.__open(...given)); })()`)

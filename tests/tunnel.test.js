@@ -259,6 +259,21 @@ test('the reload channel of the dev server is passed through, and only that', as
   assert.notEqual(await closed, 1000)
 })
 
+test('a page, which cannot send headers, names the key among its protocols', async t => {
+  const { live } = await setup(t)
+  const url = `${live.url.replace('http', 'ws')}/tunnel/${newTunnelId()}`
+  const named = key => ['mdeck-tunnel', `mdeck-key.${Buffer.from(key).toString('base64url')}`]
+  const laptop = new WebSocket(url, named(KEY))
+  await new Promise((done, fail) => { laptop.once('open', done); laptop.once('error', fail) })
+  assert.equal(laptop.protocol, 'mdeck-tunnel', 'the key is not sent back')
+  laptop.terminate()
+  for (const protocols of [named('wrong'), ['mdeck-tunnel']]) {
+    const refused = new WebSocket(url, protocols)
+    const status = await new Promise(done => refused.once('unexpected-response', (_request, response) => { response.resume(); done(response.statusCode) }))
+    assert.equal(status, 401)
+  }
+})
+
 test('oversized tunnel uploads are answered with 413 at once and peer WebSockets are bounded', async t => {
   const { createTunnels } = await import('../src/live/tunnel.js')
   const tunnels = createTunnels({ key: KEY, bodyLimit: 64, maxPeers: 1 })

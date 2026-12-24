@@ -4,6 +4,7 @@ import { formatReferences, useReferences } from './references.js'
 import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
 import { liveSession } from './live.js'
+import { relayed } from '../src/core/devPath.js'
 
 start()
 async function start() {
@@ -14,6 +15,7 @@ async function start() {
   giveSession(liveSession())
   await import('./host.js')
   await import('../src/runtime/main.jsx')
+  if (window === window.top && new URLSearchParams(location.search).get('view') === 'presenter') (await import('./relay.js')).resume()
   // The editor's preview stays open while the deck is edited.
   // It is loaded again by the editor when a theme changes, a talk's window by
   // itself, and a small picture of a theme or palette when that one changes.
@@ -27,6 +29,12 @@ async function start() {
 async function startEmbedded() {
   await loadFiles()
   useReferences(embedded.references)
+  // Readers of a published deck see what was answered; who follows the talk
+  // or steers it (relay.js) is connected.
+  if (embedded.session && (relayed() || new URLSearchParams(location.search).get('view') === 'follow')) {
+    const { giveSession } = await import('../src/live/client.js')
+    giveSession(embedded.session)
+  }
   await import('./host.js')
   await import('../src/runtime/main.jsx')
   if (new URLSearchParams(location.search).has('print')) print()

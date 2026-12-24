@@ -2,7 +2,7 @@
 // launch page, pairing, full screen, the layout, and the room the iPad's
 // Safari leaves it.
 import { useEffect, useState } from 'preact/hooks'
-import { devPath } from '../../core/devPath.js'
+import { hasComputer, launchPage, mayBePaired } from './computer.js'
 import { pairingLost } from '../../live/pairing.js'
 import { stageDenied } from '../../live/client.js'
 import { fullscreenAvailable, fullscreenElement, toggleFullscreen, onFullscreenChange } from '../stage/fullscreen.js'
@@ -34,8 +34,7 @@ export function usePresence() {
 export function useLaunchPage() {
   const [url, setUrl] = useState(null)
   useEffect(() => {
-    if (!import.meta.env.DEV) return
-    fetch(devPath('__mdeck/home/info'), { cache: 'no-store' }).then(response => { if (response.ok) setUrl(devPath('home.html')) }, () => {})
+    if (hasComputer) launchPage().then(setUrl, () => {})
   }, [])
   return url
 }
@@ -46,7 +45,7 @@ export function useLaunchPage() {
 export function useUnpaired() {
   const [unpaired, setUnpaired] = useState(false)
   useEffect(() => {
-    if (!import.meta.env.DEV) return
+    if (!mayBePaired()) return
     let gone = false
     const check = async () => {
       if (document.visibilityState !== 'visible') return

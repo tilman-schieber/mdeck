@@ -27,7 +27,7 @@ const VIRTUAL = Object.fromEntries(Object.entries({
 const READER_NODE = { sucrase: 'node/none.js' }
 const NODE = { fs: 'node/fs.js', path: 'node/path.js', crypto: 'node/crypto.js', os: 'node/os.js', 'sync-fetch-undici': 'node/no-fetch.js' }
 // Modules that need a server or a disk, and what stands in for them.
-const SWAPPED = new Map([[resolve(frameworkRoot, 'src/runtime/deckWrites.js'), 'deckWrites.js'], [resolve(frameworkRoot, 'src/editor/api.js'), 'api.js'], [resolve(frameworkRoot, 'src/paths.js'), 'paths.js']])
+const SWAPPED = new Map([[resolve(frameworkRoot, 'src/runtime/deckWrites.js'), 'deckWrites.js'], [resolve(frameworkRoot, 'src/runtime/presenter/computer.js'), 'computer.js'], [resolve(frameworkRoot, 'src/editor/api.js'), 'api.js'], [resolve(frameworkRoot, 'src/paths.js'), 'paths.js']])
 
 // The manifests and starters of mdeck's extensions; of other files, only
 // that they are there.
@@ -65,7 +65,7 @@ function browserDeck({ reader }) {
       const node = NODE[id.replace(/^node:/, '')] ?? (reader ? READER_NODE[id] : null)
       if (node) return resolve(here, node)
       if (reader && /\/build\/bibliography\.js$/.test(id) && importer?.startsWith(here)) return resolve(here, 'node/none.js')
-      if (!/\/(api|paths|deckWrites)\.js$/.test(id)) return
+      if (!/\/(api|paths|deckWrites|computer)\.js$/.test(id)) return
       const found = await this.resolve(id, importer, { ...options, skipSelf: true })
       return SWAPPED.has(found?.id) ? resolve(here, SWAPPED.get(found.id)) : found
     },

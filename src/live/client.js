@@ -12,7 +12,7 @@ import { sessionCode } from './code.js'
 import { pairToken } from './pairing.js'
 import { canKeepAnswers, saveAnswers } from '../runtime/deckWrites.js'
 import { keptAnswers, answersAsMessages } from '../core/results.js'
-import { devPath } from '../core/devPath.js'
+import { devPath, relayed } from '../core/devPath.js'
 import { t, deckLanguage } from '../core/labels.js'
 import { reactionsOf, REACTIONS_ROOM } from '../core/reactions.js'
 
@@ -28,7 +28,8 @@ const givenServer = typeof __MDECK_SERVER__ === 'string' ? __MDECK_SERVER__ : nu
 
 // The browser-only editor's page (browser/live.js) says before the deck starts
 // where polls go for a deck that names no server: { server, code }, or {}.
-// The deck is only in that browser, so no other device can follow its slides.
+// The deck is only in that browser; `follow()` gives the address of a
+// published copy, where other devices can follow the slides.
 let given = null
 export function giveSession(session) { given = session }
 
@@ -40,6 +41,9 @@ export function configureLive(deckConfig = {}) {
   infoRequest = null
   takeKeyFromAddress()
 }
+
+/** The standalone server the deck uses, or null. */
+export const liveServer = () => settings.server
 
 /** The deck's session code, the last part of its join link. */
 export const liveCode = () => settings.code
@@ -102,7 +106,7 @@ function ownServer() {
 function presenterKey() {
   // A relayed page always uses its own pairing, even if this origin once
   // stored a master key for a different presentation.
-  if (/^\/t\/[^/]+\/$/.test(devPath('')) || proxyControls || (import.meta.env?.DEV && ownServer())) return pairToken()
+  if (relayed() || proxyControls || (import.meta.env?.DEV && ownServer())) return pairToken()
   let key = givenKey
   try { key = localStorage.getItem(serverKeyName(serverBase())) ?? givenKey } catch {}
   return key ?? (ownServer() ? pairToken() : null)
@@ -157,9 +161,9 @@ const localJoinUrl = () => `${serverBase()}/${settings.code}`
 // network address, or a deck hosted with a `server` setting, whose stage room
 // is on that server. null when only this computer could follow; localFollowUrl
 // then opens the follow view here, for trying it out.
-const relayed = () => /^\/t\/[^/]+\/$/.test(devPath(''))
 function followUrl(info) {
-  if (relayed() || given) return null
+  if (relayed()) return null
+  if (given) return given.follow?.() ?? null
   if (import.meta.env?.DEV || proxyControls) return info.network ? new URL(`${devPath('')}?view=follow`, info.network).href : null
   return settings.server ? `${window.location.origin}${window.location.pathname}?view=follow` : null
 }

@@ -77,9 +77,10 @@ async function codeFiles(trusted) {
 /**
  * The deck as readers get it. `notes`, `activities` (polls), `drawings` and
  * `answers` say what goes along, `slides` which slides (numbers, or null for
- * all), `languages` whether its other languages do.
+ * all), `languages` whether its other languages do;
+ * `session` is where its polls and position are, for devices that follow or steer.
  */
-export async function sharedDeck({ notes = false, activities = true, drawings = true, answers = true, slides = null, languages = false } = {}) {
+export async function sharedDeck({ notes = false, activities = true, drawings = true, answers = true, slides = null, languages = false, session = null } = {}) {
   const now = await readAgain()
   const parts = { notes, activities, slides }
   const shown = expanded(deckPath, now.source)
@@ -103,7 +104,7 @@ export async function sharedDeck({ notes = false, activities = true, drawings = 
   if (drawings) out[inkFileFor(now.file)] = JSON.stringify(sharedInk(drawnInk(now) ?? savedInk(now), shown, parts))
   if (answers) out[resultsFileFor(now.file)] = JSON.stringify(sharedResults(await readResults(), shown))
   const { source: _, ...record } = now
-  return { deck: { ...record, source: out[now.file] }, files: out, references, compiled: code.compiled, assets: code.assets }
+  return { deck: { ...record, source: out[now.file] }, files: out, references, compiled: code.compiled, assets: code.assets, session }
 }
 
 /** What `mdeck check` says about the deck. */
