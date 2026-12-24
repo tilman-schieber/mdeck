@@ -1,15 +1,18 @@
 import { defineConfig } from 'vite'
-import { readdirSync, readFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import preact from '../src/build/preact.js'
 import { DECK_HERE } from './readerFile.js'
+import { deckZip } from './deckFiles.js'
+import { EXAMPLES } from '../src/start/newTalk.js'
 import { baseConfig } from '../src/build/config.js'
 import { slidesPlugin } from '../src/build/slidesPlugin.js'
 import { builtinExtensionsRoot, frameworkRoot, runtimeRoot } from '../src/paths.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
+const { version } = JSON.parse(readFileSync(resolve(here, '../package.json'), 'utf8'))
 const deck = resolve(frameworkRoot, 'examples/project-update/slides.md')
 // Only what comes with mdeck, whatever is installed on the building computer.
 process.env.MDECK_HOME = resolve(here, 'no-user-extensions')
@@ -22,7 +25,7 @@ const VIRTUAL = Object.fromEntries(Object.entries({
 // A file for readers shows a deck that the editor prepared (share.js): what
 // prepares it does not travel along.
 const READER_NODE = { sucrase: 'node/none.js' }
-const NODE = { fs: 'node/fs.js', path: 'node/path.js', os: 'node/os.js', 'sync-fetch-undici': 'node/no-fetch.js' }
+const NODE = { fs: 'node/fs.js', path: 'node/path.js', crypto: 'node/crypto.js', os: 'node/os.js', 'sync-fetch-undici': 'node/no-fetch.js' }
 // Modules that need a server or a disk, and what stands in for them.
 const SWAPPED = new Map([[resolve(frameworkRoot, 'src/runtime/deckWrites.js'), 'deckWrites.js'], [resolve(frameworkRoot, 'src/editor/api.js'), 'api.js'], [resolve(frameworkRoot, 'src/paths.js'), 'paths.js']])
 
@@ -38,15 +41,25 @@ function extensionFiles() {
 
 // A deck from elsewhere can hold any HTML. Only the page's own scripts run,
 // not ones written into it; the deck's code runs through `new Function`
-// (code.jsx), after the person allowed it.
-const POLICY = "script-src 'self' 'unsafe-eval'; object-src 'none'; base-uri 'none'"
+// (code.jsx), after the person allowed it. Python on a slide comes from
+// where CodeBlock.jsx gets it.
+const POLICY = "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net/pyodide/; object-src 'none'; base-uri 'none'"
+
+const themeStyles = () => Object.fromEntries(readdirSync(resolve(builtinExtensionsRoot, 'themes')).map(id => [`themes/${id}/styles.css`, resolve(builtinExtensionsRoot, 'themes', id, 'styles.css')]).filter(([, file]) => existsSync(file)).map(([path, file]) => [path, readFileSync(file, 'utf8')]))
+
+// The example talks, as the zip files a person would open.
+function exampleZip({ id, file }) {
+  const dir = resolve(frameworkRoot, 'examples', id)
+  const files = Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => resolve(entry.parentPath, entry.name)).map(path => [relative(dir, path).replaceAll('\\', '/'), readFileSync(path)]))
+  return deckZip({ file, folder: id, source: readFileSync(resolve(dir, file), 'utf8'), files })
+}
 
 function browserDeck({ reader }) {
   return {
     name: 'mdeck:browser-deck',
     enforce: 'pre',
     async resolveId(id, importer, options) {
-      if (id === 'virtual:browser-deck') return '\0virtual:browser-deck'
+      if (['virtual:browser-deck', 'virtual:browser-theme-styles'].includes(id)) return `\0${id}`
       // extensions.js itself asks for the generated module.
       if (VIRTUAL[id]) return importer === VIRTUAL[id] ? undefined : VIRTUAL[id]
       const node = NODE[id.replace(/^node:/, '')] ?? (reader ? READER_NODE[id] : null)
@@ -57,8 +70,12 @@ function browserDeck({ reader }) {
       return SWAPPED.has(found?.id) ? resolve(here, SWAPPED.get(found.id)) : found
     },
     load(id) {
+      if (id === '\0virtual:browser-theme-styles') return `export default ${JSON.stringify(themeStyles())}`
       if (id !== '\0virtual:browser-deck') return
-      return `export const example = ${JSON.stringify(readFileSync(deck, 'utf8'))}\nexport const extensions = ${JSON.stringify(extensionFiles())}`
+      return `export const example = ${JSON.stringify(readFileSync(deck, 'utf8'))}\nexport const extensions = ${JSON.stringify(extensionFiles())}\nexport const version = ${JSON.stringify(version)}`
+    },
+    generateBundle() {
+      if (!reader) for (const example of EXAMPLES) this.emitFile({ type: 'asset', fileName: `_mdeck/examples/${example.id}.zip`, source: exampleZip(example) })
     },
     transformIndexHtml: {
       order: 'pre',
@@ -78,8 +95,10 @@ const readerFile = {
 // `--mode reader`, the page for files that are sent.
 export default defineConfig(({ mode }) => {
   const reader = mode === 'reader'
+  const base = baseConfig(deck, { selfContained: reader, defaultView: reader ? 'reader' : 'deck' })
   return {
-    ...baseConfig(deck, { selfContained: reader, defaultView: reader ? 'reader' : 'deck' }),
+    ...base,
+    define: { ...base.define, ...(reader ? {} : { __MDECK_BROWSER_EDITOR__: 'true' }) },
     base: './',
     publicDir: reader ? false : resolve(here, 'public'),
     plugins: [browserDeck({ reader }), preact(), slidesPlugin(deck, { editor: true, ink: false }), ...(reader ? [viteSingleFile(), readerFile] : [])],
@@ -91,7 +110,7 @@ export default defineConfig(({ mode }) => {
       target: 'esnext',
       ...(reader ? { assetsInlineLimit: 100 * 1024 * 1024 } : {}),
       rolldownOptions: {
-        input: reader ? resolve(runtimeRoot, 'index.html') : { editor: resolve(runtimeRoot, 'editor.html'), index: resolve(runtimeRoot, 'index.html') },
+        input: reader ? resolve(runtimeRoot, 'index.html') : { editor: resolve(runtimeRoot, 'editor.html'), design: resolve(runtimeRoot, 'design.html'), index: resolve(runtimeRoot, 'index.html') },
         // Prism's languages need Prism itself to have run before them.
         output: { strictExecutionOrder: true },
       },

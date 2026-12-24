@@ -27,7 +27,7 @@ async function init() {
   // An iPad that opened the launch page's QR code pairs first.
   await claimPairing()
   const url = new URL(window.location.href)
-  if (import.meta.env.DEV && url.searchParams.get('sample') === '1') {
+  if ((import.meta.env.DEV || typeof __MDECK_BROWSER_EDITOR__ !== 'undefined') && url.searchParams.get('sample') === '1') {
     const { sampleDeck, sampleDataUrl } = await import('../editor/sampleDeck.js')
     showSampleDeck(sampleDeck(sampleDataUrl()))
   }

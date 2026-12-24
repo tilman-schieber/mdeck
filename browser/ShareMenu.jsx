@@ -1,6 +1,7 @@
 // Hands the deck out: one file for readers, a PDF, or a link on an MDeck server.
 import { useState } from 'preact/hooks'
-import { DECK_NAME_RE, ago, nameFrom, publish, unpublish } from './publish.js'
+import { ago, publish, unpublish } from './publish.js'
+import { DECK_NAME_RE, nameFrom } from './deckFiles.js'
 import { hasKey } from './live.js'
 import { deckServer } from './PollsMenu.jsx'
 import { deck } from './deck.js'

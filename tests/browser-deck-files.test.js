@@ -5,6 +5,8 @@ import { deckZip as exampleZip, files as example } from '../tools/browser-editor
 import * as fs from '../browser/node/fs.js'
 import * as path from '../browser/node/path.js'
 import { posix } from 'node:path'
+import { createHash } from 'node:crypto'
+import * as crypto from '../browser/node/crypto.js'
 
 const bytes = text => new TextEncoder().encode(text)
 
@@ -57,4 +59,24 @@ test('the opened deck reads like a folder', () => {
   assert.throws(() => fs.readFileSync('/deck/none'), { code: 'ENOENT' })
   assert.throws(() => fs.readFileSync('/deck/a.png'), /not a text file/)
   assert.ok(fs.statSync('/deck/img').isDirectory())
+})
+
+test('files are written and removed as on a disk, and what changed is noted', () => {
+  fs.files.clear()
+  fs.mkdirSync('/deck/extensions/mine', { recursive: true })
+  fs.writeFileSync('/deck/extensions/mine/extension.toml', 'id')
+  fs.writeFileSync('/deck/extensions/mine/styles.css', '')
+  fs.writeFileSync('/deck/extensions/mine-too/extension.toml', 'id')
+  assert.equal(fs.readFileSync('/deck/extensions/mine/extension.toml'), 'id')
+  fs.unlinkSync('/deck/extensions/mine/styles.css')
+  assert.throws(() => fs.unlinkSync('/deck/none'), { code: 'ENOENT' })
+  assert.throws(() => fs.rmSync('/deck/none'), { code: 'ENOENT' })
+  fs.rmSync('/deck/none', { force: true })
+  fs.rmSync('/deck/extensions/mine', { recursive: true })
+  assert.deepEqual([...fs.files.keys()], ['/deck/extensions/mine-too/extension.toml'])
+  assert.equal(fs.changes.size, 3)
+})
+
+test('checksums are those of Node', () => {
+  for (const text of ['', 'abc', 'ä€😀', ...[55, 56, 63, 64, 65, 1000].map(n => 'x'.repeat(n))]) assert.equal(crypto.createHash('sha256').update(text, 'utf8').digest('hex'), createHash('sha256').update(text, 'utf8').digest('hex'))
 })

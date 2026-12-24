@@ -4,7 +4,7 @@
 import { existsSync, rmSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { loadRegistry, mdeckHome, removedBuiltIns, setRemovedBuiltIns, userExtensionsDir } from './discover.js'
-import { installedPackages, installPackage, keyOf, obtainPackage, PackageError, removePackage, satisfies, withDependencies } from './packages.js'
+import { findEntry, installedPackages, installPackage, keyOf, loadCatalogue, obtainPackage, PackageError, removePackage, satisfies, withDependencies } from './packages.js'
 
 const fail = message => { throw new PackageError(message) }
 
@@ -85,4 +85,24 @@ export function removeHere(kind, id, where, { force = false } = {}) {
   take(kind, id)
   if (kind === 'theme') for (const palette of Object.values(registry.palettes)) if (palette.manifest.theme === id) take('palette', palette.id)
   return removed
+}
+
+// What the design page lists: every theme and palette mdeck and the
+// repository offer, and which of them every deck has already.
+export async function offeredPackages() {
+  const catalogue = await loadCatalogue()
+  const hidden = removedBuiltIns()
+  const installed = installedPackages(userExtensionsDir())
+  const entries = catalogue.entries.map(({ dir, ...entry }) => {
+    const key = keyOf(entry.kind, entry.id)
+    const removed = entry.builtIn && hidden.includes(key)
+    return { ...entry, removed, available: Boolean(installed[key]) || (entry.builtIn && !removed), ...(entry.preview ? { preview: new URL(entry.preview, catalogue.url).href } : {}) }
+  })
+  return { url: catalogue.url, offline: catalogue.offline, entries }
+}
+
+export async function installForAll(kind, id, { mdeckVersion }) {
+  const catalogue = await loadCatalogue()
+  findEntry(catalogue, kind, id)
+  return installHere(catalogue, kind, id, target(null, false), { mdeckVersion })
 }

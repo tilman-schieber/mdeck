@@ -1,15 +1,21 @@
-// The deck of the browser-only editor, kept in this browser: its text and
-// name in localStorage, the files beside it in the Cache API, where the
-// service worker (public/files-worker.js) finds them under their paths.
+// The decks of the browser-only editor, kept in this browser: text and name
+// in localStorage, the files beside each in the Cache API, where the service
+// worker (public/files-worker.js) finds the open deck's under their paths.
 import { pictureName, pictureExtension, numberedName } from '../src/core/pictureNames.js'
 
 export const DECK_KEY = 'mdeck-browser-deck'
+// The decks that are kept but not open, one entry each.
+const SHELF = 'mdeck-browser-deck:'
 const CACHE = 'mdeck-browser-files:'
 export const cacheName = id => CACHE + id
+export const isDeckCache = name => name.startsWith(CACHE)
+// Tells the service worker which deck is open.
+export const OPEN_CACHE = 'mdeck-browser-open'
 
 // A deck record: `source` and its version `hash`; `id` names the opened deck
 // and its files; `file` the slide file's name; `folder` the deck's; `trusted`
-// whether its own code may run; `kept` the version last opened or downloaded.
+// whether its own code may run; `kept` the version last opened or downloaded;
+// `changed` when it was last opened or written.
 export function createStore({ example, storage = globalThis.localStorage, newHash = () => crypto.randomUUID() }) {
   const first = { source: example, hash: 'example', id: 'example', file: 'slides.md', folder: 'example-talk', trusted: false, kept: 'example' }
   const read = () => {
@@ -20,6 +26,14 @@ export function createStore({ example, storage = globalThis.localStorage, newHas
     return first
   }
   const save = deck => storage.setItem(DECK_KEY, JSON.stringify(deck))
+  const shelved = id => { try { return JSON.parse(storage.getItem(SHELF + id)) } catch { return null } }
+  // The open deck makes room for `next`. The example nobody changed is not kept.
+  const change = next => {
+    const current = read()
+    if (current.hash !== first.hash && current.id !== next.id) storage.setItem(SHELF + current.id, JSON.stringify(current))
+    save(next)
+    storage.removeItem(SHELF + next.id)
+  }
   return {
     read,
     // Like the file writer of `mdeck edit`: a write based on another version
@@ -28,13 +42,25 @@ export function createStore({ example, storage = globalThis.localStorage, newHas
       const current = read()
       if (base !== current.hash) return { ok: false, source: current.source, hash: current.hash }
       const hash = newHash()
-      save({ ...current, source, hash })
+      save({ ...current, source, hash, changed: Date.now() })
       return { ok: true, hash }
     },
     open({ source, file, folder, trusted, id }) {
       const hash = newHash()
-      save({ source, hash, id, file, folder, trusted, kept: hash })
+      change({ source, hash, id, file, folder, trusted, kept: hash, changed: Date.now() })
     },
+    /** The kept decks that are not open, the last used first. */
+    shelf() {
+      const current = read().id
+      return Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(key => key.startsWith(SHELF)).map(key => shelved(key.slice(SHELF.length)))
+        .filter(deck => typeof deck?.source === 'string' && deck.id !== current).sort((a, b) => (b.changed ?? 0) - (a.changed ?? 0))
+    },
+    takeUp(id) {
+      const deck = shelved(id)
+      if (!deck) throw new Error('This deck is no longer kept here')
+      change(deck)
+    },
+    drop(id) { storage.removeItem(SHELF + id) },
     markKept(hash) { save({ ...read(), kept: hash }) },
   }
 }

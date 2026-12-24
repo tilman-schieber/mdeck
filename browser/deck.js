@@ -1,12 +1,13 @@
 // The deck kept in this browser, with its files where mdeck's readers look
 // for them (node/fs.js). `loadFiles` comes before anything reads the deck.
 import { example, extensions } from 'virtual:browser-deck'
-import { createStore, cacheName, keptFiles, DECK_KEY } from './store.js'
-import { files } from './node/fs.js'
-import { holdFiles } from './worker.js'
+import { createStore, cacheName, fileUrl, keptFiles, putFile, DECK_KEY } from './store.js'
+import { files, changes } from './node/fs.js'
+import { holdFiles, openFiles } from './worker.js'
 import { builtinExtensionsRoot, deckRoot } from './paths.js'
-import { loadRegistry } from '../src/extensions/discover.js'
+import { loadRegistry, mdeckHome } from '../src/extensions/discover.js'
 import { expandDeck } from '../src/build/include.js'
+import { parseSlides } from '../src/core/parseSlides.js'
 
 // A file for readers carries its deck (readerFile.js), and the page that
 // prints one gets it from the editor that opened it (share.js).
@@ -30,19 +31,74 @@ export async function loadFiles() {
     files.set(deckPath, deck.source)
     return
   }
-  // No Cache API outside https and localhost: the deck then has no files.
-  if (globalThis.caches && await caches.has(cacheName(deck.id))) {
-    for (const [path, response] of await keptFiles(await openCache(), { base })) await addFile(path, response)
-  }
-  if (globalThis.caches) window.addEventListener('pagehide', () => { if (opened) holdFiles(cacheName(deck.id)) })
+  await openFiles(deck.id)
+  if (globalThis.caches) window.addEventListener('pagehide', () => { if (opened) holdFiles(deck.id) })
+  await readFiles()
   files.set(deckPath, deck.source)
+}
+
+// Themes and palettes installed for every deck, all in one entry, under the
+// paths `mdeck themes install` gives them.
+const INSTALLED = 'mdeck-browser-installed'
+const isInstalled = file => file.startsWith(`${mdeckHome()}/`)
+const isDecks = file => file.startsWith(`${deckRoot}/`)
+
+async function readFiles(installedText = localStorage.getItem(INSTALLED)) {
+  let installed = {}
+  try { installed = JSON.parse(installedText) ?? {} } catch {}
+  // No Cache API outside https and localhost: the deck then has no files.
+  const kept = globalThis.caches && await caches.has(cacheName(deck.id)) ? await keptFiles(await openCache(), { base }) : []
+  const names = new Set([...Object.keys(installed), ...kept.map(([path]) => `${deckRoot}/${path}`)])
+  for (const [path, response] of kept) await addFile(path, response)
+  for (const [file, text] of Object.entries(installed)) files.set(file, text)
+  for (const file of [...files.keys()]) if ((isInstalled(file) || isDecks(file)) && !names.has(file)) files.delete(file)
+  found = null
+}
+
+// Keeps what mdeck's own writers (node/fs.js) changed, and tells the other pages.
+const channel = () => new BroadcastChannel('mdeck-browser-files')
+export async function keepChanges() {
+  const paths = [...changes]
+  changes.clear()
+  found = null
+  if (paths.some(isInstalled)) localStorage.setItem(INSTALLED, JSON.stringify(Object.fromEntries([...files].filter(([file]) => isInstalled(file)))))
+  for (const file of paths.filter(isDecks)) {
+    const path = file.slice(deckRoot.length + 1)
+    if (files.has(file)) await putFile(await openCache(), path, new TextEncoder().encode(files.get(file)), { base })
+    else await (await openCache()).delete(fileUrl(path, base))
+  }
+  if (!paths.length) return
+  const tell = channel()
+  // Firefox can deliver this before other tabs see the new localStorage.
+  tell.postMessage({ id: deck.id, files: paths, installed: localStorage.getItem(INSTALLED) })
+  tell.close()
+}
+
+// Calls back with the changed files once this page has them.
+export function onFilesChange(callback) {
+  const listen = channel()
+  listen.onmessage = async ({ data }) => {
+    const mine = data.files.filter(file => isInstalled(file) || data.id === deck.id)
+    if (!mine.length) return
+    await readFiles(data.installed)
+    files.set(deckPath, store.read().source)
+    callback(mine)
+  }
+  return () => listen.close()
+}
+
+// The theme and palette the deck uses, when they are installed in this
+// browser only: as files for its own extensions folder, to go along with it.
+export function installedLook(source) {
+  const { themes, palettes } = registry()
+  const { theme = 'neue', palette } = parseSlides(source).deckConfig ?? {}
+  const used = [themes[theme], palettes[palette], palettes[themes[theme]?.manifest.palette]].filter(record => record?.source === 'user')
+  return Object.fromEntries(used.flatMap(({ kind, id, dir }) => [...files].filter(([file]) => file.startsWith(`${dir}/`)).map(([file, text]) => [`extensions/${kind}s/${id}/${file.slice(dir.length + 1)}`, text])))
 }
 
 // The files and the text as they are now: another page may have changed them.
 export async function readAgain() {
-  if (globalThis.caches && await caches.has(cacheName(deck.id))) {
-    for (const [path, response] of await keptFiles(await openCache(), { base })) await addFile(path, response)
-  }
+  await readFiles()
   const now = store.read()
   files.set(deckPath, now.source)
   return now
@@ -50,10 +106,10 @@ export async function readAgain() {
 
 // mdeck's extensions and the deck's own; a mistake in one of the deck's
 // leaves out all of them and says so in the deck settings.
-let found
+let found = null
 export function registry() {
   if (found) return found
-  try { found = loadRegistry(deckPath, { userRoot: null }) } catch (error) {
+  try { found = loadRegistry(deckPath) } catch (error) {
     found = loadRegistry('/none/slides.md', { userRoot: null })
     found.warnings.push(`This deck's extensions are left out: ${error.message.replaceAll(`${deckRoot}/`, '')}`)
   }

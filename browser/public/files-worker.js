@@ -1,9 +1,9 @@
 // Answers for the files of the deck opened in the browser-only editor, which
 // are kept in this browser (store.js). The editor's own files, and what the
 // deck does not have, come from the network as usual.
-const CACHE = 'mdeck-browser-files:'
+const CACHE = 'mdeck-browser-files:', OPEN = 'mdeck-browser-open'
 const SCOPE = self.registration.scope
-const OWN = /^(?:$|index\.html$|editor\.html$|files-worker\.js$|_mdeck\/)/
+const OWN = /^(?:$|index\.html$|editor\.html$|design\.html$|files-worker\.js$|_mdeck\/)/
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
@@ -13,7 +13,7 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 let held = null
 self.addEventListener('message', event => {
   if (event.data === 'claim') event.waitUntil(self.clients.claim())
-  if (event.data?.hold) event.waitUntil(caches.open(event.data.hold).then(cache => { held = cache; event.ports[0]?.postMessage('held') }))
+  if (event.data?.hold) event.waitUntil(Promise.all(event.data.hold.map(name => caches.open(name))).then(open => { held = open; event.ports[0]?.postMessage('held') }))
 })
 self.addEventListener('fetch', event => {
   const { request } = event
@@ -29,13 +29,10 @@ self.addEventListener('fetch', event => {
 const address = path => new URL(path.normalize('NFC').split('/').map(encodeURIComponent).join('/'), SCOPE).href
 
 async function answer(request, path) {
-  // The deck opened last; while another one is being opened there are two.
-  const names = (await caches.keys()).filter(name => name.startsWith(CACHE))
-  for (const name of names.reverse()) {
-    const kept = await (await caches.open(name)).match(address(path))
-    if (kept) return respond(kept, request.headers.get('Range'))
-  }
-  return fetch(request)
+  // The page writes down which deck is open (worker.js).
+  const open = await (await caches.match(`${SCOPE}_mdeck/open`, { cacheName: OPEN }))?.text()
+  const kept = open && await caches.has(CACHE + open) && await (await caches.open(CACHE + open)).match(address(path))
+  return kept ? respond(kept, request.headers.get('Range')) : fetch(request)
 }
 
 async function respond(kept, range) {

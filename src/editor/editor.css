@@ -177,7 +177,13 @@ details.more > .form { padding: 10px 0 0; }
 .builtin-source pre { margin: 8px 0 0; padding: 10px; max-height: 360px; overflow: auto; background: #161616; border: 1px solid #2a2a2a; border-radius: 5px; font-size: 11px; white-space: pre-wrap; }
 .advanced[open] summary { margin-bottom: 8px; }
 .deck-choices { display: grid; gap: 8px; margin: 12px 0; }
-.polls-form label { display: grid; gap: 4px; margin: 10px 0; }
+.deck-list { display: grid; gap: 6px; margin: 8px 0 14px; padding: 0; list-style: none; max-height: 220px; overflow: auto; }
+.deck-list li { display: flex; align-items: center; gap: 6px; }
+.deck-list .btn:first-child { flex: 1; min-width: 0; justify-content: space-between; }
+.deck-list .btn > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.modal .section-title { margin: 16px 0 0; }
+.new-deck textarea { width: 100%; box-sizing: border-box; }
+.new-deck label, .polls-form label { display: grid; gap: 4px; margin: 10px 0; }
 .polls-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .share-form h2:not(:first-child), .talk-form h2:not(:first-child) { margin-top: 18px; }
 .share-form fieldset { border: 0; margin: 0; padding: 0; }

@@ -38,8 +38,8 @@ export function editorRoutes({ dir }) {
     const path = file(pathname === '/edit/' ? '/index.html' : pathname.slice('/edit'.length))
     if (!path) return json(404, { error: 'Not found' })
     const type = TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream'
-    // The names in _mdeck/ change with their content.
-    const headers = { 'Content-Type': type, 'Cache-Control': pathname.startsWith('/edit/_mdeck/') ? 'public, max-age=31536000, immutable' : 'no-cache' }
+    // The built scripts and styles change their names with their content.
+    const headers = { 'Content-Type': type, 'Cache-Control': /^\/edit\/_mdeck\/[^/]+-[\w-]{8}\.\w+$/.test(pathname) ? 'public, max-age=31536000, immutable' : 'no-cache' }
     if (extname(path) !== '.html') return send(200, headers, readFileSync(path))
     // Says that this host takes polls (browser/live.js); a plain file server does not.
     return send(200, { ...headers, 'Content-Security-Policy': "frame-ancestors 'self'" }, readFileSync(path, 'utf8').replace('<head>', '<head>\n    <meta name="mdeck-live" content="here" />'))

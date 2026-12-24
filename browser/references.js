@@ -7,7 +7,11 @@ import { parseSlides } from '../src/core/parseSlides.js'
 import { languageOfFile, languageFiles } from '../src/core/languages.js'
 import { basename } from './node/path.js'
 
-export let current = { default: null, languages: {} }
+export let current = { default: null, languages: {}, sample: null }
+
+// The design page's preview shows the sample deck, which cites works of its own.
+const inDesign = () => window.parent !== window && /\/design\.html$/.test(window.parent.location.pathname)
+const ofSample = async () => (await import('../src/build/bibliography.js')).sampleBibliography()
 
 export const useReferences = references => { current = references }
 
@@ -28,6 +32,6 @@ export async function formatReferences(source) {
   const languages = {}
   for (const { lang, file: other } of others) languages[lang] = await format(`${deckRoot}/${other}`, readFileSync(`${deckRoot}/${other}`))
   if (others.length) languages[language] = own
-  current = { default: own, languages }
+  current = { default: own, languages, sample: inDesign() ? await ofSample() : null }
   return current
 }

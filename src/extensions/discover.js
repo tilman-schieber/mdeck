@@ -87,7 +87,7 @@ function sameFiles(a, b) {
     return entry.isDirectory() ? files(dir, name) : entry.isFile() ? [name] : []
   })
   const names = files(a).sort()
-  return names.join('\0') === files(b).sort().join('\0') && names.every(name => readFileSync(resolve(a, name)).equals(readFileSync(resolve(b, name))))
+  return names.join('\0') === files(b).sort().join('\0') && names.every(name => readFileSync(resolve(a, name), 'latin1') === readFileSync(resolve(b, name), 'latin1'))
 }
 const versionOf = record => record.package?.version ? ` ${record.package.version}` : ''
 

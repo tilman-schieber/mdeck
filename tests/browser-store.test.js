@@ -4,7 +4,7 @@ import { createStore, keepPicture, fileUrl, filePath, DECK_KEY } from '../browse
 
 function memoryStorage() {
   const items = new Map()
-  return { getItem: key => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value) } }
+  return { getItem: key => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value) }, removeItem: key => { items.delete(key) }, key: n => [...items.keys()][n], get length() { return items.size } }
 }
 
 test('the browser store starts with the example and refuses stale writes', () => {
@@ -22,6 +22,25 @@ test('the browser store starts with the example and refuses stale writes', () =>
   assert.deepEqual([other.source, other.id, other.trusted, other.hash === other.kept], ['# Other\n', 'two', true, true])
   storage.setItem(DECK_KEY, 'broken')
   assert.equal(store.read().source, '# Example\n')
+})
+
+test('decks make room for each other and come back as they were', () => {
+  const store = createStore({ example: '# Example\n', storage: memoryStorage() })
+  const open = id => store.open({ source: `# ${id}\n`, file: 'slides.md', folder: id, trusted: id === 'one', id })
+  open('one')
+  assert.deepEqual(store.shelf(), [], 'the untouched example is not kept')
+  store.write('# one, changed\n', store.read().hash)
+  const one = store.read()
+  open('two')
+  open('three')
+  assert.deepEqual(store.shelf().map(deck => deck.id).sort(), ['one', 'two'])
+  store.takeUp('one')
+  assert.deepEqual(store.read(), one)
+  assert.deepEqual(store.shelf().map(deck => deck.id).sort(), ['three', 'two'])
+  store.drop('two')
+  assert.deepEqual(store.shelf().map(deck => deck.id), ['three'])
+  assert.throws(() => store.takeUp('two'), /no longer/)
+  assert.equal(store.read().id, 'one')
 })
 
 test('a file has one address however its name is written', () => {

@@ -22,6 +22,8 @@ export async function connectWebDriver(server, capabilities = {}) {
   let fresh = true
   // Windows, not tabs: a tab in the background is not drawn, as Chrome's pages here all are.
   const open = async url => {
+    // The window used last may be closed.
+    if (!fresh) await session('POST', '/window', { handle: (await session('GET', '/window/handles'))[0] })
     const handle = fresh ? await session('GET', '/window') : (await session('POST', '/window/new', { type: 'window' })).handle
     fresh = false
     const here = () => session('POST', '/window', { handle })

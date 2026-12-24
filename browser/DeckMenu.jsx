@@ -1,7 +1,7 @@
-// Opens a deck from this computer in place of the one kept in the browser,
-// and downloads the one kept.
+// The decks kept in this browser: opens one of them, one from this computer or
+// an example, starts a new one, and downloads the open one.
 import { useRef, useState } from 'preact/hooks'
-import { store, deck, base, openCache } from './deck.js'
+import { store, deck, base, openCache, installedLook, registry } from './deck.js'
 import { cacheName, keptFiles, putFile } from './store.js'
 import { holdFiles } from './worker.js'
 import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from './deckFiles.js'
@@ -11,36 +11,69 @@ import { ShareMenu } from './ShareMenu.jsx'
 import { TalkMenu } from './TalkMenu.jsx'
 import { saveFile } from './saveFile.js'
 import { inkFileFor } from '../src/core/ink.js'
+import { parseSlides } from '../src/core/parseSlides.js'
+import { EXAMPLES, fileNameFor, newTalk } from '../src/start/newTalk.js'
 
 const bytesOf = async blob => new Uint8Array(await blob.arrayBuffer())
 
 async function download() {
   const now = store.read()
   const kept = await keptFiles(await openCache(), { base })
-  const files = Object.fromEntries(await Promise.all(kept.map(async ([path, response]) => [path, await bytesOf(response)])))
+  const look = Object.entries(installedLook(now.source)).map(([path, text]) => [path, new TextEncoder().encode(text)])
+  const files = Object.fromEntries([...look, ...await Promise.all(kept.map(async ([path, response]) => [path, await bytesOf(response)]))])
   const ink = drawnInk(now)
   if (ink) files[inkFileFor(now.file)] = new TextEncoder().encode(JSON.stringify(ink))
   saveFile(`${now.folder}.zip`, new Blob([deckZip({ ...now, files })], { type: 'application/zip' }))
   store.markKept(now.hash)
 }
 
-// The new deck's files are in place before the page changes to it, and the
-// old one's go only then.
-async function replaceDeck(next, trusted) {
-  const id = crypto.randomUUID()
-  try {
-    const cache = await caches.open(cacheName(id))
-    for (const [path, data] of Object.entries(next.files)) await putFile(cache, path, data, { base })
-    await holdFiles(cacheName(id))
-    store.open({ ...next, trusted, id })
-  } catch (error) {
-    await caches.delete(cacheName(id))
-    throw error?.name === 'QuotaExceededError' ? new Error('This deck is larger than this browser lets a page keep') : error
-  }
+// Drawings not saved in the deck's file yet belong to the open deck; they
+// are put there before another one takes its place.
+async function leave() {
+  const now = store.read()
+  const ink = drawnInk(now)
+  if (ink) await putFile(await openCache(), inkFileFor(now.file), new TextEncoder().encode(JSON.stringify(ink)), { base })
+}
+function arrive() {
   forgetInk()
-  for (const name of await caches.keys()) if (name.startsWith(cacheName('')) && name !== cacheName(id)) await caches.delete(name)
   location.reload()
 }
+
+const full = error => error?.name === 'QuotaExceededError' ? new Error('There is no more room for decks in this browser. Delete one that you have downloaded.') : error
+
+// The new deck's files are in place before the page changes to it.
+async function openDeck(next, trusted) {
+  const id = crypto.randomUUID()
+  try {
+    await leave()
+    if (globalThis.caches) {
+      const cache = await caches.open(cacheName(id))
+      for (const [path, data] of Object.entries(next.files)) await putFile(cache, path, data, { base })
+      await holdFiles(id)
+    }
+    store.open({ ...next, trusted, id })
+  } catch (error) {
+    await globalThis.caches?.delete(cacheName(id))
+    throw full(error)
+  }
+  arrive()
+}
+async function takeUp(id) {
+  try { await leave(); store.takeUp(id) } catch (error) { throw full(error) }
+  arrive()
+}
+async function drop(id) {
+  store.drop(id)
+  await globalThis.caches?.delete(cacheName(id))
+}
+
+function about({ source, folder }) {
+  try {
+    const { deckConfig, slides } = parseSlides(source)
+    return { title: String(deckConfig.meta?.title ?? folder), slides: slides.length }
+  } catch { return { title: folder, slides: 0 } }
+}
+const day = time => time ? new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' }) : ''
 
 export function DeckMenu({ flush }) {
   const [step, setStep] = useState(null)
@@ -49,7 +82,7 @@ export function DeckMenu({ flush }) {
     try { await work(...given) } catch (error) { console.warn(error); setStep({ name: 'choose', error: error.message }) }
   }
   const save = guarded(async () => { await flush(); await download(); setStep(current => current && { ...current }) })
-  const open = guarded(async (next, trusted) => { setStep({ name: 'busy' }); await replaceDeck(next, trusted) })
+  const open = guarded(async (next, trusted) => { setStep({ name: 'busy' }); await openDeck(next, trusted) })
   const take = guarded(async (files, path, name) => {
     const next = deckFrom(files, path, { name })
     if (next.code || next.outside) setStep({ name: 'check', next })
@@ -69,11 +102,33 @@ export function DeckMenu({ flush }) {
     const paths = list.map(file => [cleanPath(file.webkitRelativePath || file.name), file]).filter(([path]) => path)
     await read(Object.fromEntries(await Promise.all(paths.map(async ([path, file]) => [path, await bytesOf(file)]))), first.name)
   })
+  const example = guarded(async ({ id, file }) => {
+    setStep({ name: 'busy' })
+    const response = await fetch(`./_mdeck/examples/${id}.zip`)
+    if (!response.ok) throw new Error('The example is missing on this site')
+    await openDeck(deckFrom(readZip(new Uint8Array(await response.arrayBuffer())), `${id}/${file}`), false)
+  })
+  const create = guarded(async event => {
+    event.preventDefault()
+    const { title, text } = newTalk(Object.fromEntries(new FormData(event.currentTarget)), registry())
+    const name = fileNameFor(title)
+    await open({ source: text, file: `${name}.md`, folder: name, files: {} }, false)
+  })
+  const back = guarded(async id => { setStep({ name: 'busy' }); await takeUp(id) })
+  const remove = guarded(async id => { await drop(id); setStep({ name: 'choose' }) })
   const picked = event => { const list = [...event.currentTarget.files]; event.currentTarget.value = ''; chosen(list) }
-  const now = store.read()
+  const shelf = step?.name === 'choose' ? store.shelf() : []
+  const row = kept => {
+    const { title, slides } = about(kept)
+    const text = [`${slides} ${slides === 1 ? 'slide' : 'slides'}`, day(kept.changed)].filter(Boolean).join(' · ')
+    return <li key={kept.id}>
+      <button class="btn" onClick={() => back(kept.id)}><span>{title}</span> <span class="muted">{text}</span></button>
+      <button class="btn is-small" aria-label={`Delete ${title}`} onClick={() => setStep({ name: 'delete', deck: kept, title })}>Delete</button>
+    </li>
+  }
 
   return <>
-    <button class="btn is-small" onClick={async () => { await flush(); setStep({ name: 'choose' }) }} title="Open a deck from this computer">Open…</button>
+    <button class="btn is-small" onClick={async () => { await flush(); setStep({ name: 'choose' }) }} title="Your decks, a new one, or one from this computer">Decks</button>
     <button class="btn is-small" onClick={save} title="Download the deck with its pictures as a zip file">Download</button>
     <ShareMenu flush={flush} />
     <TalkMenu flush={flush} />
@@ -81,16 +136,31 @@ export function DeckMenu({ flush }) {
     <input ref={zip} type="file" accept=".zip,.md,application/zip,text/markdown" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
     {step && <div class="modal-scrim">
-      <div class="modal" role="dialog" aria-modal="true" aria-label="Open a deck">
-        <h2>Open a deck</h2>
+      <div class="modal" role="dialog" aria-modal="true" aria-label="Decks">
+        <h2>{step.name === 'new' ? 'New deck' : 'Decks'}</h2>
         {step.name === 'busy' && <p class="hint-text">Opening…</p>}
         {step.name === 'choose' && <>
           {step.error && <p class="online-error" role="alert">{step.error}</p>}
-          {now.hash !== now.kept && <div class="banner"><span>Your changes to {deck.folder} are only in this browser. Another deck takes its place.</span><button class="btn is-small" onClick={save}>Download it first</button></div>}
-          <p class="hint-text">The deck stays on this computer. Nothing is uploaded.</p>
+          <p class="hint-text">Decks stay in this browser. Nothing is uploaded. Download the ones you want to keep.</p>
           <div class="deck-choices">
+            <button class="btn is-primary" onClick={() => setStep({ name: 'new' })}>New deck…</button>
             <button class="btn" onClick={() => zip.current.click()}>Zip or slides file…</button>
             <button class="btn" onClick={() => folder.current.click()}>Folder…</button>
+          </div>
+          {shelf.length > 0 && <><p class="section-title">Your other decks</p><ul class="deck-list">{shelf.map(row)}</ul></>}
+          <p class="section-title">Start from an example</p>
+          <ul class="deck-list">{EXAMPLES.map(item => <li key={item.id}><button class="btn" title={item.description} onClick={() => example(item)}><span>{item.title}</span></button></li>)}</ul>
+        </>}
+        {step.name === 'new' && <form class="new-deck" onSubmit={create}>
+          <label class="hint-text">Title<input type="text" name="title" maxlength="200" autofocus placeholder="Our spring garden" /></label>
+          <label class="hint-text">Your name<input type="text" name="author" maxlength="200" autocomplete="name" placeholder="Optional" /></label>
+          <label class="hint-text">Outline, if you have one<textarea name="outline" rows="5" placeholder="A line for each slide, with its points indented or as a list below it" /></label>
+          <button class="btn is-primary">Create</button>
+        </form>}
+        {step.name === 'delete' && <>
+          <p class="hint-text">{step.title} is deleted from this browser for good.{step.deck.hash !== step.deck.kept && ' Its last changes were not downloaded.'}</p>
+          <div class="deck-choices">
+            <button class="btn" onClick={() => remove(step.deck.id)}>Delete {step.title}</button>
           </div>
         </>}
         {step.name === 'pick' && <>

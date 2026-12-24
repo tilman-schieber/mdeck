@@ -45,6 +45,15 @@ test('publishing needs the key; a wrong key is refused and nothing is stored', a
   assert.equal((await fetch(`${live.url}/d/nokey`)).status, 404)
 })
 
+test('the browser-only editor may publish from another address', async () => {
+  const asked = await fetch(`${live.url}/decks/lecture-1`, { method: 'OPTIONS' })
+  assert.equal(asked.status, 204)
+  assert.equal(asked.headers.get('access-control-allow-origin'), '*')
+  assert.match(asked.headers.get('access-control-allow-headers'), /Authorization.*X-Mdeck-Replace/)
+  assert.equal((await put('nokey', page, {})).headers.get('access-control-allow-origin'), '*', 'a refusal can be read too')
+  assert.equal((await fetch(`${live.url}/d/lecture-1`)).headers.get('access-control-allow-origin'), null)
+})
+
 test('names and content are checked', async () => {
   assert.equal((await put('Bad_Name')).status, 400)
   assert.equal((await put('..%2Fx')).status, 400)

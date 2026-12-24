@@ -37,5 +37,19 @@ export function readdirSync(path, { withFileTypes = false } = {}) {
   return withFileTypes ? [...names].map(([name, folder]) => ({ name, isFile: () => !folder, isDirectory: () => folder })) : [...names.keys()]
 }
 
-const readOnly = () => { throw new Error('Files cannot be written here') }
-export { readOnly as writeFileSync, readOnly as mkdirSync, readOnly as rmSync, readOnly as unlinkSync, readOnly as renameSync }
+// Written files are only changed here; deck.js (keepChanges) keeps them.
+export const changes = new Set()
+const change = (path, text) => { path = named(path); if (text === null) files.delete(path); else files.set(path, text); changes.add(path) }
+
+export const writeFileSync = (path, text) => change(path, String(text))
+// A folder is there as long as a file is in it.
+export const mkdirSync = () => {}
+export function unlinkSync(path) {
+  if (!files.has(named(path))) throw missing(path)
+  change(path, null)
+}
+export function rmSync(path, { recursive = false, force = false } = {}) {
+  if (!existsSync(path) && !force) throw missing(path)
+  if (files.has(named(path))) change(path, null)
+  if (recursive) for (const file of [...files.keys()]) if (file.startsWith(`${named(path)}/`)) change(file, null)
+}

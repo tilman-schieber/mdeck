@@ -72,3 +72,12 @@ export function deckZip({ file, folder, source, files }) {
   const packed = /\.(png|jpe?g|gif|webp|avif|mp4|m4v|webm|mp3|m4a|ogg|ogv|woff2?|pdf|zip)$/i
   return zipSync(Object.fromEntries(Object.entries(entries).map(([path, data]) => [`${folder}/${path}`, [data, { level: packed.test(path) ? 0 : 6 }]])))
 }
+
+// What an MDeck server takes as a published deck's name.
+export const DECK_NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
+
+// "Übung 1.md" becomes ubung-1; slides.md is named after its folder.
+export function nameFrom({ file, folder }) {
+  const own = languageOfFile(file)?.name ?? file.replace(/\.md$/i, '')
+  return (own === 'slides' ? folder : own).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63)
+}

@@ -1,5 +1,5 @@
 // Starts the deck's page (src/runtime/main.jsx) once the kept deck is read.
-import { store, loadFiles, onDeckChange, embedded } from './deck.js'
+import { store, loadFiles, onDeckChange, onFilesChange, embedded } from './deck.js'
 import { formatReferences, useReferences } from './references.js'
 import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
@@ -15,7 +15,11 @@ async function start() {
   await import('./host.js')
   await import('../src/runtime/main.jsx')
   // The editor's preview stays open while the deck is edited.
-  if (new URLSearchParams(location.search).get('editor') !== '1') return
+  // It is loaded again by the editor when a theme changes, a talk's window by
+  // itself, and a small picture of a theme or palette when that one changes.
+  const query = new URLSearchParams(location.search)
+  const shown = ['theme', 'palette'].map(name => query.get(name)).filter(Boolean)
+  if (query.get('editor') !== '1') return onFilesChange(changed => { if (!shown.length || changed.some(file => shown.some(id => file.includes(`/${id}/`)))) location.reload() })
   const { setBibliography } = await import('../src/runtime/citations.js')
   onDeckChange({ changed: async ({ source }) => setBibliography(await formatReferences(source)) })
 }

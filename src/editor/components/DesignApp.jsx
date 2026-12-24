@@ -240,7 +240,7 @@ export function DesignApp() {
       <span class="spacer" />
       {state.designOnly
         ? <span class="muted" title={`${state.path}/extensions`}>Saved in {state.name}/extensions</span>
-        : <a class="btn is-small" href="/editor.html">Back to the slides</a>}
+        : <a class="btn is-small" href="./editor.html">Back to the slides</a>}
       {home && <a class="btn is-small" href={home}>Launch page</a>}
     </header>
     {state.status === 'conflict' && <ConflictBanner onReload={() => resolve('reload')} onOverwrite={() => resolve('overwrite')} />}

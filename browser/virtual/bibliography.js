@@ -4,4 +4,4 @@ import { current } from '../references.js'
 
 export default current.default
 export const languages = current.languages
-export const sample = null
+export const sample = current.sample

@@ -1,14 +1,5 @@
 // Puts a deck on an MDeck server (src/live/decks.js), as `mdeck publish` does.
-import { languageOfFile } from '../src/core/languages.js'
 import { serverKeyName } from '../src/live/client.js'
-
-export const DECK_NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
-
-// "Übung 1.md" becomes ubung-1; slides.md is named after its folder.
-export function nameFrom({ file, folder }) {
-  const own = languageOfFile(file)?.name ?? file.replace(/\.md$/i, '')
-  return (own === 'slides' ? folder : own).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63)
-}
 
 export const ago = iso => {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000))

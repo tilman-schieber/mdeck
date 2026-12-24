@@ -6,7 +6,7 @@
 // MDECK_WEBDRIVER_OPTIONS holds its capabilities as JSON.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +15,7 @@ import { startLiveServer } from '../src/live/server.js'
 import { launchChrome, serveDirectory } from '../src/build/chrome.js'
 import { readZip } from '../browser/deckFiles.js'
 import { connectWebDriver } from './webdriver.mjs'
+import { bundlePackage } from '../src/extensions/packages.js'
 import { deckZip, files as deckFiles } from './browser-editor-deck.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -22,6 +23,12 @@ const pictures = process.argv[2] && resolve(process.argv[2])
 if (pictures) mkdirSync(pictures, { recursive: true })
 const dist = mkdtempSync(resolve(tmpdir(), 'mdeck-browser-editor-'))
 for (const mode of ['production', 'reader']) await build({ configFile: resolve(root, 'browser/vite.config.js'), mode, logLevel: 'error', build: { outDir: dist } })
+
+// A theme as the theme repository would have it.
+const repository = resolve(dist, 'repository/club')
+mkdirSync(repository, { recursive: true })
+writeFileSync(resolve(repository, 'extension.toml'), readFileSync(resolve(root, 'assets/extensions/themes/neue/extension.toml'), 'utf8').replace(/^id = .*$/m, 'id = "club"').replace(/^title = .*$/m, 'title = "Club"'))
+writeFileSync(resolve(repository, 'styles.css'), ':root { --club: yes; }\n')
 
 // Plain files only: no request but GET, and nothing outside /try/.
 const files = serveDirectory(dist)
@@ -110,7 +117,6 @@ try {
   await until(page, `${look} !== ${JSON.stringify(before)}`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   await picture(page, 'theme.png')
-  assert.equal(await page.evaluate("document.querySelectorAll('a[href*=design]').length"), 0, 'nothing leads to the design page, which needs a server')
 
   // Presenting starts from the selected slide, right after an edit, over the editor.
   await page.evaluate(`${button('Slide')}.click()`)
@@ -155,7 +161,7 @@ try {
   // Opening: a zipped folder that uses all a deck folder can hold. Its code waits for a yes.
   const openZip = async (data, answer) => {
     await page.evaluate("window.__before = true")
-    await page.evaluate(`${button('Open…')}.click()`)
+    await page.evaluate(`${button('Decks')}.click()`)
     await until(page, "!!document.querySelector('.modal .deck-choices')")
     await page.evaluate(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(data.toString('base64'))}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'deck.zip')); const input = document.querySelector('input[accept*=".zip"]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await until(page, `!!${button(answer)}`)
@@ -196,6 +202,76 @@ try {
   assert.deepEqual(Object.keys(second.files).sort(), Object.keys(deckFiles).map(path => `Übung/${path}`).sort())
   assert.match(textIn(second.files['Übung/slides.md']), /see @doe2020, p\. 3/)
   assert.deepEqual(Buffer.from(second.files['Übung/bilder/schön.png']), deckFiles['bilder/schön.png'])
+
+  // Several decks: a new one from an outline, an example, and back to the one before.
+  const decks = async work => {
+    await page.evaluate("window.__before = true")
+    await page.evaluate(`${button('Decks')}.click()`)
+    await until(page, "!!document.querySelector('.deck-list')")
+    await work()
+    await until(page, "!window.__before && document.readyState === 'complete' && !!document.querySelector('.editor-topbar')")
+  }
+  const listed = name => `[...document.querySelectorAll('.deck-list .btn')].find(b => b.textContent.includes(${JSON.stringify(name)}))`
+  await decks(async () => {
+    await page.evaluate(`${button('New deck…')}.click()`)
+    await until(page, "!!document.querySelector('.new-deck')")
+    await page.evaluate("(() => { const form = document.querySelector('.new-deck'); form.elements.title.value = 'Größe zählt'; form.elements.outline.value = 'Why\\n- it matters\\nHow\\n- step by step'; })()")
+    await picture(page, 'new.png')
+    await page.evaluate(`${button('Create')}.click()`)
+  })
+  await until(page, `${slide}?.textContent.includes('Größe zählt') && document.querySelectorAll('.outline-item').length === 3`)
+  await decks(async () => { await until(page, `!!${listed('Tour of mdeck')}`); await picture(page, 'decks.png'); await page.evaluate(`${listed('Tour of mdeck')}.click()`) })
+  await until(page, `document.querySelectorAll('.outline-item').length > 10 && !!${slide}`)
+  assert.equal(await page.evaluate("fetch('./img/image.jpg').then(r => r.headers.get('Content-Type'))"), 'image/jpeg', 'the example has its pictures')
+  assert.equal(await page.evaluate("fetch('./bilder/sch%C3%B6n.png').then(r => r.status)"), 404, 'the other deck\'s files are not mixed in')
+  await decks(() => page.evaluate(`${listed('Opened from a zip')}?.click() ?? ${listed('Übung')}.click()`))
+  await until(page, `${slide}?.querySelector('img[src*=bilder]')?.naturalWidth === 1`)
+  await page.evaluate(`${button('Decks')}.click()`)
+  await until(page, `!!${listed('Größe zählt')}`)
+  const [before3, gone] = [await page.evaluate('caches.keys().then(names => names.length)'), "document.querySelector('[aria-label=\"Delete Größe zählt\"]')"]
+  await page.evaluate(`${gone}.click()`)
+  await until(page, `!!${button('Delete Größe zählt')}`)
+  await page.evaluate(`${button('Delete Größe zählt')}.click()`)
+  await until(page, `document.querySelectorAll('.deck-list').length > 0 && !${gone}`)
+  assert.equal(await page.evaluate('caches.keys().then(names => names.length)'), before3 - 1, 'its files are gone too')
+  await page.evaluate(`${button('Cancel')}.click()`)
+
+  // The design page: a copy of a theme, changed, used in the deck; a theme installed from the repository.
+  const design = await browser.open(`${address}design.html`)
+  await design.resize(1440, 860)
+  const text = "document.body.textContent"
+  await until(design, `!!${slide} && document.querySelectorAll('.outline-item').length > 3`)
+  await design.evaluate("document.querySelector('.outline-item').click()")
+  await until(design, "[...document.querySelectorAll('button')].some(b => /copy/i.test(b.textContent))")
+  await until(design, "document.querySelector('.outline-item iframe')?.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('trying themes')")
+  await until(design, `!!${slide} && ${slide}.ownerDocument.body.textContent.includes('Measuring how slides are read')`)
+  await picture(design, 'design.png')
+  await design.evaluate("[...document.querySelectorAll('button')].find(b => /copy/i.test(b.textContent)).click()")
+  await until(design, `!!${button('Create')}`)
+  const copied = await design.evaluate("document.querySelectorAll('.modal input')[1].value")
+  await design.evaluate(`${button('Create')}.click()`)
+  await until(design, `!!${button('Use in my deck')}`)
+  await design.evaluate(`${button('Use in my deck')}.click()`)
+  await until(design, `${text}.includes('The deck uses this theme')`)
+  await until(page, `JSON.parse(localStorage['mdeck-browser-deck']).source.includes('theme: ' + ${JSON.stringify(copied)}) && !!${slide} && !document.querySelector('.preview')?.textContent.includes('Unknown theme')`)
+  assert.ok(Object.keys((await downloaded()).files).includes(`Übung/extensions/${copied}/extension.toml`))
+  await picture(design, 'design-own.png')
+  const theme = bundlePackage(repository)
+  await design.evaluate(`(() => { const real = window.fetch; window.fetch = (url, ...rest) => /catalogue\\.json$/.test(url) ? Promise.resolve(Response.json(${JSON.stringify({ schema: 2, themes: [{ id: 'club', title: 'Club', version: theme.bundle.version, author: 'A', palette: 'swiss', url: 'themes/club.json', sha256: theme.sha256 }], palettes: [] })})) : /club\\.json$/.test(url) ? Promise.resolve(new Response(${JSON.stringify(theme.text)})) : real(url, ...rest) })()`)
+  await design.evaluate(`${button('Show what you can install')}.click()`)
+  await until(design, `!!${button('Install')}`)
+  await design.evaluate(`${button('Install')}.click()`)
+  await until(design, `${text}.includes('Installed for every deck') || !!document.querySelector('.online-error')`)
+  assert.equal(await design.evaluate("document.querySelector('.online-error')?.textContent ?? null"), null)
+  await page.evaluate(`${button('Deck')}.click()`)
+  await until(page, "[...document.querySelectorAll('.theme-choice')].some(b => b.textContent.includes('Club'))")
+  await page.evaluate("[...document.querySelectorAll('.theme-choice')].find(b => b.textContent.includes('Club')).click()")
+  await until(page, `!!${slide} && getComputedStyle(${slide}.ownerDocument.documentElement).getPropertyValue('--club').trim() === 'yes'`)
+  await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
+  await picture(design, 'design-installed.png')
+  assert.ok(Object.keys((await downloaded()).files).includes('Übung/extensions/themes/club/extension.toml'), 'an installed theme goes along with the deck')
+  await page.evaluate(`${button('Slide')}.click()`)
+  await design.close()
 
   // From `mdeck server --editor`: a poll written there gets answers from a phone.
   const live = await startLiveServer({ port: 0, key: 'right code', editor: dist, decks: resolve(dist, 'published') })

@@ -1,6 +1,6 @@
 // Hands the kept deck out, as `mdeck send`, `pdf` and `publish` do: one HTML
 // file for readers, made from `_mdeck/reader.html`, or the print page.
-import { deckPath, embedded, expanded, openCache, readAgain, registry, base } from './deck.js'
+import { deckPath, embedded, expanded, installedLook, openCache, readAgain, registry, base } from './deck.js'
 import { deckRoot } from './paths.js'
 import { existsSync, files } from './node/fs.js'
 import { resolve } from './node/path.js'
@@ -90,7 +90,8 @@ export async function sharedDeck({ notes = false, activities = true, drawings = 
   for (const { file } of others) texts[file] = sharedSource(expanded(`${deckRoot}/${file}`, files.get(`${deckRoot}/${file}`)), parts)
 
   const code = await codeFiles(now.trusted)
-  const out = { ...code.texts }
+  const look = Object.entries(installedLook(now.source)).filter(([path]) => /\.(toml|css)$/.test(path))
+  const out = { ...Object.fromEntries(look), ...code.texts }
   const references = { default: await format(deckPath, own), languages: {} }
   for (const { lang, file } of others) references.languages[lang] = await format(`${deckRoot}/${file}`, texts[file])
   if (others.length) references.languages[language] = references.default
