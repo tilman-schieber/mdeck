@@ -52,7 +52,7 @@ Open a terminal in the folder where you keep your talks and run:
 mdeck
 ```
 
-The start page opens in your browser. Type a title and click **Create and edit**, and your talk opens in the [visual editor](editing.html), where you fill in the slides without writing Markdown. Each new talk gets a folder of its own. You can also open a talk from the folder, or start from a finished example and change it. If the folder has a file called `slides.md`, `mdeck` opens that talk instead.
+The start page opens in your browser. Type a title and click **Create and edit**, and your talk opens in the [visual editor](editing.html), where you fill in the slides without writing Markdown. Each new talk gets a folder of its own. If you have an outline in Word or in your notes, paste it too, and each heading becomes a slide with its points. You can also open a talk from the folder, or start from a finished example and change it. If the folder has a file called `slides.md`, `mdeck` opens that talk instead.
 
 If you prefer questions in the terminal, run:
 
