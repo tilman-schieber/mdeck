@@ -186,6 +186,8 @@ deck-stage[data-ink-hidden] .slide-ink { display: none; }
 .slide .slide-areas .slide-area > .slide-body > :last-child { margin-bottom: 0; }
 .slide .slide-areas .slide-area > .slide-body > :is(h1, h2, h3, p, blockquote) { max-width: none; }
 .slide .slide-areas .slide-area > .slide-body .area-words { margin: 0; white-space: pre-line; color: inherit; }
+/* Room for the letters below the line of a tightly set heading, which else count as too much text; takes no place. */
+.slide .slide-areas .slide-area:not(.slide-area--picture) > .slide-body { padding-bottom: 0.4em; margin-bottom: -0.4em; }
 /* A picture fills its area. */
 .slide .slide-areas .slide-area--picture > .slide-body { flex: 1; }
 .slide .slide-areas .slide-area--picture p.pictures:only-child { flex: 1; align-items: stretch; margin: 0; }

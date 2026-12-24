@@ -123,4 +123,4 @@ overlay: true
 
 ## More layouts
 
-Your presentation folder can contain extra layouts made for your team or organization. Learn how to [use a reusable layout](reusable-layouts.html). If none of them fits, your assistant can make a new one for the talk, just by describing it.
+Your presentation folder can contain extra layouts made for your team or organization. Learn how to [use a reusable layout](reusable-layouts.html). If none of them fits, [make your own in the editor](editing.html#make-your-own-layouts) by placing its parts on the slide, or describe it to your assistant.

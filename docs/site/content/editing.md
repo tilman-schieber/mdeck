@@ -56,7 +56,25 @@ Drag the blue handle at the edge of the selected thing:
 
 A double-click on the handle goes back to the size the theme gives it. A picture never grows out of the slide.
 
-You place things in order, not in free positions: the layout and theme decide where they stand. That keeps every slide consistent, and lets you change the whole look with one setting. Another layout keeps everything that is on the slide.
+On a slide you place things in order; where they stand is up to its layout. That keeps your slides consistent. Another layout keeps everything that is on the slide, and when none of them fits, make your own.
+
+## Make your own layouts
+
+A layout is what PowerPoint calls a slide master: you place the title, the text and the pictures once, anywhere on the slide, and every slide with that layout follows.
+
+Select a slide and press **Make my own from it** below its layout, or press **Add** and then **New layout**. The layout page opens with an example slide and a box around each of its areas:
+
+- **Drag** an area to move it, and its edges or corners to resize it. It catches on the edges and the middle of other areas and of the slide; hold Alt to place it freely. The arrow keys move the selected area, with Shift in larger steps.
+- **Each slide's own**: add a title, a text, more texts and pictures. These are what a slide with this layout fills in.
+- **On every slide**: add words, a picture such as a logo, or a colored box. These are the same on all of them.
+- On the right, set how the selected area looks: where its text stands, how large it is, its color and what is behind it. The colors are your palette's, so the layout follows when you choose another one.
+- **Example** and **Slide** below show the layout with example words or with your own slide.
+
+For a new layout, choose under **Use it on** whether it is for this slide, for every slide that had the layout you started from, or for none yet. **Done** saves it and changes the slides. Until then nothing has changed, and **Cancel** leaves everything as it was.
+
+On a slide, an empty area shows its name: click it and type, or choose a picture. Empty areas do not show when you present. To change a layout later, press **Edit this layout**, or click words or a picture that belong to it. What stood in an area you removed goes into the slide's text, so nothing is lost.
+
+Your layouts are kept in the deck's `extensions` folder and go along when you share the deck.
 
 ## Change charts, questions and the rest
 
@@ -110,7 +128,7 @@ On the left, your own themes and palettes come first. Below them are the ones th
 
 From the editor, **Customise theme** or **Customise palette** in the **Deck** tab opens the design page with a copy of the one your deck uses. **Use in my deck** puts a theme or palette in your slide file, and the editor shows it straight away.
 
-Slide layouts are small programs; ask your assistant for one, or see [Make your own layouts](custom-layouts.html).
+[Layouts](#make-your-own-layouts) are made in the editor. One that does more than arrange a slide is a small program: ask your assistant for it, or see [Create a custom layout](custom-layouts.html).
 
 ## Keyboard shortcuts
 

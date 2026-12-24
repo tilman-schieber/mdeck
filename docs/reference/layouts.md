@@ -26,6 +26,86 @@ A local layout cannot use a built-in's name. Manifests are checked when
 loading, building, listing or validating a deck. The dev server reloads when
 extension files are changed, added or removed.
 
+There are two ways to make one. Most layouts only say where things stand:
+those are [made of areas](#layouts-made-of-areas), without any code, by hand or
+on the layout page of `mdeck edit`. A layout that computes something or draws
+its own markup has a [layout file](#renderer).
+
+## Layouts made of areas
+
+```toml
+schema = 1
+kind = "layout"
+id = "photo-left"
+title = "Photo on the left"
+
+[[areas]]
+kind = "picture"
+name = "photo"
+x = 0
+y = 0
+width = 40
+height = 100
+
+[[areas]]
+kind = "title"
+x = 45
+y = 12
+width = 48
+height = 20
+valign = "bottom"
+
+[[areas]]
+kind = "text"
+x = 45
+y = 36
+width = 48
+height = 50
+
+[[areas]]
+kind = "words"
+text = "Allotment 7"
+x = 45
+y = 90
+width = 30
+height = 5
+size = 60
+color = "muted"
+```
+
+`x`, `y`, `width` and `height` are percent of the slide. The first area is at
+the back. The manifest is all there is: no `layout.jsx`, `files`, `regions` or
+`properties`.
+
+| `kind` | What it shows |
+|---|---|
+| `title` | the slide's first heading, when the slide starts with one |
+| `text` | the rest of the slide's text |
+| `slot` | the slide's `:::slot name` |
+| `picture` | the same, with a picture that fills the area |
+| `words` | `text`, the same on every slide; line breaks are kept |
+| `image` | the picture `src` with the description `alt`, the same on every slide |
+| `box` | nothing but its `background` |
+
+A layout has at most one `title` and one `text`, and any number of the others.
+Slides without a place for some of their text keep it: it follows the text,
+or the title where there is no text area.
+
+| Setting | For | Values |
+|---|---|---|
+| `name` | `slot`, `picture` | the slot's name; required |
+| `label` | any | what the editor calls the area |
+| `align`, `valign` | areas with text | `left`, `center`, `right`; `top`, `middle`, `bottom` |
+| `size` | areas with text | percent of the theme's text size, 20 to 500 |
+| `color` | areas with text | a color role: `bg`, `surface`, `ink`, `ink-soft`, `muted`, `rule`, `accent`, `accent-2`, `accent-3`, `on-accent` |
+| `background`, `opacity` | any | a color role; 0 to 100 |
+| `padding`, `radius` | any | pixels of the slide |
+| `fit` | `picture`, `image` | `cover` or `contain` |
+| `bold` | `words` | `true` or `false` |
+
+`frame` works as below. Themes can style the slides of one layout by its class,
+`.slide--photo-left`. An empty area shows only in the editor.
+
 ## Manifest
 
 ```toml
@@ -148,7 +228,7 @@ mdeck check slides.md --strict
 
 The JSON listing is the serializable manifest registry, suitable for completion,
 layout galleries, or future editor inspectors. Listing and validation do not
-execute layout JSX. Packages and a visual editor are not implemented here.
+execute layout JSX. Packages are not implemented here.
 
 Built-in layouts are ordinary layouts under the framework's
 `assets/extensions/layouts/` folder and use the same `mdeck/layout`
