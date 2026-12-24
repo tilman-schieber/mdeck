@@ -1,4 +1,5 @@
 // Slide titles and the deck outline, shared by the editor and the share view.
+import { plainText } from './slideMarkdown.js'
 import { fenceState } from './source.js'
 
 function firstProseLine(content = '') {
@@ -17,10 +18,10 @@ function firstProseLine(content = '') {
 // ("Slide 4"); without it, the layout's title is used, as the editor wants.
 export function slideTitle(slide, index, manifest, { slideName = null } = {}) {
   if (slide.meta.title) return slide.meta.title
-  const heading = slide.content?.match(/^\s*#{1,3}\s+(.+?)\s*#*\s*$/m)?.[1]
-  if (heading) return heading.replace(/[*_`]/g, '')
+  const heading = slide.content?.match(/^\s*#{1,3}\s+(.+?)(?:\s+#+)?\s*$/m)?.[1]
+  if (heading) return plainText(heading)
   const first = firstProseLine(slide.content)
-  if (first) return first.replace(/[*_`#>]/g, '').slice(0, 60)
+  if (first) return plainText(first.replace(/^[#>\s]+/, '')).slice(0, 60)
   if (slideName) return slideName(index + 1)
   return manifest?.title ?? slide.meta.layout ?? `Slide ${index + 1}`
 }

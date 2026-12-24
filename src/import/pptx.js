@@ -3,6 +3,7 @@
 // since the talk gets a theme. What cannot be brought along is listed in
 // `left`, so nothing goes missing unnoticed. It runs in Node and in a browser.
 import { dataText } from '../editor/insert.js'
+import { headingText, plainText, slideText } from '../core/slideMarkdown.js'
 import { bodyText, escapeText, inlineText, tableText } from './slideText.js'
 import { parseXml } from './xml.js'
 import { unzip } from './zip.js'
@@ -89,7 +90,11 @@ function columnsOf(items) {
   return beside ? { columns: columns.map(inOrder), widths: spans.map(span => span.w) } : null
 }
 
-const cached = cache => { const values = []; for (const point of cache?.all('pt') ?? []) values[Number(point.attrs.idx)] = point.child('v')?.text ?? ''; return values }
+// A chart's values by their number; those past MAX_ROWS are left out here, and
+// the chart with them (chartText).
+const MAX_ROWS = 200
+const isFar = point => !(Number(point.attrs.idx) < MAX_ROWS)
+const cached = cache => { const values = []; for (const point of cache?.all('pt') ?? []) if (!isFar(point)) values[Number(point.attrs.idx)] = point.child('v')?.text ?? ''; return values }
 const cacheOf = element => ['strRef', 'numRef'].map(name => element?.child(name)?.child(name === 'strRef' ? 'strCache' : 'numCache')).find(Boolean) ?? element?.child('strLit') ?? element?.child('numLit') ?? element?.child('multiLvlStrRef', 'multiLvlStrCache', 'lvl')
 const allText = element => element ? [...element.deep('p')].map(p => [...p.deep('t')].map(t => t.text).join('')).join(' ').trim() : ''
 
@@ -97,11 +102,11 @@ const allText = element => element ? [...element.deep('p')].map(p => [...p.deep(
 function chartText(space) {
   const chart = space?.child('chart'), plots = (chart?.child('plotArea')?.children ?? []).filter(child => child.name.endsWith('Chart'))
   const series = plots.flatMap(plot => plot.all('ser'))
-  if (!series.length) return null
+  if (!series.length || series.some(ser => [...ser.deep('pt')].some(isFar))) return null
   const numbers = element => {
     // As many decimals as the chart's own format shows, or a few without one.
     const cache = cacheOf(element), format = cache?.child('formatCode')?.text ?? '', percent = format.includes('%')
-    const decimals = /0\.(0+)/.exec(format)?.[1].length ?? (/^[#,]*0/.test(format) ? 0 : null)
+    const decimals = /0\.(0+)/.exec(format)?.[1].slice(0, 10).length ?? (/^[#,]*0/.test(format) ? 0 : null)
     return cached(cache).map(value => {
       if (value === '' || !Number.isFinite(Number(value))) return value
       const number = Number(value) * (percent ? 100 : 1)
@@ -111,11 +116,12 @@ function chartText(space) {
   const cells = series.map(ser => ({ name: cached(cacheOf(ser.child('tx')))[0] ?? ser.child('tx', 'v')?.text ?? '', values: numbers(ser.child('val') ?? ser.child('yVal')) }))
   const names = cached(cacheOf(series[0].child('cat') ?? series[0].child('xVal')))
   const length = Math.max(names.length, ...cells.map(cell => cell.values.length))
-  if (!length || length > 200) return null
+  if (!length) return null
   const rows = [[' ', ...cells.map((cell, i) => cell.name || (cells.length > 1 ? `Series ${i + 1}` : 'Value'))],
     ...Array.from({ length }, (_, i) => [names[i] ?? String(i + 1), ...cells.map(cell => cell.values[i] ?? '')])].map(row => row.map(cell => cell.replace(/\s+/g, ' ')))
   const title = allText(chart.child('title')), kind = plots.length === 1 && /^(bar|line)/.exec(plots[0].name)?.[1]
-  const drawn = kind && !rows.flat().some(cell => /[<>]/.test(cell)) && dataText({ show: kind, title, rows: [[rows[0][0].trim() || 'Category', ...rows[0].slice(1)], ...rows.slice(1)] })
+  // Text that would end the tag or start a block in it goes into a table.
+  const drawn = kind && ![title, ...rows.flat()].some(cell => /[<>]|^(?::::|```|~~~)/.test(cell)) && dataText({ show: kind, title, rows: [[rows[0][0].trim() || 'Category', ...rows[0].slice(1)], ...rows.slice(1)] })
   if (drawn && drawn.text) return drawn.text
   return [title && `**${escapeText(title)}**`, tableText(rows.map(row => row.map(escapeText)))].filter(Boolean).join('\n\n')
 }
@@ -190,9 +196,9 @@ function readSlide(pack, path, { size, report }) {
       if (box) box = toSlide(box)
       else if (ph) box = boxOf(xfrmOf(matching(layoutTree, ph))) ?? boxOf(xfrmOf(matching(masterTree, ph)))
       if (shape.name === 'grpSp') {
-        const inner = boxOf(xfrmOf(shape), 'chOff', 'chExt')
+        const inner = box && boxOf(xfrmOf(shape), 'chOff', 'chExt')
         const sx = inner?.w ? box.w / inner.w : 1, sy = inner?.h ? box.h / inner.h : 1
-        walk(shape, box && inner ? b => ({ x: box.x + (b.x - inner.x) * sx, y: box.y + (b.y - inner.y) * sy, w: b.w * sx, h: b.h * sy }) : toSlide)
+        walk(shape, inner ? b => ({ x: box.x + (b.x - inner.x) * sx, y: box.y + (b.y - inner.y) * sy, w: b.w * sx, h: b.h * sy }) : toSlide)
       } else if (shape.name === 'pic') {
         const media = shape.child('nvPicPr', 'nvPr')?.children.find(child => /^(video|audio|wav)/.test(child.name) || child.name === 'quickTimeFile')
         if (media) report(/^(audio|wav)/.test(media.name) ? 'a sound is left out' : 'a video is left out; its preview picture is there')
@@ -286,7 +292,7 @@ function slideMarkdown({ kind, heading, items, notes, hidden }, { size, first, c
     if (largest) setPicture(largest, largest === cover ? [] : ['fit: contain'])
     const rest = inOrder(items.filter(item => item !== largest)), subtitle = rest.find(item => item.subtitle)
     const [lead, ...more] = subtitle?.text.split('\n\n') ?? []
-    body = [lead && (/^(?:- |\d+\. )/.test(lead) ? lead : `## ${lead.replace(/<br>/g, ' ')}`), ...more, join(rest.filter(item => item !== subtitle))].filter(Boolean).join('\n\n')
+    body = [lead && (/^(?:- |\d+\. )/.test(lead) ? lead : `## ${headingText(lead.replace(/<br>/g, ' '))}`), ...more, join(rest.filter(item => item !== subtitle))].filter(Boolean).join('\n\n')
   } else if (kind === 'secHead' && heading && !pictures.length) {
     settings.push('layout: chapter', `number: ${chapter()}`)
     body = join(inOrder(items))
@@ -307,7 +313,9 @@ function slideMarkdown({ kind, heading, items, notes, hidden }, { size, first, c
   body = [body, ...last.map(show)].filter(Boolean).join('\n\n')
   if (hidden) settings.push('hidden: true')
   if (props.length) settings.push('props:', ...props.map(prop => `  ${prop}`))
-  return [settings.length && block('meta', settings.join('\n')), heading && `# ${heading}`, body, notes && block('notes', notes)].filter(Boolean).join('\n\n').replace(/^(:::meta[\s\S]*?\n:::)\n\n/, '$1\n') + '\n'
+  const text = [settings.length && block('meta', settings.join('\n')), heading && `# ${headingText(heading)}`, body, notes && block('notes', notes)].filter(Boolean).join('\n\n').replace(/^(:::meta[\s\S]*?\n:::)\n\n/, '$1\n')
+  // An empty slide needs a setting to count as one, and the numbers in `left` count it.
+  return `${slideText(text) || block('meta', 'layout: generic')}\n`
 }
 
 /**
@@ -316,6 +324,14 @@ function slideMarkdown({ kind, heading, items, notes, hidden }, { size, first, c
  * `left` lists what stayed behind: [{ text, slides }].
  */
 export async function readPptx(data) {
+  try { return await readTalk(data) } catch (error) {
+    if (error.status) throw error
+    // Something in the file that no PowerPoint writes.
+    throw Object.assign(new Error('mdeck cannot read this PowerPoint file. Saving it again in PowerPoint may help.', { cause: error }), { status: 400 })
+  }
+}
+
+async function readTalk(data) {
   const pack = await openPackage(data)
   const main = pack.linked('', 'officeDocument'), deck = main && pack.part(main)
   if (deck?.name !== 'presentation') refuse('This is not a PowerPoint file. Choose a .pptx file.')
@@ -354,6 +370,6 @@ export async function readPptx(data) {
       return pictures.get(source).path
     },
   }))
-  const heading = slides[0].heading.replace(/<[^>]+>/g, '').replace(/\\(.)/g, '$1').replace(/[*]/g, '')
+  const heading = plainText(slides[0].heading.replace(/<[^>]+>/g, ''))
   return { title: heading, width: 1920, height: Math.round((1920 * cy) / cx), slides: markdown, pictures: [...pictures.values()], left: [...left].map(([text, numbers]) => ({ text, slides: [...numbers] })) }
 }

@@ -1,13 +1,16 @@
 // The text of a PowerPoint shape as Markdown: paragraphs, lists with their
 // levels, bold, italic and links. Fonts, sizes and colours are the design's.
 
-// Characters that mean something in Markdown are kept as characters.
+// Characters that mean something in Markdown or HTML are kept as characters.
+// A text can be the piece between two others, so what only means something
+// with its neighbours (`<` and a name, `~` twice, `&` and `lt;`) is escaped
+// whatever comes next.
 export function escapeText(text) {
   return text.replace(/[\\`*[\]$]/g, '\\$&')
     .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_')
-    .replace(/~~/g, '\\~\\~')
-    .replace(/<(?=[a-z/!?])/gi, '&lt;')
-    .replace(/&(?=#?\w+;)(?!lt;)/g, '&amp;')
+    .replace(/~/g, '\\~')
+    .replace(/&(?=#?\w{0,32}(?:;|$))/g, '&amp;')
+    .replace(/</g, '&lt;')
 }
 
 // At the start of a line, some more would begin a heading, a list or a block.
@@ -54,10 +57,12 @@ function wrapped(text, before, after, mark, tag) {
 const raisedDigits = (text, how) => /^\d+$/.test(text) ? text.replace(/\d/g, digit => (how === 'sup' ? '⁰¹²³⁴⁵⁶⁷⁸⁹' : '₀₁₂₃₄₅₆₇₈₉')[digit]) : text
 
 export function inlineText(paragraph, linkOf, { heading = false } = {}) {
-  const runs = runsOf(paragraph, linkOf)
+  const runs = runsOf(paragraph, linkOf), isBlank = run => run?.br || (run && !run.text.trim())
+  while (isBlank(runs[0])) runs.shift()
+  while (isBlank(runs.at(-1))) runs.pop()
   const joined = runs.map((run, i) => {
     if (run.br) return heading ? ' ' : '<br>'
-    const [, lead, core, trail] = run.text.match(/^(\s*)([\s\S]*?)(\s*)$/)
+    const core = run.text.trim(), lead = run.text.slice(0, run.text.length - run.text.trimStart().length), trail = run.text.slice(run.text.trimEnd().length)
     if (!core) return run.text
     const before = lead ? ' ' : runs[i - 1]?.br ? '' : runs[i - 1]?.text.at(-1), after = trail ? ' ' : runs[i + 1]?.br ? '' : runs[i + 1]?.text[0]
     let text = escapeText(core)
@@ -69,7 +74,7 @@ export function inlineText(paragraph, linkOf, { heading = false } = {}) {
     if (run.link) text = `[${text}](<${run.link.replace(/[<>\s]/g, encodeURIComponent)}>)`
     return lead + text + trail
   }).join('')
-  return joined.replace(/ {2,}/g, ' ').replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, '')
+  return joined.replace(/ {2,}/g, ' ').trim()
 }
 
 // How a paragraph is marked: '-' or '1.', or null. The first of `styles`, the
@@ -77,7 +82,7 @@ export function inlineText(paragraph, linkOf, { heading = false } = {}) {
 function markOf(styles) {
   for (const style of styles) for (const child of style?.children ?? []) {
     if (child.name === 'buNone') return null
-    if (child.name === 'buAutoNum') return { number: Number(child.attrs.startAt ?? 1) }
+    if (child.name === 'buAutoNum') return { number: Number(child.attrs.startAt) || 1 }
     if (child.name === 'buChar' || child.name === 'buBlip') return { number: null }
   }
   return null
@@ -91,7 +96,7 @@ export function bodyText(body, { linkOf, inherited }) {
   for (const paragraph of body.all('p')) {
     const text = inlineText(paragraph, linkOf)
     if (!text) continue
-    const own = paragraph.child('pPr'), level = Number(own?.attrs.lvl ?? 0)
+    const own = paragraph.child('pPr'), level = Number(own?.attrs.lvl) || 0
     const mark = markOf([own, ...inherited(level)])
     if (!mark) { blocks.push(escapeStart(text)); list = null; continue }
     if (!list) { list = { lines: [], levels: [] }; blocks.push(list) }

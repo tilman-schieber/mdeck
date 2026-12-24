@@ -4,7 +4,9 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
+import { marked } from 'marked'
 import { checkDeck } from '../src/build/check.js'
+import { newDeckText } from '../src/cli/newDeck.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 import { loadRegistry } from '../src/extensions/discover.js'
 import { importTalk } from '../src/import/importTalk.js'
@@ -63,6 +65,10 @@ const read = async (...args) => {
   const talk = await readPptx(pptx(...args))
   return { ...talk, left: talk.left.map(({ text }) => text) }
 }
+const frame = (box, inner) => `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="3" name="x"/><p:nvPr/></p:nvGraphicFramePr>${xfrm(box).replaceAll('a:xfrm', 'p:xfrm')}<a:graphic>${inner}</a:graphic></p:graphicFrame>`
+const chartFrame = '<a:graphicData uri="http://x/chart"><c:chart r:id="c"/></a:graphicData>'
+const cache = (kind, values, more = '') => `<c:${kind}Ref><c:${kind}Cache>${more}${values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}</c:${kind}Cache></c:${kind}Ref>`
+const chart = (kind, { names = ['Beans', 'Peas'], format = '0.0%', more = '' } = {}) => `<c:chartSpace><c:chart><c:plotArea><c:${kind}><c:ser><c:tx>${cache('str', ['Harvest'])}</c:tx><c:cat>${cache('str', names)}</c:cat><c:val>${cache('num', ['0.123456', '0.5'], `<c:formatCode>${format}</c:formatCode>${more}`)}</c:val></c:ser></c:${kind}></c:plotArea></c:chart></c:chartSpace>`
 const image = { p1: ['image', '../media/image1.png'] }
 
 test('a talk: title slide, points with levels, notes, hidden slides, and it passes the check', async () => {
@@ -133,10 +139,6 @@ test('a small picture on most slides is a logo and stays behind', async () => {
 
 test('tables, and charts from their numbers', async () => {
   const cell = text => `<a:tc><a:txBody>${para(text)}</a:txBody></a:tc>`
-  const frame = (box, inner) => `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="3" name="x"/><p:nvPr/></p:nvGraphicFramePr>${xfrm(box).replaceAll('a:xfrm', 'p:xfrm')}<a:graphic>${inner}</a:graphic></p:graphicFrame>`
-  const cache = (kind, values, format = '') => `<c:${kind}Ref><c:${kind}Cache>${format}${values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}</c:${kind}Cache></c:${kind}Ref>`
-  const chart = kind => `<c:chartSpace><c:chart><c:plotArea><c:${kind}><c:ser><c:tx>${cache('str', ['Harvest'])}</c:tx><c:cat>${cache('str', ['Beans', 'Peas'])}</c:cat><c:val>${cache('num', ['0.123456', '0.5'], '<c:formatCode>0.0%</c:formatCode>')}</c:val></c:ser></c:${kind}></c:plotArea></c:chart></c:chartSpace>`
-  const chartFrame = '<a:graphicData uri="http://x/chart"><c:chart r:id="c"/></a:graphicData>'
   const { slides } = await read([
     { shapes: title('Table') + frame([0, 200, 900, 300], `<a:graphicData uri="http://x/table"><a:tbl><a:tr>${cell('A')}${cell('B|C')}</a:tr><a:tr>${cell('1')}${cell('2')}</a:tr></a:tbl></a:graphicData>`) },
     { shapes: title('Bars') + frame([0, 200, 900, 300], chartFrame), links: { c: ['chart', '/ppt/charts/bar.xml'] } },
@@ -162,6 +164,64 @@ test('files that are no .pptx, or damaged, are refused without leaving a folder'
   await refused(zip({ 'word/document.xml': '<a/>' }), /not a PowerPoint/)
   await refused(pptx([]), /no slides/)
   assert.deepEqual(readdirSync(dir), [])
+})
+
+test('no text becomes a tag, however it is split into runs, in titles, text, tables and charts', async () => {
+  const split = run('a ') + run('&lt;', 'b="1"') + run('img src=x onerror=alert(1)&gt; ') + run('&lt;', 'baseline="30000"') + run('b&gt; ') + run('&amp;') + run('lt;', 'b="1"') + run('i&gt; ~') + run('~', 'b="1"') + run('gone~~')
+  const talk = await read([
+    { shapes: shape('type="title"', para(split)) + shape('idx="1"', para(split)), notes: para(split) },
+    { shapes: shape('', para(split), [0, 0, 900, 50]) + shape('', para('x'), [0, 300, 900, 50]) },
+    { shapes: title('Table') + frame([0, 200, 900, 300], `<a:graphicData uri="http://x/table"><a:tbl><a:tr><a:tc><a:txBody>${para(split)}</a:txBody></a:tc></a:tr></a:tbl></a:graphicData>`) },
+  ])
+  const ours = /<\/?(?:strong|em|sup|sub|br)>/g
+  for (const slide of talk.slides) {
+    assert.doesNotMatch(slide.replace(ours, ''), /</)
+    const html = marked.parse(slide.replace(/^:::.*$/gm, ''))
+    assert.match(html.replace(ours, ''), /a &lt;img src=x onerror=alert\(1\)&gt; &lt;b&gt; &amp;lt;i&gt; ~~gone~~/)
+    assert.doesNotMatch(html, /<del>|<img/)
+  }
+  // The deck's own title is no Markdown: the words as they were.
+  assert.equal(talk.title, 'a <img src=x onerror=alert(1)> <b> &lt;i> ~~gone~~')
+})
+
+test('text that reads like slide settings, a closing heading mark or a block stays text', async () => {
+  const words = async slides => { const talk = await readPptx(pptx(slides)); return parseSlides(newDeckText({ theme: 'neue', title: 'T', layouts: [], slides: talk.slides })).slides }
+  const lines = [para('time: 9 to 10') + para('Room 4'), para('#tag') + para('title: x'), para('hidden: true')]
+  const slides = await words(lines.map(text => ({ shapes: shape('', text + para('and more, longer than one line'), [0, 300, 900, 200]) })))
+  assert.equal(slides.length, 3)
+  assert.match(slides[0].content, /time.*9 to 10[\s\S]*Room 4/)
+  for (const slide of slides) assert.deepEqual(slide.authoredMeta, {})
+  const [heading] = await words([{ shapes: title('Learning C #') }])
+  assert.match(marked.parse(heading.content), /Learning C #</)
+})
+
+test('a chart with a category like a block does not swallow the next slide', async () => {
+  const talk = await readPptx(pptx([{ shapes: title('Chart') + frame([0, 200, 900, 300], chartFrame), links: { c: ['chart', '../charts/x.xml'] } }, { shapes: title('After') }], { 'ppt/charts/x.xml': chart('barChart', { names: [':::notes', '```'] }) }))
+  const { slides } = parseSlides(newDeckText({ theme: 'neue', title: 'T', layouts: [], slides: talk.slides }))
+  assert.deepEqual(slides.map(slide => slide.content.match(/^# (.*)$/m)[1]), ['Chart', 'After'])
+  assert.match(slides[0].content, /:::notes/)
+})
+
+test('a slide with nothing on it stays a slide', async () => {
+  const talk = await readPptx(pptx([{ shapes: '' }, { shapes: title('After') }]))
+  assert.equal(parseSlides(newDeckText({ theme: 'neue', title: 'T', layouts: [], slides: talk.slides })).slides.length, 2)
+})
+
+test('odd or hostile files end quickly, with a message or without the odd part', async () => {
+  const one = (inner, files) => read([{ shapes: title('T') + inner, links: { c: ['chart', '../charts/x.xml'] } }], files)
+  const started = Date.now()
+  for (const index of ['100000000', '4294967294']) {
+    const { left } = await one(frame([0, 200, 900, 300], chartFrame), { 'ppt/charts/x.xml': chart('barChart', { more: `<c:pt idx="${index}"><c:v>1</c:v></c:pt>` }) })
+    assert.deepEqual(left, ['a chart is left out'])
+  }
+  const { slides } = await one(frame([0, 200, 900, 300], chartFrame), { 'ppt/charts/x.xml': chart('barChart', { format: `0.${'0'.repeat(300)}` }) })
+  assert.match(slides[0], /Beans, 0\.12/)
+  const group = inner => `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="4" name="g"/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:chOff x="0" y="0"/><a:chExt cx="9" cy="9"/></a:xfrm></p:grpSpPr>${inner}</p:grpSp>`
+  assert.match((await one(group(shape('', para('inside'), [1, 1, 5, 5])))).slides[0], /inside/)
+  await assert.rejects(one('<p:grpSp>'.repeat(5000) + '</p:grpSp>'.repeat(5000)), { status: 400 })
+  for (const piece of ['<!--', '<a ', '<a b="', '<![CDATA[', '<?x', '</', '<a b=\'"']) parseXml(piece.repeat(50000).slice(0, 200000))
+  await one(shape('', para(run('x' + '<a:br/>'.repeat(20000) + ' '.repeat(50000) + 'y')), [0, 200, 900, 300]))
+  assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`)
 })
 
 test('the XML reader decodes text and expands no entity of the file', () => {

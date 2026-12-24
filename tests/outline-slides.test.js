@@ -58,6 +58,14 @@ test('a code block stays whole, also without headings', () => {
   assert.deepEqual(read('Intro\n- ``` left open\n\nEnd'), [null, ['Intro', '- \\``` left open'], ['End', '']])
 })
 
+test('text that reads like settings or a closing heading mark stays text', () => {
+  const [first] = outlineMarkdown(readOutline('- time: 9\n\nLearning C #\n- x')).slice(-1)
+  assert.match(first, /# Learning C \\#\n/)
+  const deck = parseSlides(`---\ntheme: neue\n---\n\n---\n${outlineMarkdown(readOutline('time: 9 to 10\n\n# A\nx')).join('\n---\n')}`)
+  assert.deepEqual(deck.slides.map(slide => slide.authoredMeta), [{}, {}])
+  assert.match(deck.slides[0].content, /9 to 10/)
+})
+
 test('nothing in, nothing out; mdeck blocks stay text', () => {
   assert.deepEqual(readOutline(' \n---\n'), { title: null, slides: [] })
   assert.deepEqual(outlineMarkdown(readOutline('')), [])
