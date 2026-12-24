@@ -8,6 +8,7 @@ import { Outline } from './Outline.jsx'
 import { Preview } from './Preview.jsx'
 import { Inspector } from './Inspector.jsx'
 import { DeckSettings } from './DeckSettings.jsx'
+import { OutlineForm } from './OutlineForm.jsx'
 import { LayoutPicker } from './LayoutPicker.jsx'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
@@ -20,6 +21,7 @@ import markUrl from '../../../assets/logo/mark.svg'
 export function App() {
   const { state, stateRef, dispatch, edit, resolve, loadError, reload, retry, previewKey } = useDeckDocument()
   const [picker, setPicker] = useState(false)
+  const [outline, setOutline] = useState(false)
   const [inspectorWidth, setInspectorWidth] = useState(readInspectorWidth)
   const resize = width => { setInspectorWidth(width); storeInspectorWidth(width) }
   const [home] = useState(launchPageUrl)
@@ -51,6 +53,8 @@ export function App() {
     toggleHidden: index => { const slide = stateRef.current.deck?.slides[index]; if (slide) edit(d => setSlideMeta(d, d.slides[index].id, { hidden: slide.meta.hidden === true ? undefined : true })) },
     reorder: (from, to) => { if (stateRef.current.deck?.slides[from]) edit(d => moveSlide(d, d.slides[from].id, to)) },
     pick: layout => { const s = stateRef.current; edit(d => insertSlide(d, s.deck.slides.length ? s.selectedIndex + 1 : 0, layout.starter)); setPicker(false) },
+    // All in one change, so one undo takes them away again.
+    addSlides: slides => { const s = stateRef.current; edit(d => insertSlide(d, d.slides.length ? s.selectedIndex + 1 : 0, slides.join('\n---\n'))); setOutline(false) },
     resolve,
   }
   useEffect(() => installShortcuts(actions), [])
@@ -95,6 +99,7 @@ export function App() {
         {tab === 'deck' ? <DeckSettings state={state} edit={edit} /> : <Inspector state={state} dispatch={dispatch} edit={edit} addPictures={addPictures} />}
       </aside>
     </div>
-    {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} onPick={actions.pick} onClose={() => setPicker(false)} />}
+    {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onClose={() => setPicker(false)} />}
+    {outline && <OutlineForm emptyDeck={!deck.slides.length} onInsert={actions.addSlides} onClose={() => setOutline(false)} />}
   </div>
 }

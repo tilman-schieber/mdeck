@@ -36,11 +36,11 @@ export function InsertMenu({ onInsert, takenRooms }) {
 
 // `write()` returns { text } or { error }. A click beside the form does not
 // close it, so that nothing typed is lost.
-function InsertForm({ title, write, onInsert, onClose, children }) {
+export function InsertForm({ title, action = 'Insert', write, onInsert, onClose, children }) {
   const [error, setError] = useState(null)
   const form = useRef(null)
   useEffect(() => {
-    form.current.querySelector('input, select')?.focus()
+    form.current.querySelector('input, select, textarea')?.focus()
     // Wherever the focus is, also after a click beside the form.
     const key = event => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }
     window.addEventListener('keydown', key, true)
@@ -58,7 +58,7 @@ function InsertForm({ title, write, onInsert, onClose, children }) {
       <h2>{title}</h2>
       {children}
       {error && <p class="insert-error" role="alert">{error}</p>}
-      <div class="insert-actions"><button type="button" class="btn" onClick={onClose}>Cancel</button><button class="btn is-primary">Insert</button></div>
+      <div class="insert-actions"><button type="button" class="btn" onClick={onClose}>Cancel</button><button class="btn is-primary">{action}</button></div>
     </form>
   </div>
 }

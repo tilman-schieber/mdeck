@@ -23,9 +23,8 @@ export function startHandler(folder, start) {
   let chosen = false
   function choose(body) {
     if (body?.action === 'new') {
-      const title = String(body.title ?? '').trim()
-      if (!title) throw Object.assign(new Error('Give the talk a title'), { status: 400 })
-      return createTalk(folder, { title, author: String(body.author ?? '').trim() }, loadRegistry(resolve(folder, 'slides.md')))
+      const [title, author, outline] = [body.title, body.author, body.outline].map(value => String(value ?? '').trimEnd())
+      return createTalk(folder, { title: title.trim(), author: author.trim(), outline }, loadRegistry(resolve(folder, 'slides.md')))
     }
     if (body?.action === 'example') return copyExample(folder, body.id)
     if (body?.action === 'open') {
