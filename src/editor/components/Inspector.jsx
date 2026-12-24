@@ -22,7 +22,7 @@ function SlideText({ children }) {
   </details>
 }
 
-export function Inspector({ state, dispatch, edit, addPictures, picked, writePicked, pickFile }) {
+export function Inspector({ state, dispatch, edit, addPictures, picked, writePicked, pickFile, onEditLayout }) {
   const { deck, manifests, selectedIndex, inspectorMode, diagnostics } = state
   const slide = deck.slides[selectedIndex]
   if (!slide) return <div class="form"><p class="empty">Select a slide to edit it.</p></div>
@@ -42,7 +42,7 @@ export function Inspector({ state, dispatch, edit, addPictures, picked, writePic
         ? <RawSlideEditor deck={deck} slide={slide} slideEdit={slideEdit} />
         : <>
           {hasPanel(picked) && picked.slide === selectedIndex && <ObjectPanel picked={picked} write={writePicked} registry={state.registry} pickFile={pickFile} bibliography={deck.deckConfig.bibliography} />}
-          {slide.include ? <IncludeForm slide={slide} slideEdit={slideEdit} /> : <LayoutSelect slide={slide} manifests={manifests} slideEdit={slideEdit} />}
+          {slide.include ? <IncludeForm slide={slide} slideEdit={slideEdit} /> : <LayoutSelect slide={slide} manifests={manifests} slideEdit={slideEdit} onEditLayout={onEditLayout} />}
           <SlideText><RegionEditor slide={slide} manifest={manifest} slideEdit={slideEdit} addPictures={addPictures} takenRooms={() => roomsIn(deck.source).map(({ room }) => room)} /></SlideText>
           <PropsForm slide={slide} manifest={manifest} slideEdit={slideEdit} addPictures={addPictures} />
           <MetaFields key={selectedIndex} slide={slide} slideEdit={slideEdit} />

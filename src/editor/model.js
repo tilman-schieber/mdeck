@@ -179,7 +179,11 @@ export function placePictures(deck, id, paths, manifest, { prop = null, region =
   let source = deck.source, rest = paths
   if (!region) {
     const target = prop ?? Object.entries(manifest?.properties ?? {}).find(([name, schema]) => isPictureProp(name, schema))?.[0]
-    if (target) { source = setSlideProp(deck, id, target, paths[0]); rest = paths.slice(1) }
+    // … or in the first of its picture areas that is still empty.
+    const area = target ? null : areasOf(manifest).find(name => manifest.regions[name].picture && !regionText(deck, id, name).trim())
+    if (target) source = setSlideProp(deck, id, target, paths[0])
+    else if (area) source = setRegion(deck, id, area, `![](${paths[0]})`)
+    if (target || area) rest = paths.slice(1)
   }
   if (!rest.length) return source
   const next = source === deck.source ? deck : parseSlides(source)

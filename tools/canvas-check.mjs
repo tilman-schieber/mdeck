@@ -6,12 +6,13 @@
 //   MDECK_WEBDRIVER=http://127.0.0.1:4444 npm run test:canvas
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { parse } from 'smol-toml'
 import { launchChrome } from '../src/build/chrome.js'
 import { connectWebDriver } from './webdriver.mjs'
 
@@ -249,6 +250,64 @@ try {
   await goTo(2)
   await choose("document.querySelector('.editor-panel .form select')", 'split')
   await file(/layout: split\n:::\n# What we learned\n\n:::slot left\n- Tomatoes[\s\S]*:::slot right\nCome and \*dig\*/)
+
+  // A layout of one's own from that one: its left side narrower, for both
+  // slides that have it.
+  const ownFile = resolve(folder, 'extensions/two-uneven-sides/extension.toml')
+  const own = () => { try { return parse(readFileSync(ownFile, 'utf8')) } catch { return { areas: [] } } }
+  const area = name => own().areas.find(area => area.name === name || area.kind === name)
+  const box = (label, at = '') => `[...document.querySelectorAll('.area-box')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(label)})${at}`
+  const enter = (label, value) => page.evaluate(`(() => { const e = document.querySelector('[aria-label=${JSON.stringify(label)}]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  const by = async (element, dx, dy) => { const [x, y] = await place(element); await page.drag([[x, y], [x + dx / 2, y + dy / 2], [x + dx, y + dy]]) }
+  const shown = "document.querySelector('.studio-slide iframe').contentDocument"
+  await click(button('Make my own from it'))
+  await shows(`${shown}.querySelector('.slide-area--slot')`)
+  await enter('Name of the layout', 'Two uneven sides')
+  await choose("document.querySelector('[aria-label=\"Use it on\"]')", 'all')
+  await click(box('Left'))
+  await by("document.querySelector('.area-handles [data-edge=\"1,0\"]')", -150, 0)
+  await page.press('z', ['Control'])
+  await page.press('z', ['Control', 'Shift'])
+  await picture('layout.png')
+  await click(button('Done'))
+  await until('The layout is saved', () => area('left')?.width < area('right')?.width - 5 && area('left').x === area('title').x)
+  await file(/layout: two-uneven-sides\n:::\n# What we learned\n\n:::slot left\n- Tomatoes/, /layout: two-uneven-sides\n:::\n# Two sides/)
+
+  // Changed again: a picture area and a word on every slide. The slides follow.
+  await click(button('Edit this layout'))
+  await click("document.querySelector('.studio-add [title=\"Add: picture\"]')")
+  await by(box('Picture'), 0, 60)
+  await click("document.querySelector('.studio-add [title=\"Add the same words to every slide\"]')")
+  await enter('Words', 'Allotment 7')
+  await shows(`${shown}.querySelector('.area-words').textContent === 'Allotment 7'`)
+  await click(button('Done'))
+  await file(/# What we learned[\s\S]*:::slot picture\n:::[\s\S]*# Two sides[\s\S]*:::slot picture\n:::/)
+  await shows(`${slide}.querySelector('.area-words').textContent === 'Allotment 7' && ${slide}.querySelector('.slide-area--picture.is-empty')`)
+  await picture('own-layout.png')
+
+  // A new slide with it: a press on each empty area starts its text.
+  await page.press('Escape')
+  await click(button('Add'))
+  await click("[...document.querySelectorAll('.layout-grid button')].find(b => b.textContent.includes('Two uneven sides'))")
+  await shows(`${slide}.querySelectorAll('.slide-area.is-empty').length === 4`)
+  const emptyArea = label => `${slide}.querySelector('.slide-area.is-empty[data-prompt=${JSON.stringify(label)}]')`
+  await click(emptyArea('Title'))
+  await page.type('Fresh')
+  await file('# Fresh')
+  await page.press('Escape')
+  await click(emptyArea('Right'))
+  await page.type('To the right')
+  await file(/# Fresh[\s\S]*:::slot right\nTo the right\n:::/)
+  await page.press('Escape')
+
+  // Deleted, its slides become ordinary ones and keep their text.
+  await click(`${slide}.querySelector('.area-words')`)
+  await click(tool('Change the layout'))
+  await click(button('Delete this layout'))
+  await click(button('Done'))
+  await until('The layout is gone', () => !existsSync(ownFile))
+  await file(/# Fresh\n\nTo the right\n/)
+  assert.doesNotMatch(source(), /two-uneven-sides/)
 
   // What was not touched is as it was.
   assert.ok(source().startsWith('---\ntheme: neue\n---\n\n---\n:::meta\nlayout: title\n:::\n# The garden in spring\n\n---\n'))

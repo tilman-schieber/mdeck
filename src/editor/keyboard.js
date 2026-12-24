@@ -5,6 +5,8 @@ const EDITABLE = 'input, textarea, select, [contenteditable]'
 // out of text fields.
 export function installShortcuts(handlers, target = window) {
   const onKey = event => {
+    // Another page over the editor has keys of its own.
+    if (handlers.paused?.()) return
     const mod = event.metaKey || event.ctrlKey
     const key = event.key.toLowerCase()
     if (mod && key === 'z') { event.preventDefault(); return event.shiftKey ? handlers.redo?.() : handlers.undo?.() }
