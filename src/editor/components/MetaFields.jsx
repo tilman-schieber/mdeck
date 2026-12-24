@@ -4,7 +4,7 @@ import { setSlideMeta, setSlideNotes } from '../../core/editDeck.js'
 import { Field, TextArea, NumberInput } from './Field.jsx'
 import { normalMode } from '../../runtime/hotspots.js'
 
-const MORE = [['section', 'Section label shown in the header'], ['number', 'Chapter number'], ['part', 'Part name for chapter slides'], ['label', 'Replaces the word "Chapter"'], ['description', 'Chapter description'], ['eyebrow', 'Small line above a heading'], ['attribution', 'Source of a quote']]
+const MORE = [['title', 'Name in the outline', 'for a slide without a heading'], ['section', 'Section', 'shown in the header, also on the slides after this one'], ['number', 'Chapter number', ''], ['part', 'Part', 'on chapter slides; also the section of the slides after it'], ['label', 'Word for "Chapter"', ''], ['description', 'Chapter description', ''], ['eyebrow', 'Line above the heading', 'on big statements'], ['attribution', 'Who said it', 'on big statements']]
 
 export function MetaFields({ slide, slideEdit }) {
   const meta = slide.authoredMeta
@@ -30,7 +30,7 @@ export function MetaFields({ slide, slideEdit }) {
           }}><option value="">the deck's</option>{['auto', 'marked', 'off'].map(o => <option key={o} value={o}>{o}</option>)}</select>
         </Field>
         <Field label="Time" hint="how long to spend on this slide: 90s, 2m or 1m30s; mdeck rehearse measures it">{text('time')}</Field>
-        {MORE.map(([key, hint]) => <Field key={key} label={key} hint={hint}>{text(key, key === 'number')}</Field>)}
+        {MORE.map(([key, title, hint]) => <Field key={key} label={title} hint={hint}>{text(key, key === 'number')}</Field>)}
       </div>
     </details>
   </>

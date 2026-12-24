@@ -4,6 +4,11 @@
 
 - `mdeck` alone, or `mdeck run` and `mdeck edit` in a folder without a `slides.md`, opens a start page: make a talk, open one from the folder, or copy an example. Scripts and assistants still get the help or the error message.
 - Bring a PowerPoint file: on the start page or with `mdeck import talk.pptx`, its headings, text, lists, tables, charts, pictures and speaker notes become slides, and mdeck lists what it could not bring along.
+- Edit on the slide itself: click a text in the editor and type. Everything on a slide can be selected, dragged, copied and removed there, and charts, questions, code, formulas, boxes, pictures and videos have forms beside it. A talk can be made and changed without seeing Markdown; the deck is still a Markdown file.
+- Drag to resize in the editor: the line between two sides or columns, the side of a picture, video or QR code, and the bottom of a chart. In the file these are `{width=60%}` after a picture, `width="60%"` on a video, `:::columns 2 1`, and `ratio` for the image and text layout too.
+- The editor also adds footnotes, citations and points that appear one by one, copies videos and reference files beside the deck, and has forms for the deck settings that were only in the file.
+- In the editor, choosing another layout keeps everything on the slide, also when the layouts have different areas.
+- Fixed: the editor's preview no longer jumps back to the slide before when you go to another one right after a change.
 - Paste an outline, get slides: on the start page and under **Add** in the editor. A line for each slide with its points below it, a list copied from Word, or Markdown headings all work.
 - The editor adds pictures: drop them on the slide or into the text, paste them, or choose a file. They are kept in `img/` beside the deck.
 - Buttons above the editor's text areas make a heading, bold text, lists, links and pictures, and "•" bullets, typed or pasted from PowerPoint, become lists.

@@ -104,7 +104,8 @@ export function inlineThemedPictures(html) {
     const markup = tag.name === 'img' && !tag.closing && themedSvg(tag.attrs.src)
     if (!markup) continue
     const alt = (tag.attrs.alt ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-    out += html.slice(last, tag.index) + `<span class="themed-picture themed-picture--inline" role="img" aria-label="${alt}">${markup}</span>`
+    const width = /^width: (\d+%)$/.exec(tag.attrs.style ?? '')?.[1]
+    out += html.slice(last, tag.index) + `<span class="themed-picture themed-picture--inline" role="img" aria-label="${alt}"${width ? ` style="--picture-width: ${width}"` : ''}>${markup}</span>`
     last = tag.end
   }
   return out + html.slice(last)
@@ -138,11 +139,11 @@ export function Picture({ src, alt, fit, position, class: className, ...attribut
   const ref = useRef()
   const markup = themedSvg(src)
   useEffect(() => { const svg = ref.current?.querySelector(':scope > svg'); if (svg) ownIds(svg) }, [markup])
-  if (!markup) return <img class={className} src={src} alt={alt} style={{ objectFit: fit, objectPosition: position }} {...attributes} />
+  if (!markup) return <img class={className} src={src} alt={alt} style={{ objectFit: fit, objectPosition: position }} data-layout-picture {...attributes} />
   const aspect = fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'
   // The box sets the size; the drawing scales inside it.
   const html = markup.replace(/<svg\b[^>]*>/, tag => tag.replace(/\s(width|height|preserveAspectRatio)="[^"]*"/g, '').replace('<svg', `<svg preserveAspectRatio="${aspect}"`))
-  return <div ref={ref} class={['themed-picture', className].filter(Boolean).join(' ')} role="img" aria-label={alt} dangerouslySetInnerHTML={{ __html: html }} {...attributes} />
+  return <div ref={ref} class={['themed-picture', className].filter(Boolean).join(' ')} role="img" aria-label={alt} dangerouslySetInnerHTML={{ __html: html }} data-layout-picture {...attributes} />
 }
 
 // ─── Hydration for inline components ──────────────────────────────────────
@@ -169,6 +170,8 @@ export function HtmlContent({ html, class: className, ...attributes }) {
         const props = Object.fromEntries([...el.attributes].map(a => [a.name, a.value]))
         const children = el.textContent
         const wrapper = document.createElement('div')
+        // The editor finds the component on the slide by it (editor/canvas).
+        if (props['data-mdeck-i']) { wrapper.setAttribute('data-mdeck-i', props['data-mdeck-i']); delete props['data-mdeck-i'] }
         el.replaceWith(wrapper)
         render(h(Component, { ...props, children }), wrapper)
         mounted.push(wrapper)

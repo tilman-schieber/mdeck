@@ -30,7 +30,7 @@ export async function loadDeck() {
 
 // Saves a picture file beside the deck; returns { path } as the slides name it.
 export async function savePictureFile(file) {
-  const response = await fetch(`/__mdeck/picture?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file })
+  const response = await fetch(`/__mdeck/picture?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file })
   if (!response.ok) throw await failure(response)
   return response.json()
 }

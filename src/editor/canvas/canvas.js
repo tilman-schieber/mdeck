@@ -1,0 +1,1037 @@
+// Editing on the slide itself, inside the editor's preview frame. The deck's
+// Markdown stays the only thing that is kept: every change here is a change to
+// the text of one slide's regions, sent to the editor, which applies it like
+// any other edit and sends the whole deck back.
+//
+// In between, the slide shows the change already (`own`), so that nothing
+// waits for the way there and back. While a text is being edited the slide is
+// not drawn again: its element belongs to the person typing.
+import { marked } from 'marked'
+import { includeOf } from '../../core/parseSlides.js'
+import { currentBibliography, renderCitations } from '../../runtime/citations.js'
+import { registry } from '../../runtime/registry.jsx'
+import { bulletsToLists } from '../markdownText.js'
+import { EMPTY, readBlocks, withMarks } from './source.js'
+import { isMarked, knowWorks, plainText, readCitation, readInline, writeCitation, setLink, toggleMark, writeInline } from './inline.js'
+import * as edits from './edits.js'
+import { createRichText } from './richText.js'
+import { createTools } from './tools.js'
+import { betweenColumns, componentEdges, pictureEdges } from './resize.js'
+import * as objects from '../objects.js'
+import './canvas.css'
+
+const opaque = new Set([...Object.keys(registry), 'svg', 'style', 'script', 'iframe', 'video', 'audio', 'table'])
+const read = content => readBlocks(content, { opaque })
+const unix = text => String(text ?? '').replace(/\r\n?/g, '\n')
+const KINDS = [['h1', 'Heading'], ['h2', 'Subheading'], ['h3', 'Small heading'], ['p', 'Text'], ['ul', 'Bullets'], ['ol', 'Numbers']]
+const INSERTS = [['', 'Add…'], ['formula', 'Formula'], ['footnote', 'Footnote'], ['citation', 'Citation'], ['break', 'New line']]
+const CITED = [['brackets', '(Name, year)'], ['sentence', 'Name (year)'], ['year', '(year)']]
+const ALIGN = [['left', 'Left'], ['center', 'Centred'], ['right', 'Right']]
+const NAMES = { component: '', table: 'Table', code: 'Code', quote: 'Quote', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', blockKatex: 'Formula', hr: 'Line' }
+const PLACEHOLDER = { heading: 'Heading', item: 'Point', paragraph: 'Text' }
+
+export function createCanvas({ post, mount }) {
+  let context = null // what was drawn last: { deck, deckConfig, selection, rev }
+  let waiting = null // … what came in while a text was being edited
+  let own = null // this frame's newer text: { slide, regions: { name: content } }
+  let rev = 0
+  let known = {} // the text of the slide's regions, as the editor has it
+  let docs = []
+  let selected = null // { kind: 'block', region, index } | { kind: 'meta', key } | { kind: 'picture' }
+  let session = null
+  let resume = null
+  let hovered = null
+  let asking = false
+
+  const stage = () => document.querySelector('deck-stage')
+  const slideIndex = () => stage()?.index ?? 0
+  const slideOf = index => context?.deck.slides[index]
+  const section = (index = slideIndex()) => { const slide = slideOf(index); return slide && document.querySelector(`deck-stage > section[data-slide-id="${CSS.escape(slide.id)}"]`) }
+  const contentOf = (region, index = slideIndex()) => own?.slide === index && own.regions[region] != null ? own.regions[region] : unix(slideOf(index)?.regions[region]?.content)
+  const docOf = (region, index = slideIndex()) => docs[index]?.[region]?.doc ?? { blocks: [], leaves: [] }
+
+  const atomHtml = raw => {
+    const note = /^\[\^([^\]]+)\]$/.exec(raw)
+    if (note) return `<sup>${note[1].replace(/</g, '&lt;')}</sup>`
+    return marked.parseInline(renderCitations(raw).markdown)
+  }
+  const rich = createRichText({ atomHtml })
+
+  // ─── Drawing ────────────────────────────────────────────────────────────
+
+  const cache = new Map()
+  const markedUp = (content, region) => {
+    const key = `${region}\n${content}`
+    let entry = cache.get(key)
+    if (!entry) {
+      const doc = read(content)
+      cache.set(key, entry = { content, doc, marked: withMarks(content, doc, region) })
+      if (cache.size > 2000) cache.delete(cache.keys().next().value)
+    }
+    return entry
+  }
+
+  // The deck with marks in its text, and with this frame's own newer text.
+  function prepared(deck) {
+    docs = []
+    return { ...deck, slides: deck.slides.map((slide, index) => {
+      if (includeOf(slide.content)) return slide
+      docs[index] = {}
+      const regions = Object.fromEntries(Object.entries(slide.regions).map(([name, region]) => {
+        const entry = docs[index][name] = markedUp(contentOf(name, index), name)
+        return [name, { ...region, content: entry.marked }]
+      }))
+      return { ...slide, regions, content: regions.body?.content ?? '' }
+    }) }
+  }
+
+  function draw({ selection = null } = {}) {
+    knowWorks(currentBibliography()?.ids ?? [])
+    mount({ ...context, selection, deck: prepared(context.deck) })
+    stage()?.toggleAttribute('data-canvas', true)
+    stage()?.toggleAttribute('data-no-tap', true)
+    for (let i = 0; i < context.deck.slides.length; i++) collect(section(i))
+    settle()
+  }
+
+  // The marks' elements leave the slide again, so that themes find what they
+  // expect; the texts they stood for are remembered, by slide.
+  const texts = new WeakMap() // section → Map(id → { element, nodes })
+  function collect(slide) {
+    if (!slide) return
+    const found = texts.get(slide) ?? new Map()
+    texts.set(slide, found)
+    for (const [id, entry] of found) if (!(entry.nodes ? entry.nodes[0]?.isConnected : entry.element.isConnected)) found.delete(id)
+    for (const mark of slide.querySelectorAll('mdeck-t[data-i]')) {
+      const parent = mark.parentElement
+      const nodes = [...mark.childNodes]
+      const only = [...parent.childNodes].every(node => node === mark || (node.nodeType === 3 && !node.data.trim()))
+      // Nothing in it to find the text by later: keep the mark.
+      if (!nodes.length && only && parent.matches('td, th')) { mark.remove(); found.set(mark.dataset.i, { element: parent, nodes: null }); continue }
+      if (!nodes.length) { found.set(mark.dataset.i, { element: mark, nodes: null }); continue }
+      mark.replaceWith(...nodes)
+      found.set(mark.dataset.i, only ? { element: parent, nodes: null } : { element: parent, nodes })
+    }
+  }
+
+  function settle() {
+    if (selected?.at != null) {
+      const { region, at, kind: wanted } = selected.at
+      const doc = docOf(region)
+      const inside = doc.blocks.filter(block => block.start <= at && at <= block.end)
+      const block = inside.filter(block => !wanted || block.kind === wanted).at(-1) ?? inside.at(-1)
+      selected = block ? { kind: 'block', region, index: block.index } : null
+    }
+    if (selected && !elementOf(selected)) selected = null
+    show()
+    tell()
+  }
+
+  // ─── What is where on the slide ─────────────────────────────────────────
+
+  const blockOf = ref => ref?.kind === 'block' ? docOf(ref.region).blocks[ref.index] : null
+  const leavesIn = ref => { const block = blockOf(ref); return block ? docOf(ref.region).leaves.filter(leaf => leaf.start >= block.start && leaf.end <= block.end) : [] }
+  const textAt = (region, index) => texts.get(section())?.get(`${region}:${index}`)
+
+  function elementOf(ref) {
+    const slide = section()
+    if (!ref || !slide) return null
+    if (ref.kind === 'meta') return slide.querySelector(`[data-meta="${ref.key}"]`)
+    if (ref.kind === 'picture') return slide.querySelector('[data-layout-picture]')
+    const block = blockOf(ref)
+    if (!block) return null
+    const direct = slide.querySelector(`[data-mdeck-i="${ref.region}:${ref.index}"]`)
+    if (direct) return direct
+    if (block.kind === 'blockKatex') {
+      const all = docOf(ref.region).blocks.filter(other => other.kind === 'blockKatex')
+      return [...slide.querySelectorAll('.katex-display')].filter(element => !element.closest('p, li'))[all.indexOf(block)] ?? null
+    }
+    const leaf = leavesIn(ref).map(leaf => textAt(ref.region, leaf.index)).find(Boolean)
+    const element = session && leavesIn(ref).some(leaf => leaf.index === session.leaf?.index) && session.ref.region === ref.region ? session.host : leaf?.element
+    const around = { item: 'li', list: 'ul, ol', table: 'table', quote: 'blockquote', callout: '.callout', columns: '.columns', steps: '.steps-container' }[block.kind]
+    if (!element) return [...slide.querySelectorAll('[data-mdeck-i]')].map(inner => around && leafless(ref, inner) && inner.closest(around)).find(Boolean) ?? null
+    return around ? element.closest(around) : element
+  }
+  // A container whose content is only components.
+  const leafless = (ref, inner) => {
+    const [region, index] = inner.dataset.mdeckI.split(':')
+    const block = blockOf(ref), other = docOf(region).blocks[index]
+    return region === ref.region && other && other.start >= block.start && other.end <= block.end
+  }
+
+  function rectOf(ref) {
+    const element = elementOf(ref)
+    if (!element) return null
+    const rect = element.getBoundingClientRect()
+    // An element without a box of its own has its content's.
+    if (rect.width || rect.height) return rect
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    return range.getBoundingClientRect()
+  }
+
+  // The block or text under a place on the slide: { ref, leaf }.
+  function under(target) {
+    const slide = section()
+    if (!target?.closest || !slide?.contains(target)) return null
+    const component = target.closest('[data-mdeck-i]')
+    if (component) { const [region, index] = component.dataset.mdeckI.split(':'); return { ref: { kind: 'block', region, index: Number(index) } } }
+    const meta = target.closest('[data-meta]')
+    if (meta) return { ref: { kind: 'meta', key: meta.dataset.meta }, meta }
+    let best = null
+    for (const [id, { element, nodes }] of texts.get(slide) ?? []) {
+      if (!element.contains(target) || (best && !best.element.contains(element))) continue
+      // Beside a text with others in the same element, such as a nested list.
+      if (nodes && target !== element && !nodes.some(node => node.contains(target))) continue
+      best = { id, element }
+    }
+    if (best) {
+      const [region, index] = best.id.split(':')
+      const leaf = docOf(region).leaves[index]
+      if (leaf?.block != null) return { ref: { kind: 'block', region, index: leaf.block }, leaf }
+      return null
+    }
+    if (target.closest('[data-layout-picture]')) return { ref: { kind: 'picture' } }
+    for (const [region, { doc }] of Object.entries(docs[slideIndex()] ?? {})) {
+      for (const block of [...doc.blocks].reverse()) {
+        if (!['callout', 'table', 'quote', 'blockKatex', 'steps', 'columns'].includes(block.kind)) continue
+        const ref = { kind: 'block', region, index: block.index }
+        if (elementOf(ref)?.contains(target)) return { ref }
+      }
+    }
+    return slide.querySelector('.slide-bg[data-layout-picture]') ? { ref: { kind: 'picture' } } : null
+  }
+
+  // ─── Sending changes ────────────────────────────────────────────────────
+
+  function send(regions, { group = null, meta = null, props = null } = {}) {
+    const index = slideIndex()
+    const changes = Object.entries(regions).map(([region, content]) => {
+      const clean = edits.withoutEmpty(content, read).trim()
+      const expected = known[region] ?? unix(slideOf(index)?.regions[region]?.content).trim()
+      known[region] = clean
+      return { region, content: clean, expected }
+    }).filter(change => change.content !== change.expected)
+    if (!changes.length && !meta && !props) return
+    rev++
+    post({ canvasEdit: { index, slideId: slideOf(index)?.id, changes, meta, props, rev, group: group && `canvas:${index}:${group}` } })
+  }
+
+  // A change made on the slide: `result` from edits.js, for one region.
+  function apply(region, result, { edit = false, kind = null } = {}) {
+    if (!result) return false
+    applyAll({ [region]: result.content }, { region, at: result.at }, { edit, caret: result.caret, kind })
+    return true
+  }
+  function applyAll(regions, at, { edit = false, caret, kind = null } = {}) {
+    closeText({ redraw: false })
+    const index = slideIndex()
+    if (own?.slide !== index) own = { slide: index, regions: {} }
+    for (const [region, content] of Object.entries(regions)) {
+      // The parser reads the text without the empty lines around it.
+      const lead = content.length - content.trimStart().length
+      if (region === at.region) at = { ...at, at: Math.max(0, at.at - lead) }
+      own.regions[region] = content.trim()
+    }
+    send(regions)
+    selected = { kind: 'block', at: { ...at, kind } }
+    draw()
+    if (edit) {
+      const leaf = docOf(at.region).leaves.find(leaf => leaf.start <= at.at && at.at <= leaf.end) ?? docOf(at.region).leaves.find(leaf => leaf.start >= at.at)
+      if (leaf) openText({ region: at.region, leaf }, { caret })
+    }
+  }
+
+  // ─── Editing a text ─────────────────────────────────────────────────────
+
+  function openText({ region, leaf }, { caret = null, focus = true } = {}) {
+    closeText()
+    // Closing may have drawn the slide again.
+    leaf = docOf(region).leaves[leaf.index] ?? leaf
+    const entry = textAt(region, leaf.index)
+    if (!entry || leaf.kind === 'pictures' || leaf.block == null) return false
+    const block = docOf(region).blocks[leaf.block]
+    const cells = leaf.text === EMPTY || !leaf.text ? [] : readInline(leaf.text)
+    let host = entry.element, restore
+    if (entry.nodes) {
+      host = document.createElement('mdeck-t')
+      entry.nodes[0].before(host)
+      const { nodes } = entry
+      for (const node of nodes) node.remove()
+      restore = () => { host.replaceWith(...nodes) }
+    } else {
+      const nodes = [...host.childNodes]
+      restore = () => { host.replaceChildren(...nodes); for (const name of ['contenteditable', 'data-mdeck-editing', 'data-mdeck-empty', 'spellcheck', 'role']) host.removeAttribute(name) }
+    }
+    host.replaceChildren(rich.draw(cells))
+    begin(host, { ref: { kind: 'block', region, index: block.index }, region, leaf, block, restore, notes: cells.map(cell => labelOf(cell.raw)).filter(Boolean), content: contentOf(region), placeholder: PLACEHOLDER[block.kind] ?? 'Text' })
+    if (focus) { host.focus({ preventScroll: true }); rich.select(host, caret ?? cells.length) }
+    changed()
+    return true
+  }
+
+  function begin(host, more) {
+    host.setAttribute('contenteditable', 'true')
+    host.setAttribute('data-mdeck-editing', '')
+    host.setAttribute('spellcheck', 'true')
+    session = { host, dirty: false, ...more }
+    selected = more.ref
+    hovered = null
+    tools.hover(null)
+  }
+
+  // A setting shown as text, such as who said a quote.
+  function openMeta(key, element, focus) {
+    closeText()
+    const nodes = [...element.childNodes], text = element.textContent
+    element.replaceChildren(text)
+    begin(element, { ref: { kind: 'meta', key }, meta: key, text, placeholder: 'Text',
+      restore: () => { element.replaceChildren(...nodes); for (const name of ['contenteditable', 'data-mdeck-editing', 'data-mdeck-empty', 'spellcheck']) element.removeAttribute(name) } })
+    if (focus) { element.focus({ preventScroll: true }); rich.select(element, text.length) }
+    changed()
+  }
+
+  const labelOf = raw => /^\[\^([^\]\s]+)\]$/.exec(raw ?? '')?.[1]
+  const refersTo = (content, label) => content.split(`[^${label}]`).slice(1).some(after => !after.startsWith(':'))
+  const cellsNow = () => rich.read(session.host, { hardSpaces: session.leaf?.text.includes('\u00a0') })
+  // The slide's text with what is typed now.
+  const typed = (cells = cellsNow()) => {
+    const { content, leaf } = session
+    const text = writeInline(cells, leaf.kind)
+    const result = edits.replaceText(content, leaf, text)
+    // A footnote whose number is gone from the text goes too.
+    for (const label of session.notes) if (!refersTo(result.content, label)) result.content = edits.setFootnote(result.content, label, null)
+    return { ...result, text }
+  }
+
+  function typing() {
+    session.dirty = true
+    if (session.meta) {
+      const text = session.host.textContent.replace(/\s+/g, ' ').trim()
+      if (text !== session.text) { session.text = text; send({}, { group: `meta:${session.meta}`, meta: { [session.meta]: text === '' ? null : text } }) }
+      changed()
+      return
+    }
+    const cells = cellsNow()
+    if (shortcut(cells)) return
+    const { content } = typed(cells)
+    session.latest = content
+    send({ [session.region]: content }, { group: `${session.region}:${session.leaf.start}` })
+    changed()
+  }
+
+  // "- ", "1. " and "# " typed at the start of a text make it one.
+  function shortcut(cells) {
+    const { block, leaf, region, content } = session
+    if (!['paragraph', 'heading'].includes(block.kind)) return false
+    const caret = rich.selection(session.host)
+    const [, mark] = /^(#{1,3}|[-*]|1[.)]) $/.exec(plainText(cells.slice(0, caret?.from ?? 0))) ?? []
+    if (!mark) return false
+    const text = writeInline(cells.slice(mark.length + 1), leaf.kind)
+    const replaced = edits.replaceText(content, leaf, text).content
+    const doc = read(replaced)
+    const next = doc.leaves.find(other => other.start === leaf.start)
+    const result = next && edits.setKind(replaced, doc, next, mark[0] === '#' ? `h${mark.length}` : /\d/.test(mark) ? 'ol' : 'ul')
+    return result ? apply(region, { ...result, caret: 0 }, { edit: true }) : false
+  }
+
+  function changed() {
+    if (!session) return show()
+    const empty = !session.host.textContent.trim() && !session.host.querySelector('[data-c]')
+    if (empty) session.host.setAttribute('data-mdeck-empty', session.placeholder)
+    else session.host.removeAttribute('data-mdeck-empty')
+    show()
+  }
+
+  /** Ends the editing of a text; the block stays selected. */
+  function closeText({ redraw = true } = {}) {
+    if (!session) return
+    const { latest, region, restore, dirty } = session
+    // The place of the block, which may be gone when nothing was written.
+    const at = session.leaf && { region, at: session.leaf.start }
+    const clean = edits.withoutEmpty(latest ?? session.content ?? '', read)
+    restore()
+    session = null
+    if (!redraw) return
+    if (at) {
+      const hadEmpty = contentOf(at.region).includes(EMPTY)
+      if (dirty || hadEmpty) {
+        own = { slide: slideIndex(), regions: { ...(own?.slide === slideIndex() ? own.regions : {}), [at.region]: clean } }
+        selected = { kind: 'block', at }
+        catchUp()
+        return draw()
+      }
+    }
+    if (waiting) { catchUp(); return draw() }
+    show()
+  }
+
+  // The newest deck from the editor takes over, unless a change of this frame
+  // is still on its way there.
+  function catchUp() {
+    if (!waiting) return
+    const next = waiting
+    waiting = null
+    if (next.rev < rev) return
+    context = next
+    own = null
+    known = {}
+  }
+
+  // ─── The selected block ─────────────────────────────────────────────────
+
+  function select(ref) {
+    closeText()
+    selected = ref
+    show()
+    tell()
+  }
+  const run = (change, options) => {
+    if (selected?.kind !== 'block') return
+    // With a text open, work on what is typed so far.
+    const { region } = selected
+    if (session) {
+      const { content } = typed()
+      const doc = read(content)
+      const leaf = doc.leaves[session.leaf.index]
+      const caret = rich.selection(session.host)?.from
+      const result = change(content, doc, doc.blocks[session.block.index], leaf)
+      return apply(region, result && { caret, ...result }, { edit: true, ...options })
+    }
+    return apply(region, change(contentOf(region), docOf(region), blockOf(selected), leavesIn(selected)[0]), options)
+  }
+  const containerOf = ref => {
+    const block = blockOf(ref)
+    const around = block && docOf(ref.region).blocks.filter(other => other !== block && other.start <= block.start && other.end >= block.end && (other.start < block.start || other.end > block.end || other.index < block.index)).at(-1)
+    return around ? { kind: 'block', region: ref.region, index: around.index } : null
+  }
+  const act = {
+    up: () => run((c, d, b) => edits.moveBlock(c, d, b, -1), { edit: false }),
+    down: () => run((c, d, b) => edits.moveBlock(c, d, b, 1), { edit: false }),
+    copy: () => run((c, d, b) => edits.duplicateBlock(c, d, b), { edit: false }),
+    remove: () => {
+      if (selected?.kind === 'picture') return post({ canvasPicture: { remove: true } })
+      if (selected?.kind === 'meta') { const { key } = selected; closeText(); return send({}, { meta: { [key]: null } }) }
+      const { region } = selected
+      const block = blockOf(selected), content = session ? typed().content : contentOf(region)
+      const doc = read(content)
+      const result = edits.removeBlock(content, doc, doc.blocks[block.index])
+      closeText({ redraw: false })
+      apply(region, result)
+      if (!own?.regions[region]) select(null)
+    },
+    kind: kind => run((c, d, b, leaf) => leaf && edits.setKind(c, d, leaf, kind)),
+    indent: () => run((c, d, b) => edits.indentItem(c, d, b)),
+    outdent: () => run((c, d, b) => edits.outdentItem(c, d, b)),
+    table: change => {
+      const { row = 0, column = 0 } = session?.leaf ?? leavesIn(selected).at(-1) ?? {}
+      run((c, d, b) => { const result = edits.changeTable(c, b, change, /row/.test(change) ? row : column); return result && { ...result, caret: undefined } }, { edit: false, kind: 'table' })
+      // On into the first cell of the new row or column.
+      const { region } = selected
+      const added = /^add/.test(change) && docOf(region).leaves.find(leaf => leaf.kind === 'cell' && docOf(region).blocks[leaf.block] === blockOf(selected) && leaf.row === (change === 'add-row' ? row + 1 : 0) && leaf.column === (change === 'add-row' ? 0 : column + 1))
+      if (added) openText({ region, leaf: added })
+    },
+    mark(type, key) {
+      const range = rich.selection(session.host)
+      if (!range) return
+      let { from, to } = range
+      const cells = cellsNow()
+      // Without a selection: the word at the caret.
+      if (from === to) {
+        const word = cell => cell && !cell.atom && /[\p{L}\p{N}_'’-]/u.test(cell.char)
+        while (word(cells[from - 1])) from--
+        while (word(cells[to])) to++
+      }
+      if (from === to) return
+      redrawText(toggleMark(cells, from, to, type === 'code' ? { type, key: `new:${Date.now()}`, raw: null, text: null } : { type, key }), range)
+    },
+    link() {
+      const { host } = session
+      const range = rich.selection(host)
+      if (!range) return
+      const cells = cellsNow()
+      let { from, to } = range
+      const current = cells[from]?.marks.find(mark => mark.type === 'link') ?? cells[from - 1]?.marks.find(mark => mark.type === 'link')
+      if (current) {
+        const linked = cell => cell?.marks.some(mark => mark.type === 'link' && mark.key === current.key)
+        while (linked(cells[from - 1])) from--
+        while (linked(cells[to])) to++
+      }
+      ask([{ label: 'Address, such as https://example.org; empty takes the link away', value: current?.href ?? '' }], range, ([href]) => {
+        const address = /^(?:[a-z][a-z0-9+.-]*:|[#./])/i.test(href) || !href ? href : `https://${href}`
+        if (from === to && address) {
+          const added = address.replace(/^https?:\/\//, '').split('').map(char => ({ char, marks: [] }))
+          redrawText(setLink([...cells.slice(0, from), ...added, ...cells.slice(from)], from, from + added.length, address), { from: from + added.length, to: from + added.length })
+        } else redrawText(setLink(cells, from, to, address), range)
+      })
+    },
+    // One by one, or all at once again.
+    steps: () => run((c, d, b) => edits.toggleSteps(c, d, b), { edit: false }),
+    unwrap: () => run((c, d, b) => edits.unwrap(c, b), { edit: false }),
+    align: side => { const { column = 0 } = session?.leaf ?? {}; run((c, d, b) => edits.changeTable(c, b, side, column), { edit: false, kind: 'table' }) },
+    // A formula, footnote or citation, at the caret or in place of the one at `index`.
+    thing(kind, index = null) {
+      const range = rich.selection(session.host) ?? { from: 0, to: 0 }
+      const cells = cellsNow()
+      const from = index ?? range.from, to = index == null ? range.to : index + 1
+      const old = index == null ? null : cells[index].raw
+      const put = raw => redrawText([...cells.slice(0, from), ...(raw ? [{ atom: true, raw, marks: cells[from - 1]?.marks.filter(mark => mark.type !== 'link' && mark.type !== 'code') ?? [] }] : []), ...cells.slice(to)], { from: from + (raw ? 1 : 0), to: from + (raw ? 1 : 0) })
+      if (kind === 'break') return put('<br>')
+      if (kind === 'formula') return ask([{ label: 'Formula in LaTeX, such as x^2', value: old?.replace(/^\$+|\$+$/g, '') ?? '' }], range, ([tex]) => put(tex && `$${tex}$`))
+      if (kind === 'footnote') {
+        const label = labelOf(old) ?? edits.freeFootnote(Object.keys(docs[slideIndex()] ?? {}).map(region => contentOf(region)))
+        return ask([{ label: 'Footnote', value: old ? noteText(label) : '', size: 360 }], range, ([text]) => {
+          if (!text) return put('')
+          if (!old) session.notes.push(label)
+          if (Object.keys(docs[slideIndex()]).some(name => name !== session.region && edits.footnoteText(contentOf(name), label) != null)) return writeNote(label, text)
+          session.content = edits.setFootnote(session.content, label, text)
+          put(`[^${label}]`)
+        })
+      }
+      if (kind === 'citation') {
+        const bib = currentBibliography()
+        const cited = old ? readCitation(old) : { style: 'brackets', page: '', also: '' }
+        if (!cited) return ask([{ label: 'Citation', value: old.slice(1, -1) }], range, ([text]) => put(text && `[${text}]`))
+        if (!bib?.ids.length) return ask([{ label: 'Choose a file with your references under Deck first', value: '' }], range, () => {})
+        const plain = html => Object.assign(document.createElement('template'), { innerHTML: html }).content.textContent.replace(/\s+/g, ' ').trim()
+        const works = bib.ids.map(id => [id, plain(bib.names?.[id] ?? bib.singles[id] ?? '').slice(0, 90) || id]).sort((a, b) => a[1].localeCompare(b[1]))
+        return ask([{ label: 'Work', options: [...(old ? [['', 'No citation']] : []), ...works], value: cited.id ?? works[0][0] }, { label: 'Page, if any', value: cited.page, size: 100 },
+          { label: 'Shown as', options: CITED, value: cited.style }, { label: 'Another work beside it', options: [['', 'no other work'], ...works], value: cited.also }], range,
+        ([id, page, style, also]) => put(id && writeCitation({ id, page, style, also: also === id ? '' : also })))
+      }
+    },
+  }
+
+  // Asks in the bar while a text is open; then goes on in the text.
+  function ask(fields, range, use) {
+    const open = session
+    asking = true
+    tools.ask({ fields, done(values) {
+      asking = false
+      if (session !== open) return show()
+      open.host.focus({ preventScroll: true })
+      if (values) use(values)
+      if (session === open) { if (!values) rich.select(open.host, range.from, range.to); changed() }
+    } })
+  }
+
+  // The words of a footnote, whichever area of the slide has them.
+  const noteText = label => Object.keys(docs[slideIndex()] ?? {}).map(region => edits.footnoteText(contentOf(region), label)).find(text => text != null) ?? ''
+  function writeNote(label, text) {
+    const regions = Object.keys(docs[slideIndex()] ?? {})
+    const region = regions.find(name => edits.footnoteText(contentOf(name), label) != null) ?? regions.find(name => refersTo(contentOf(name), label))
+    if (region) apply(region, { content: edits.setFootnote(contentOf(region), label, text), at: 0 })
+  }
+  // A footnote at the slide's bottom, by its place there.
+  function askNote(item) {
+    closeText()
+    const labels = [...new Set(Object.keys(docs[slideIndex()] ?? {}).flatMap(region => [...contentOf(region).matchAll(/\[\^([^\]\n]+)\](?!:)/g)].map(match => match[1])))]
+    const label = labels[[...item.parentElement.children].indexOf(item)]
+    if (!label) return
+    selected = null
+    tools.select(item.getBoundingClientRect(), [])
+    asking = true
+    tools.ask({ fields: [{ label: 'Footnote', value: noteText(label), size: 420 }], done(values) { asking = false; const text = values?.[0]; if (text && text !== noteText(label)) writeNote(label, text); else show() } })
+  }
+
+  function redrawText(cells, range) {
+    session.host.replaceChildren(rich.draw(cells))
+    session.host.focus({ preventScroll: true })
+    rich.select(session.host, range.from, range.to)
+    typing()
+  }
+
+  // ─── The tools over the slide ───────────────────────────────────────────
+
+  const tools = createTools({ onGrip: event => startDrag(event), onEdge: (edge, event) => startResize(edge, event) })
+
+  function barItems() {
+    const both = [{ icon: 'copy', title: 'Duplicate (⌘D)', run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
+    if (selected.kind === 'meta') return ['Text', { icon: 'trash', title: 'Remove', run: act.remove }]
+    if (selected.kind === 'picture') return [{ icon: 'picture', text: 'Choose a picture', title: 'Choose a picture', run: () => choosePictures({ prop: 'image' }) }, { icon: 'trash', title: 'Remove the picture', run: act.remove }]
+    const block = blockOf(selected)
+    const all = docOf(selected.region).blocks.filter(other => other.group === block.group)
+    const at = all.indexOf(block)
+    const move = all.length > 1 ? [{ icon: 'up', title: 'Move up (⌥↑)', run: act.up, disabled: at === 0 }, { icon: 'down', title: 'Move down (⌥↓)', run: act.down, disabled: at === all.length - 1 }] : []
+    const leaf = session?.leaf ?? (['item', 'heading', 'paragraph'].includes(block.kind) ? leavesIn(selected)[0] : null)
+    if (leaf?.kind === 'pictures') return [{ icon: 'picture', text: 'Replace', title: 'Replace the picture', run: () => replacePicture() }, '-', ...move, ...both]
+    const items = []
+    const kind = edits.kindOf(block)
+    if (kind) items.push({ title: 'Kind of text', options: block.depth > 3 ? [...KINDS, [kind, 'Smallest heading']] : KINDS, value: kind, run: act.kind })
+    else items.push(block.kind === 'component' ? block.name[0].toUpperCase() + block.name.slice(1) : NAMES[block.kind] ?? 'Block')
+    if (session) {
+      const range = rich.selection(session.host) ?? { from: 0, to: 0 }
+      const cells = cellsNow()
+      const on = type => isMarked(cells, range.from === range.to ? Math.max(0, range.from - 1) : range.from, Math.max(range.to, range.from), type)
+      items.push('-', { icon: 'bold', title: 'Bold (⌘B)', run: () => act.mark('strong', '**'), pressed: on('strong') }, { icon: 'italic', title: 'Emphasis (⌘I)', run: () => act.mark('em', '*'), pressed: on('em') },
+        { icon: 'code', title: 'Code (⌘E)', run: () => act.mark('code'), pressed: on('code') }, { icon: 'link', title: 'Link (⌘K)', run: act.link, pressed: on('link') },
+        { title: 'Add to the text', options: INSERTS, value: '', run: what => what && act.thing(what) })
+    }
+    if (block.kind === 'item') items.push('-', { icon: 'outdent', title: 'One level up (⇧Tab)', run: act.outdent, disabled: block.parent == null }, { icon: 'indent', title: 'One level down (Tab)', run: act.indent, disabled: at === 0 })
+    if (block.kind === 'table') items.push('-', { text: '+ Row', title: 'Add a row below', run: () => act.table('add-row') }, { text: '+ Column', title: 'Add a column to the right', run: () => act.table('add-column') },
+      { text: '− Row', title: 'Remove this row', run: () => act.table('remove-row') }, { text: '− Column', title: 'Remove this column', run: () => act.table('remove-column') })
+    if (block.kind === 'table' && session?.leaf.column != null) items.push({ title: 'Alignment of this column', options: ALIGN, value: edits.alignOf(session.content, block, session.leaf.column), run: act.align })
+    if (['callout', 'columns'].includes(block.kind)) items.push('-', { text: 'Take apart', title: 'Keep what is in it, without the frame around it', run: act.unwrap })
+    if (items.at(-1) !== '-') items.push('-')
+    if (!['heading', 'hr'].includes(block.kind)) items.push({ icon: 'steps', title: 'One by one: appears step by step while presenting', run: act.steps, pressed: !!edits.stepsOf(docOf(selected.region), block) })
+    return [...items, ...move, ...both]
+  }
+
+  function show() {
+    const rect = selected && rectOf(selected)
+    if (!resizing) tools.edges(document.documentElement.hasAttribute('data-canvas-dragging') ? [] : edges())
+    if (!rect || document.documentElement.hasAttribute('data-canvas-dragging')) return tools.select(null)
+    if (asking) return
+    tools.select(rect, barItems(), { text: !!session, movable: selected.kind === 'block' })
+  }
+
+  // What can be made wider, narrower or taller by its edge: the columns of the
+  // slide's layout, and the selected thing.
+  function edges() {
+    const list = []
+    for (const box of section()?.querySelectorAll('[data-ratio]') ?? []) {
+      list.push(...betweenColumns([...box.children].slice(0, 2), { write: shares => send({}, { props: { [box.dataset.ratio]: shares } }) }).map(edge => ({ ...edge, quiet: true })))
+    }
+    const block = !session && blockOf(selected), element = block && elementOf(selected)
+    if (!element) return list
+    const { region } = selected
+    const text = contentOf(region).slice(block.start, block.end)
+    const write = next => { const content = contentOf(region); apply(region, { content: content.slice(0, block.start) + next + content.slice(block.end), at: block.start }, { kind: block.kind }) }
+    if (block.kind === 'columns') list.push(...betweenColumns([...element.querySelectorAll(':scope > .column')], { write: shares => write(objects.setColumnShares(text, shares)) }))
+    else if (block.kind === 'component') list.push(...componentEdges(element, block.name, text, write))
+    else if (block.kind === 'paragraph' && leavesIn(selected)[0]?.kind === 'pictures') list.push(...pictureEdges(element, text, write))
+    return list
+  }
+  let resizing = false
+  function startResize(edge, down) {
+    if (session) {
+      // The edge belongs to the slide as it is drawn after the text is closed.
+      closeText()
+      edge = edges().find(other => other.axis === edge.axis && Math.hypot(other.x - edge.x, other.y - edge.y) < 40)
+      if (!edge) return
+    }
+    let drag = null
+    const move = event => {
+      if (!drag) {
+        if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 3) return
+        resizing = true
+        drag = edge.start()
+      }
+      tools.size(drag.to(event), event.clientX, event.clientY)
+      tools.edges([{ ...edge, ...(edge.axis === 'x' ? { x: event.clientX } : { y: event.clientY }) }])
+      show()
+    }
+    const end = event => {
+      for (const [name, listener] of listeners) window.removeEventListener(name, listener, true)
+      tools.size(null)
+      resizing = false
+      drag?.stop(event.type === 'pointerup')
+      show()
+    }
+    const cancel = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); end(event) } }
+    const listeners = [['pointermove', move], ['pointerup', end], ['pointercancel', end], ['keydown', cancel]]
+    for (const [name, listener] of listeners) window.addEventListener(name, listener, true)
+  }
+
+  // The editor shows a form for what is selected.
+  let told = null
+  function tell() {
+    const block = !session && blockOf(selected)
+    const about = block ? { slide: slideIndex(), region: selected.region, kind: block.kind, name: block.name ?? null, start: block.start, end: block.end, text: contentOf(selected.region).slice(block.start, block.end), pictures: leavesIn(selected)[0]?.kind === 'pictures' && block.kind !== 'list' }
+      : selected?.kind === 'picture' ? { slide: slideIndex(), kind: 'layout-picture' } : null
+    const described = JSON.stringify(about)
+    if (described !== told) { told = described; post({ canvasSelection: about }) }
+  }
+
+  // ─── Pictures ───────────────────────────────────────────────────────────
+
+  const chooser = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml', hidden: true })
+  let picturePlace = null
+  chooser.addEventListener('change', () => { const files = [...chooser.files]; chooser.value = ''; if (files.length) post({ canvasPicture: { files, place: picturePlace } }) })
+  tools.host.shadowRoot.append(chooser)
+  function choosePictures(place) { picturePlace = place; chooser.click() }
+  function replacePicture() {
+    const block = blockOf(selected)
+    choosePictures({ replace: { region: selected.region, start: block.start, end: block.end, text: contentOf(selected.region).slice(block.start, block.end) } })
+  }
+
+  // ─── Dragging ───────────────────────────────────────────────────────────
+
+  function startDrag(down) {
+    if (selected?.kind !== 'block') return
+    closeText()
+    const source = selected, block = blockOf(source)
+    if (!block) return
+    const targets = []
+    for (const [region, { doc }] of Object.entries(docs[slideIndex()] ?? {})) {
+      for (const other of doc.blocks) {
+        const within = region === source.region && other.start >= block.start && other.end <= block.end
+        if (within || (block.kind === 'item') !== (other.kind === 'item')) continue
+        const rect = rectOf({ kind: 'block', region, index: other.index })
+        if (rect?.height) targets.push({ region, block: other, rect })
+      }
+    }
+    let goal = null
+    document.documentElement.setAttribute('data-canvas-dragging', '')
+    show()
+    const move = event => {
+      goal = null
+      let best = Infinity
+      for (const target of targets) {
+        const { rect } = target
+        const beside = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right)
+        for (const after of [false, true]) {
+          const distance = Math.abs(event.clientY - (after ? rect.bottom : rect.top)) + beside * 3
+          if (distance < best) { best = distance; goal = { ...target, after } }
+        }
+      }
+      tools.line(goal && { left: goal.rect.left, top: (goal.after ? goal.rect.bottom + 4 : goal.rect.top - 8), width: goal.rect.width, height: 4 })
+    }
+    const end = event => {
+      for (const [name, listener] of listeners) window.removeEventListener(name, listener, true)
+      document.documentElement.removeAttribute('data-canvas-dragging')
+      tools.line(null)
+      if (event.type !== 'pointerup' || !goal) return show()
+      const content = contentOf(source.region), doc = docOf(source.region)
+      if (goal.region === source.region) { if (!apply(source.region, edits.placeBlock(content, doc, block, goal.block, goal.after), { kind: block.kind })) show(); return }
+      const result = edits.placeBlock(content, doc, block, goal.block, goal.after, { content: contentOf(goal.region) })
+      if (!result) return show()
+      applyAll({ [source.region]: result.from, [goal.region]: result.to.content }, { region: goal.region, at: result.to.at }, { kind: block.kind })
+    }
+    const cancel = event => { if (event.key === 'Escape') { event.stopPropagation(); end(event) } }
+    const listeners = [['pointermove', move], ['pointerup', end], ['pointercancel', end], ['keydown', cancel]]
+    for (const [name, listener] of listeners) window.addEventListener(name, listener, true)
+    move(down)
+  }
+
+  // ─── The pointer ────────────────────────────────────────────────────────
+
+  const ours = event => event.composedPath().includes(tools.host)
+  // The text is made editable before the browser acts on the press, so that it
+  // sets the caret, and a drag selects words, as in any text.
+  document.addEventListener('pointerdown', event => {
+    if (ours(event) || event.button) return
+    const inside = session?.host.contains(event.target)
+    if (inside) {
+      event.stopPropagation()
+      const atom = event.target.closest('.mdeck-atom')
+      const index = atom && rich.indexOf(session.host, atom), raw = atom && cellsNow()[index]?.raw
+      const kind = !raw ? null : labelOf(raw) ? 'footnote' : /^\$/.test(raw) ? 'formula' : /^(?:\[.*)?@/.test(raw) ? 'citation' : null
+      if (kind) { event.preventDefault(); act.thing(kind, index) }
+      return
+    }
+    const note = event.target.closest?.('.slide-footnotes li')
+    if (note && section()?.contains(note)) { event.preventDefault(); event.stopPropagation(); return askNote(note) }
+    const found = under(event.target)
+    if (!found && !section()?.contains(event.target)) return
+    event.stopPropagation()
+    if (!found) { addToEmpty(event.target) || select(null); return }
+    if (found.meta) return openMeta(found.ref.key, found.meta, false)
+    if (found.leaf && found.leaf.kind !== 'pictures') {
+      const { region } = found.ref
+      const { x, y } = { x: event.clientX, y: event.clientY }
+      if (openText({ region, leaf: found.leaf }, { focus: false })) {
+        // Closing another text may have drawn the slide again, and the press
+        // went to an element that is gone.
+        if (!event.target.isConnected || !session.host.contains(event.target)) { session.host.focus({ preventScroll: true }); caretAt(x, y) }
+        return
+      }
+    }
+    select(found.ref)
+    // A thing is dragged by itself; a text has the grip.
+    const from = { x: event.clientX, y: event.clientY }
+    const move = next => { if (Math.hypot(next.clientX - from.x, next.clientY - from.y) > 6) { stop(); startDrag(next) } }
+    const stop = () => { window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', stop, true) }
+    if (selected?.kind === 'block') { window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', stop, true) }
+  }, true)
+  document.addEventListener('mousedown', event => {
+    if (ours(event) || session?.host.contains(event.target) || !section()?.contains(event.target)) return
+    event.preventDefault()
+    window.focus()
+  }, true)
+  // Links, polls and players on the slide are things to edit here.
+  document.addEventListener('click', event => {
+    if (ours(event) || !section()?.contains(event.target)) return
+    event.preventDefault()
+    event.stopPropagation()
+  }, true)
+  document.addEventListener('pointermove', event => {
+    if (ours(event) || event.buttons || session?.host.contains(event.target)) { hovered = null; return tools.hover(null) }
+    const found = under(event.target)
+    if (found?.ref.kind === 'picture' && !event.target.closest('[data-layout-picture]')) return tools.hover(null)
+    hovered = found?.ref ?? null
+    tools.hover(hovered && rectOf(hovered))
+  })
+  document.addEventListener('pointerleave', () => tools.hover(null))
+
+  function caretAt(x, y) {
+    const position = document.caretPositionFromPoint?.(x, y)
+    const range = position ? null : document.caretRangeFromPoint?.(x, y)
+    const [node, offset] = position ? [position.offsetNode, position.offset] : range ? [range.startContainer, range.startOffset] : []
+    if (node && session.host.contains(node)) document.getSelection().collapse(node, offset)
+    else rich.select(session.host, cellsNow().length)
+  }
+
+  // A press on an area of the slide without anything in it starts a text there.
+  function addToEmpty(target) {
+    const area = target.closest('[data-region]')
+    const region = area?.dataset.region
+    const empty = region && docs[slideIndex()]?.[region] && !docOf(region).blocks.length ? region
+      : Object.values(docs[slideIndex()] ?? {}).every(({ doc }) => !doc.blocks.length) && docs[slideIndex()]?.body ? 'body' : null
+    if (!empty) return false
+    applyAll({ [empty]: EMPTY }, { region: empty, at: 0 }, { edit: true })
+    return true
+  }
+
+  // ─── Keys ───────────────────────────────────────────────────────────────
+
+  const key = name => event => { event.preventDefault(); event.stopPropagation(); post({ canvasKey: name }) }
+  document.addEventListener('keydown', event => {
+    if (ours(event) || event.isComposing) return
+    const mod = event.metaKey || event.ctrlKey
+    // WebKit on Linux has no name for Shift+Tab.
+    const name = event.code === 'Tab' ? 'tab' : event.key.toLowerCase()
+    const take = action => { event.preventDefault(); event.stopPropagation(); action() }
+    if (mod && (name === 'z' || name === 'y')) {
+      // Undo is the deck's, also in a text: it takes the last change back.
+      resume = session?.leaf ? { region: session.region, at: session.leaf.start, caret: rich.selection(session.host)?.from } : null
+      closeText({ redraw: false })
+      return key(name === 'y' || event.shiftKey ? 'redo' : 'undo')(event)
+    }
+    if (session && !session.meta) { if (textKey(event, { mod, name, take })) return } else if (session) {
+      if (name === 'enter' || name === 'escape') take(() => { closeText(); tell() })
+      event.stopPropagation()
+      return
+    }
+    if (session) return event.stopPropagation()
+    if (mod && name === 'enter') return key('add')(event)
+    if (selected) {
+      if (name === 'escape') return take(() => select(containerOf(selected)))
+      if (name === 'delete' || name === 'backspace') return take(act.remove)
+      if (mod && name === 'd') return take(act.copy)
+      if (event.altKey && name === 'arrowup') return take(act.up)
+      if (event.altKey && name === 'arrowdown') return take(act.down)
+      if (!mod && (name === 'arrowup' || name === 'arrowdown')) return take(() => neighbour(name === 'arrowup' ? -1 : 1))
+      if (name === 'enter') {
+        const leaf = leavesIn(selected)[0]
+        return take(() => { if (selected.kind === 'meta') openMeta(selected.key, elementOf(selected), true); else if (leaf) openText({ region: selected.region, leaf }) })
+      }
+    }
+    if (mod && name === 'backspace') return key('remove')(event)
+  }, true)
+
+  function neighbour(delta) {
+    if (selected.kind !== 'block') return
+    const all = docOf(selected.region).blocks.filter(block => block.group === blockOf(selected).group)
+    const next = all[all.indexOf(blockOf(selected)) + delta]
+    if (next) select({ kind: 'block', region: selected.region, index: next.index })
+  }
+
+  function textKey(event, { mod, name, take }) {
+    const { region, leaf, block } = session
+    const at = rich.selection(session.host)
+    const go = delta => {
+      const { leaves } = docOf(region)
+      const next = leaves.slice(delta > 0 ? leaf.index + 1 : 0, delta > 0 ? undefined : leaf.index)
+      const goal = (delta > 0 ? next : next.reverse()).find(other => other.kind !== 'pictures' && textAt(region, other.index))
+      if (!goal) return false
+      take(() => openText({ region, leaf: goal }, { caret: delta > 0 ? 0 : null }))
+      return true
+    }
+    if (name === 'escape') { take(() => { closeText(); tell() }); return true }
+    if (mod && name === 'b') { take(() => act.mark('strong', '**')); return true }
+    if (mod && name === 'i') { take(() => act.mark('em', '*')); return true }
+    if (mod && name === 'e') { take(() => act.mark('code')); return true }
+    if (mod && name === 'k') { take(act.link); return true }
+    if (event.altKey && (name === 'arrowup' || name === 'arrowdown')) { take(name === 'arrowup' ? act.up : act.down); return true }
+    if (name === 'tab') {
+      take(() => {
+        if (leaf.kind === 'cell') { if (!go(event.shiftKey ? -1 : 1)) act.table('add-row') } else if (block.kind === 'item') (event.shiftKey ? act.outdent : act.indent)()
+      })
+      return true
+    }
+    if (name === 'enter') {
+      take(() => {
+        const cells = cellsNow()
+        const splits = ['heading', 'paragraph', 'item'].includes(block.kind) && !event.shiftKey
+        if (!splits) {
+          if (leaf.kind === 'cell' && !event.shiftKey) return go(1) || closeText()
+          const breakCell = { atom: true, raw: '<br>', marks: [] }
+          return redrawText([...cells.slice(0, at.from), breakCell, ...cells.slice(at.to)], { from: at.from + 1, to: at.from + 1 })
+        }
+        const result = edits.splitBlock(session.content, docOf(region), leaf, writeInline(cells.slice(0, at.from), leaf.kind), writeInline(cells.slice(at.to), leaf.kind))
+        apply(region, result, { edit: true })
+      })
+      return true
+    }
+    if (name === 'backspace' && at?.from === 0 && at.to === 0) {
+      take(() => {
+        const cells = cellsNow(), doc = docOf(region)
+        const before = doc.leaves[leaf.index - 1]
+        const size = before && before.text !== EMPTY ? readInline(before.text).length : 0
+        const result = edits.joinBlock(session.content, doc, leaf, writeInline(cells, leaf.kind), size)
+        if (result) apply(region, result, { edit: true })
+        else if (!cells.length) act.remove()
+      })
+      return true
+    }
+    // At the edges of a text the arrows go on into the next one.
+    if (at && at.from === at.to && !event.shiftKey && !mod) {
+      if (name === 'arrowleft' && at.from === 0 && go(-1)) return true
+      if (name === 'arrowright' && at.from === cellsNow().length && go(1)) return true
+      if (name === 'arrowup' || name === 'arrowdown') {
+        const range = document.getSelection().getRangeAt(0).cloneRange()
+        const caret = range.getClientRects()[0] ?? range.getBoundingClientRect()
+        const box = session.host.getBoundingClientRect()
+        const line = caret.height || 20
+        const edge = !caret.height || (name === 'arrowup' ? caret.top - box.top < line * 0.8 : box.bottom - caret.bottom < line * 0.8)
+        if (edge && go(name === 'arrowup' ? -1 : 1)) return true
+      }
+    }
+    return false
+  }
+
+  document.addEventListener('beforeinput', event => {
+    if (!session?.host.contains(event.target)) return
+    // The browser's own formatting and line breaks go through ours.
+    if (/^(?:format|insertParagraph|insertLineBreak|history)/.test(event.inputType)) event.preventDefault()
+  }, true)
+  document.addEventListener('input', event => { if (session?.host.contains(event.target)) typing() }, true)
+  document.addEventListener('selectionchange', () => { if (session && !asking) show() })
+  document.addEventListener('focusout', () => {
+    // Into another window or the editor around the frame: what is typed is
+    // sent already, the text only stops being edited.
+    const left = session
+    setTimeout(() => { if (left && session === left && !asking && !document.hasFocus()) { closeText(); tell() } }, 0)
+  })
+
+  // ─── Clipboard ──────────────────────────────────────────────────────────
+
+  const copyBlock = event => {
+    if (session || !blockOf(selected)) return
+    const block = blockOf(selected)
+    event.preventDefault()
+    event.clipboardData.setData('text/plain', contentOf(selected.region).slice(block.start, block.end))
+    event.clipboardData.setData('text/x-mdeck', '1')
+    if (event.type === 'cut') act.remove()
+  }
+  document.addEventListener('copy', copyBlock)
+  document.addEventListener('cut', copyBlock)
+  document.addEventListener('paste', event => {
+    if (ours(event)) return
+    const files = [...event.clipboardData.files].filter(file => file.type.startsWith('image/'))
+    const text = event.clipboardData.getData('text/plain').replace(/\r\n?|\v/g, '\n')
+    event.preventDefault()
+    if (files.length && !text) {
+      const place = selected?.kind === 'picture' ? { prop: 'image' } : { region: selected?.region ?? lastRegion(), caret: blockOf(selected)?.end ?? Infinity }
+      closeText()
+      return post({ canvasPicture: { files, place } })
+    }
+    if (!text.trim()) return
+    if (!session) return insert(bulletsToLists(text.trim()))
+    const cells = cellsNow(), at = rich.selection(session.host) ?? { from: cells.length, to: cells.length }
+    const lines = text.split('\n').map(line => line.trim()).filter(Boolean)
+    const plain = line => line.split('').map(char => ({ char, marks: cells[at.from - 1]?.marks ?? [] }))
+    if (session.meta || lines.length < 2 || !['heading', 'paragraph', 'item'].includes(session.block.kind)) {
+      const added = plain(lines.join(' ').length === text.trim().length ? text.replace(/\n/g, ' ') : lines.join(' '))
+      if (session.meta) { document.execCommand('insertText', false, lines.join(' ')); return }
+      return redrawText([...cells.slice(0, at.from), ...added, ...cells.slice(at.to)], { from: at.from + added.length, to: at.from + added.length })
+    }
+    pasteLines(bulletsToLists(text), lines, cells, at)
+  }, true)
+
+  // Several lines: into a list as items, elsewhere as paragraphs or the list they are.
+  function pasteLines(text, lines, cells, at) {
+    const { region, leaf, block, content } = session
+    const before = writeInline(cells.slice(0, at.from), leaf.kind), after = writeInline(cells.slice(at.to), leaf.kind)
+    const plain = line => writeInline(line.replace(/^(?:[-*•◦▪‣●○∙–]|\d+[.)])\s+/, '').split('').map(char => ({ char, marks: [] })))
+    if (block.kind === 'item') {
+      const [first, ...rest] = lines.map(plain)
+      const lead = `${' '.repeat(block.indent)}${block.marker}`
+      const all = [before + first, ...rest.map(line => lead + line)].join('\n')
+      const next = content.slice(0, leaf.start) + all
+      return apply(region, { content: next + after + content.slice(leaf.end), at: next.length - (rest.at(-1) ?? '').length }, { edit: true })
+    }
+    const list = /^\s*(?:[-*+]|\d+[.)]) /m.test(text)
+    const added = list ? text.trim().replace(/^\t+(?=[-*\d])/gm, tabs => '  '.repeat(tabs.length)) : lines.map(plain).join('\n\n')
+    const kept = edits.replaceText(content, leaf, before || EMPTY).content
+    const doc = read(kept)
+    const result = edits.insertBlock(kept, doc.blocks[block.index], after ? `${added}\n\n${after}` : added)
+    const clean = before ? result.content : edits.withoutEmpty(result.content, read)
+    apply(region, { content: clean, at: Math.max(0, result.at - (result.content.length - clean.length)) })
+  }
+
+  // ─── Commands from the editor ───────────────────────────────────────────
+
+  const lastRegion = () => Object.keys(docs[slideIndex()] ?? { body: 0 }).at(-1) ?? 'body'
+
+  // Markdown after the selected block, or at the end of the slide. `edit`
+  // goes on typing in it.
+  function insert(text, { edit = false } = {}) {
+    if (!docs[slideIndex()]) return
+    const region = selected?.region ?? lastRegion()
+    let block = blockOf(selected)
+    if (block?.kind === 'item') while (block.kind === 'item') block = docOf(region).blocks[containerOf({ kind: 'block', region, index: block.index })?.index]
+    closeText()
+    block = block && docOf(region).blocks.find(other => other.start === block.start && other.kind === block.kind)
+    const content = contentOf(region)
+    apply(region, edits.insertBlock(content, block, text), { edit, kind: read(text).blocks[0]?.kind ?? null })
+  }
+  function insertHeading() {
+    const slide = docs[slideIndex()]
+    if (!slide) return
+    const titled = Object.values(slide).some(({ doc }) => doc.blocks.some(block => block.kind === 'heading' && block.depth === 1))
+    if (titled) return insert(`## ${EMPTY}`, { edit: true })
+    closeText()
+    const region = slide.body ? 'body' : lastRegion()
+    apply(region, edits.insertFirst(contentOf(region), `# ${EMPTY}`), { edit: true })
+  }
+
+  function command({ insert: what, markdown, edit }) {
+    window.focus()
+    if (what === 'heading') insertHeading()
+    else if (what === 'text') insert(EMPTY, { edit: true })
+    else if (what === 'list') insert(`- ${EMPTY}`, { edit: true })
+    else if (what === 'numbers') insert(`1. ${EMPTY}`, { edit: true })
+    else if (markdown) insert(markdown, { edit: !!edit })
+  }
+
+  // ─── The frame's part ───────────────────────────────────────────────────
+
+  window.addEventListener('resize', () => requestAnimationFrame(show))
+  // Pictures and fonts that arrive late move things.
+  document.addEventListener('load', () => show(), true)
+  document.fonts?.addEventListener('loadingdone', () => show())
+  document.addEventListener('slidechange', () => {
+    if (session) closeText()
+    // The other slide's text is the editor's until it is changed here.
+    known = {}
+    selected = null
+    tools.hover(null)
+    show()
+    tell()
+  })
+
+  return {
+    /** In place of drawing the deck: what the editor sent. */
+    mount(next) {
+      const incoming = { ...next, rev: next.rev ?? 0 }
+      if (session) { waiting = incoming; return }
+      if (context && incoming.rev < rev) return
+      rev = Math.max(rev, incoming.rev)
+      // The block stays selected where it was, also when it has another size now.
+      if (selected?.kind === 'block' && selected.at == null) { const block = blockOf(selected); if (block) selected = { kind: 'block', at: { region: selected.region, at: block.start, kind: block.kind } } }
+      context = incoming
+      own = null
+      known = {}
+      draw(incoming)
+      if (resume) {
+        const { region, at, caret } = resume
+        resume = null
+        const leaf = docOf(region).leaves.find(leaf => leaf.start === at)
+        if (leaf) openText({ region, leaf }, { caret: Math.min(caret ?? Infinity, readInline(leaf.text).length) })
+      }
+    },
+    command,
+  }
+}

@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: npm ci
       - run: npm run test:browser
+      - run: npm run test:canvas
       - run: npm run test:themes
       - run: npm run test:server
       - run: npm run test:docs

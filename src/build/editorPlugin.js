@@ -17,6 +17,7 @@ export { createExtensionStore }
 const VERSION = createRequire(import.meta.url)('../../package.json').version
 
 const BODY_LIMIT = 32 * 1024 * 1024
+const VIDEO_LIMIT = 1024 * 1024 * 1024
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 
 export function hashSource(source) {
@@ -176,11 +177,11 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
         if (result.missing) return send(response, 404, { error: 'The slide file is no longer where it was' })
         return send(response, 409, { error: 'conflict', source: result.source, hash: result.hash })
       }
-      // A picture for a slide, as the request's body: kept in img/ beside the deck.
+      // A picture or film for a slide, as the request's body: kept in img/ or video/ beside the deck.
       if (pathname === '/picture' && request.method === 'POST') {
         if (deckFile.designOnly) return send(response, 403, { error: 'There is no deck to add a picture to' })
         const type = String(request.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
-        const { file, path, added } = savePicture(dirname(deckFile.path), { name: new URL(request.url, 'http://localhost').searchParams.get('name'), type, data: await readBody(request) })
+        const { file, path, added } = savePicture(dirname(deckFile.path), { name: new URL(request.url, 'http://localhost').searchParams.get('name'), type, data: await readBody(request, type.startsWith('video/') ? VIDEO_LIMIT : BODY_LIMIT) })
         if (added) await pictureAdded(file)
         return send(response, 200, { path })
       }

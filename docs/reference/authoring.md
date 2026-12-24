@@ -330,6 +330,7 @@ Change one value and the *whole deck* repaints.
 | Field | Description |
 |---|---|
 | `image` | Path to image file |
+| `ratio` (under `props`) | Relative widths of the picture and the text, such as `[2, 1]`; the theme's own without it |
 | `section` | Header label |
 
 ---
@@ -792,7 +793,7 @@ A third column, if needed.
 :::
 ```
 
-Each column is an equal-width flex child, so three `+++` separators give four equal columns. Use `:::columns` inside any layout that has a body area — `GenericSlide`, `focus`, etc.
+Columns have equal widths, so three `+++` separators give four equal columns. One number per column after the name sets their relative widths: `:::columns 2 1`; with any other count they stay equal. Use `:::columns` inside any layout that has a body area — `GenericSlide`, `focus`, etc.
 
 ---
 
@@ -813,6 +814,10 @@ size. Several pictures in one paragraph sit side by side:
 
 ![Fjord](./img/fjord.jpg) ![Mountains](./img/mountains.jpg) ![Snow](./img/snow.jpg)
 ```
+
+`{width=60%}` right after a picture sets its width in percent of the text's
+width, larger or smaller than its own size: `![Fjord](./img/fjord.jpg){width=60%}`.
+It still shrinks to the height the slide has left.
 
 A picture inside a sentence stays in the sentence. Themes may set picture
 paragraphs their own way (Lightbox fills a grid edge to edge).
@@ -900,6 +905,7 @@ Embed video with the `<videoplayer>` component. It accepts local files and web v
 | `url` | — | Web video URL (YouTube, Vimeo, SwitchTube, or direct embed URL) |
 | `play` | `click` | `click` — user controls playback; `auto` — plays when slide activates, pauses when leaving |
 | `aspect` | `16/9` | CSS `aspect-ratio` value, e.g. `4/3` |
+| `width` | `100%` | Width in percent of the text's width |
 | `muted` | — | Mute the video (always muted in `auto` mode) |
 
 For `play="auto"` the video pauses and resets to the beginning when you navigate away. Local videos also pause automatically on slide leave in `click` mode to avoid unexpected audio.

@@ -1,15 +1,23 @@
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
-import { dataText, fillCells, pastedCells, plainNumber, pollText, roomFor, unclearNumber } from '../insert.js'
+import { dataText, plainNumber, pollText, roomFor, unclearNumber } from '../insert.js'
 import { Field } from './Field.jsx'
+import { DataGrid, enterMovesOn } from './DataGrid.jsx'
+import { NEW } from '../objects.js'
 
-const ITEMS = [['poll', 'Poll', 'join'], ['chart', 'Chart', 'chart'], ['table', 'Table', 'table']]
+// Those with a form open it; the others are put on the slide as they are, and
+// changed there and in the panel (`more`).
+const ITEMS = [['poll', 'Poll', 'join'], ['chart', 'Chart', 'chart'], ['table', 'Table of numbers', 'table']]
+const MORE = [
+  ['On the slide', [['textTable', 'Table of text', 'table'], ['columns', 'Columns', 'columns'], ['box', 'Box', 'box'], ['quote', 'Quote', 'quote'], ['code', 'Code', 'code'], ['formula', 'Formula', 'formula'], ['video', 'Video', 'play'], ['qrcode', 'QR code', 'join'], ['bibliography', 'References', 'reader']]],
+  ['Ask the audience', [['scale', 'Scale', 'chart'], ['numeric', 'Number', 'numbered-list'], ['wordcloud', 'Word cloud', 'text'], ['question', 'Open question', 'guides'], ['pinpoint', 'Tap on a picture', 'finger'], ['join', 'Code to join', 'phone']]],
+]
 
 // A menu of things that would otherwise be written as a tag. Each opens a
 // form; `onInsert(text)` gets what it wrote. `takenRooms()` are the names of
 // the questions the deck has.
-export function InsertMenu({ onInsert, takenRooms }) {
+export function InsertMenu({ onInsert, takenRooms, more = false }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(null)
   const menu = useRef(null)
@@ -27,6 +35,8 @@ export function InsertMenu({ onInsert, takenRooms }) {
     <button type="button" class="btn is-small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="add" size={14} />Insert<Icon name="dropdown" size={13} /></button>
     {open && <div class="insert-list" role="menu">
       {ITEMS.map(([id, title, icon]) => <button type="button" role="menuitem" key={id} onClick={() => { setOpen(false); setForm(id) }}><Icon name={icon} size={15} />{title}</button>)}
+      {more && MORE.map(([title, items]) => <div role="group" aria-label={title} key={title}><p>{title}</p>
+        {items.map(([id, name, icon]) => <button type="button" role="menuitem" key={id} onClick={() => { setOpen(false); onInsert(NEW[id](wanted => roomFor(wanted, takenRooms()))) }}><Icon name={icon} size={15} />{name}</button>)}</div>)}
     </div>}
     {form === 'poll' && <PollForm onClose={close} onInsert={insert} takenRooms={takenRooms} />}
     {form === 'chart' && <DataForm chart onClose={close} onInsert={insert} />}
@@ -63,15 +73,6 @@ export function InsertForm({ title, action = 'Insert', write, onInsert, onClose,
   </div>
 }
 
-// Enter goes to the next field of the same kind instead of sending the form.
-function enterMovesOn(event, selector, step = 1) {
-  if (event.key !== 'Enter' || !event.target.matches(selector)) return
-  const fields = [...event.currentTarget.querySelectorAll(selector)]
-  const next = fields[fields.indexOf(event.target) + step]
-  event.preventDefault()
-  next?.focus()
-}
-
 const EMPTY = { text: '', right: false }
 
 function PollForm({ onInsert, onClose, takenRooms }) {
@@ -105,32 +106,15 @@ function DataForm({ chart = false, onInsert, onClose }) {
   const [show, setShow] = useState(chart ? 'bar' : 'table')
   const [title, setTitle] = useState('')
   const [rows, setRows] = useState(() => Array.from({ length: 4 }, () => ['', '']))
-  const width = rows[0].length
   const example = EXAMPLES[chart ? 'chart' : 'table']
-  const set = (r, c, cells) => setRows(fillCells(rows, r, c, cells))
   const written = rows.map((row, r) => r ? row.map(plainNumber) : row)
   const unclear = unclearNumber(written)
-  const paste = (event, r, c) => {
-    const cells = pastedCells(event.clipboardData.getData('text/plain'))
-    if (cells) { event.preventDefault(); set(r, c, cells) }
-  }
   return <InsertForm title={chart ? 'Insert a chart' : 'Insert a table'} onInsert={onInsert} onClose={onClose} write={() => dataText({ show, title, rows: written })}>
     {chart && <Field label="Show as"><select aria-label="Show as" value={show} onChange={event => setShow(event.currentTarget.value)}>{CHARTS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></Field>}
     <Field label="Title" hint="optional"><input type="text" aria-label="Title" value={title} onInput={event => setTitle(event.currentTarget.value)} /></Field>
     <Field label={chart ? 'Numbers' : 'Cells'} hint="the first row names the columns; you can paste cells from a spreadsheet">
-      <div class="insert-grid" onKeyDown={event => enterMovesOn(event, 'input', width)}>
-        <table>
-          {rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>
-            <input type="text" class={r ? '' : 'is-name'} aria-label={r ? `Row ${r}, column ${c + 1}` : `Name of column ${c + 1}`} placeholder={example[r]?.[c] ?? ''} value={cell}
-              onInput={event => set(r, c, [[event.currentTarget.value]])} onPaste={event => paste(event, r, c)} />
-          </td>)}</tr>)}
-        </table>
-      </div>
+      <DataGrid rows={rows} example={example} onChange={setRows} />
     </Field>
-    <div class="row insert-more">
-      <button type="button" class="btn is-small" onClick={() => setRows([...rows, rows[0].map(() => '')])}><Icon name="add" size={13} />Row</button>
-      <button type="button" class="btn is-small" onClick={() => setRows(rows.map(row => [...row, '']))}><Icon name="add" size={13} />Column</button>
-    </div>
     {chart && unclear && <p class="note">{unclear} is read as {unclear.replace(',', '.')}, with a decimal comma. If you mean thousands, write {unclear.replace(',', '')}.</p>}
   </InsertForm>
 }
