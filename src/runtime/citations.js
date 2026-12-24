@@ -26,15 +26,15 @@ export function onBibliography(listener) {
   return () => listeners.delete(listener)
 }
 
-if (import.meta.hot) {
-  import.meta.hot.accept('virtual:bibliography', next => {
-    if (!next) return
-    bibliography = next.default
-    byLanguage = next.languages ?? {}
-    sample = next.sample ?? null
-    for (const listener of listeners) listener(currentBibliography())
-  })
+// New references for the deck on screen: its slides are drawn with them again.
+export function setBibliography(next) {
+  bibliography = next.default
+  byLanguage = next.languages ?? {}
+  sample = next.sample ?? null
+  for (const listener of listeners) listener(currentBibliography())
 }
+
+if (import.meta.hot) import.meta.hot.accept('virtual:bibliography', next => { if (next) setBibliography(next) })
 
 const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 

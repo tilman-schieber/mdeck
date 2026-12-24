@@ -35,5 +35,5 @@ function LayoutPicture({ source, width, height }) {
     window.addEventListener('message', ready)
     return () => window.removeEventListener('message', ready)
   }, [source])
-  return <div class="thumb" style={{ aspectRatio: `${width} / ${height}` }}><iframe ref={frame} src="/?editor=1&embedded=1" title="" tabIndex={-1} scrolling="no" onLoad={show} /></div>
+  return <div class="thumb" style={{ aspectRatio: `${width} / ${height}` }}><iframe ref={frame} src="./?editor=1&embedded=1" title="" tabIndex={-1} scrolling="no" onLoad={show} /></div>
 }

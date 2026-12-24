@@ -76,6 +76,11 @@ export function useDeckDocument({ isLive = () => false } = {}) {
   const reloadPreview = () => setPreviewKey(key => key + 1)
   const retry = () => queue.retry()
   // Saves what is not saved yet, for a page that is about to read the deck.
-  const flush = () => queue.flush()
+  // The last edit may not have reached the queue: the effect above runs later.
+  const flush = () => {
+    const { status, source } = stateRef.current
+    if (status === 'unsaved') queue.push(source)
+    return queue.flush()
+  }
   return { state, stateRef, dispatch, edit, resolve, loadError, reload: load, retry, flush, previewKey, extensionsKey, reloadPreview }
 }

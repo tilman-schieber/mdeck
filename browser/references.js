@@ -1,0 +1,31 @@
+// The deck's formatted references. What formats them is large and is only
+// loaded for a deck that has some.
+import { deckPath, expanded } from './deck.js'
+import { deckRoot } from './paths.js'
+import { readdirSync, readFileSync } from './node/fs.js'
+import { parseSlides } from '../src/core/parseSlides.js'
+import { languageOfFile, languageFiles } from '../src/core/languages.js'
+import { basename } from './node/path.js'
+
+export let current = { default: null, languages: {} }
+
+async function format(path, source) {
+  const text = expanded(path, source)
+  if (!parseSlides(text).deckConfig?.bibliography) return null
+  const { resolveBibliography } = await import('../src/build/bibliography.js')
+  const bibliography = await resolveBibliography(path, text)
+  for (const { message } of bibliography?.diagnostics ?? []) console.warn(message)
+  return bibliography
+}
+
+export async function formatReferences(source) {
+  const file = basename(deckPath)
+  const own = await format(deckPath, source)
+  const language = languageOfFile(file)?.lang
+  const others = language ? languageFiles(file, readdirSync(deckRoot)).filter(other => other.file !== file) : []
+  const languages = {}
+  for (const { lang, file: other } of others) languages[lang] = await format(`${deckRoot}/${other}`, readFileSync(`${deckRoot}/${other}`))
+  if (others.length) languages[language] = own
+  current = { default: own, languages }
+  return current
+}

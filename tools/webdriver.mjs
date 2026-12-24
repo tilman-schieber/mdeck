@@ -1,0 +1,54 @@
+// Another browser than Chrome for tools/browser-editor-check.mjs, through a
+// WebDriver server that is already running (geckodriver, WebKitWebDriver,
+// safaridriver). Offers the part of launchChrome (src/build/chrome.js) the
+// check uses.
+import { setTimeout as delay } from 'node:timers/promises'
+
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf'
+
+export async function connectWebDriver(server, capabilities = {}) {
+  const call = async (method, path, body) => {
+    const response = await fetch(`${server}${path}`, { method, ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) } : {}) })
+    const { value } = await response.json()
+    if (!response.ok) throw new Error(`${path}: ${value?.message ?? response.status}`)
+    return value
+  }
+  const { sessionId, capabilities: found } = await call('POST', '/session', { capabilities: { alwaysMatch: capabilities } })
+  const session = (method, path, body) => call(method, `/session/${sessionId}${path}`, body)
+  await session('POST', '/timeouts', { script: 45000 })
+  let fresh = true
+  const open = async url => {
+    const handle = fresh ? await session('GET', '/window') : (await session('POST', '/window/new', { type: 'tab' })).handle
+    fresh = false
+    const here = () => session('POST', '/window', { handle })
+    const actions = async list => { await here(); await session('POST', '/actions', { actions: list }) }
+    await here()
+    await session('POST', '/url', { url })
+    const page = {
+      async evaluate(expression) {
+        await here()
+        const result = await session('POST', '/execute/async', {
+          script: "const [source, done] = arguments; (async () => (0, eval)(source))().then(value => done({ value }), error => done({ error: String(error) }))", args: [expression],
+        })
+        if (result?.error) throw new Error(result.error)
+        return result?.value
+      },
+      async waitFor(expression, { attempts, interval }) {
+        for (let i = 0; i < attempts; i++) { if (await page.evaluate(expression)) return true; await delay(interval) }
+        return false
+      },
+      async click(expression) {
+        await here()
+        const element = await session('POST', '/execute/sync', { script: 'return (0, eval)(arguments[0])', args: [expression] })
+        await actions([{ type: 'pointer', id: 'mouse', actions: [{ type: 'pointerMove', x: 0, y: 0, origin: { [ELEMENT]: element[ELEMENT] } }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }])
+      },
+      pressRight: () => actions([{ type: 'key', id: 'keys', actions: [{ type: 'keyDown', value: '\uE014' }, { type: 'keyUp', value: '\uE014' }] }]),
+      reload: async () => { await here(); await session('POST', '/refresh') },
+      resize: async (width, height) => { await here(); await session('POST', '/window/rect', { width, height }) },
+      screenshot: async () => { await here(); return Buffer.from(await session('GET', '/screenshot'), 'base64') },
+      close: async () => { await here(); await session('DELETE', '/window') },
+    }
+    return page
+  }
+  return { name: `${found.browserName} ${found.browserVersion}`, open, close: () => session('DELETE', '') }
+}

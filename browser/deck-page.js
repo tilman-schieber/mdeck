@@ -1,0 +1,16 @@
+// Starts the deck's page (src/runtime/main.jsx) once the kept deck is read.
+import { store, loadFiles, onDeckChange } from './deck.js'
+import { formatReferences } from './references.js'
+import { prepareCode } from './code.jsx'
+
+start()
+async function start() {
+  await loadFiles()
+  await Promise.all([formatReferences(store.read().source), prepareCode()])
+  await import('./host.js')
+  await import('../src/runtime/main.jsx')
+  // The editor's preview stays open while the deck is edited.
+  if (new URLSearchParams(location.search).get('editor') !== '1') return
+  const { setBibliography } = await import('../src/runtime/citations.js')
+  onDeckChange({ changed: async ({ source }) => setBibliography(await formatReferences(source)) })
+}

@@ -173,3 +173,4 @@ details.more > .form { padding: 10px 0 0; }
 .builtin-source summary, .advanced summary { cursor: pointer; color: #a8a8a8; }
 .builtin-source pre { margin: 8px 0 0; padding: 10px; max-height: 360px; overflow: auto; background: #161616; border: 1px solid #2a2a2a; border-radius: 5px; font-size: 11px; white-space: pre-wrap; }
 .advanced[open] summary { margin-bottom: 8px; }
+.deck-choices { display: grid; gap: 8px; margin: 12px 0; }

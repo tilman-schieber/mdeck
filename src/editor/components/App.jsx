@@ -12,7 +12,7 @@ import { LayoutPicker } from './LayoutPicker.jsx'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { placePictures } from '../model.js'
-import { savePictureFile, canDesign, presentHere } from '../api.js'
+import { savePictureFile, canDesign, presentHere, DeckMenu } from '../api.js'
 import { Resizer, readInspectorWidth, storeInspectorWidth } from './Resizer.jsx'
 import { designUrl, DESIGN_TAB, launchPageUrl } from '../designLink.js'
 import markUrl from '../../../assets/logo/mark.svg'
@@ -71,6 +71,7 @@ export function App() {
       <span class={`editor-status is-${state.status}`}>{STATUS[state.status]}{state.error ? `: ${state.error}` : ''}</span>
       {state.status === 'error' && <button class="btn is-small" onClick={retry}>Try again</button>}
       <span class="spacer" />
+      {DeckMenu && <DeckMenu flush={flush} />}
       <button class="btn is-small" onClick={actions.undo} disabled={!state.history.past.length} title="Undo (⌘Z)">Undo</button>
       <button class="btn is-small" onClick={actions.redo} disabled={!state.history.future.length} title="Redo (⇧⌘Z or ⌘Y)">Redo</button>
       {home && <a class="btn is-small" href={home}>Launch page</a>}

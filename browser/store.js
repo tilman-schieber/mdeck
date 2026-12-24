@@ -1,32 +1,63 @@
-// The deck of the browser-only editor, kept in this browser: its text in
-// localStorage, its pictures in the Cache API, where the service worker
-// (public/pictures-worker.js) finds them under their paths in the deck.
+// The deck of the browser-only editor, kept in this browser: its text and
+// name in localStorage, the files beside it in the Cache API, where the
+// service worker (public/files-worker.js) finds them under their paths.
 import { pictureName, pictureExtension, numberedName } from '../src/core/pictureNames.js'
 
 export const DECK_KEY = 'mdeck-browser-deck'
-export const PICTURE_CACHE = 'mdeck-browser-pictures'
+const CACHE = 'mdeck-browser-files:'
+export const cacheName = id => CACHE + id
 
-// `hash` only names a version of the text; the example has a fixed one.
+// A deck record: `source` and its version `hash`; `id` names the opened deck
+// and its files; `file` the slide file's name; `folder` the deck's; `trusted`
+// whether its own code may run; `kept` the version last opened or downloaded.
 export function createStore({ example, storage = globalThis.localStorage, newHash = () => crypto.randomUUID() }) {
+  const first = { source: example, hash: 'example', id: 'example', file: 'slides.md', folder: 'example-talk', trusted: false, kept: 'example' }
   const read = () => {
     try {
       const saved = JSON.parse(storage.getItem(DECK_KEY))
-      if (typeof saved?.source === 'string' && typeof saved.hash === 'string') return { source: saved.source, hash: saved.hash }
+      if (typeof saved?.source === 'string' && typeof saved.hash === 'string' && typeof saved.id === 'string') return saved
     } catch {}
-    return { source: example, hash: 'example' }
+    return first
   }
+  const save = deck => storage.setItem(DECK_KEY, JSON.stringify(deck))
   return {
     read,
     // Like the file writer of `mdeck edit`: a write based on another version
     // than the saved one is refused and gets the saved one back.
     write(source, base) {
       const current = read()
-      if (base !== current.hash) return { ok: false, ...current }
+      if (base !== current.hash) return { ok: false, source: current.source, hash: current.hash }
       const hash = newHash()
-      storage.setItem(DECK_KEY, JSON.stringify({ source, hash }))
+      save({ ...current, source, hash })
       return { ok: true, hash }
     },
+    open({ source, file, folder, trusted, id }) {
+      const hash = newHash()
+      save({ source, hash, id, file, folder, trusted, kept: hash })
+    },
+    markKept(hash) { save({ ...read(), kept: hash }) },
   }
+}
+
+// One spelling of a file's address, however a slide or a zip writes its name.
+export const fileUrl = (path, base) => new URL(path.normalize('NFC').split('/').map(encodeURIComponent).join('/'), base).href
+export const filePath = (url, base) => decodeURIComponent(url.slice(new URL('./', base).href.length))
+
+const TYPES = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml',
+  mp4: 'video/mp4', m4v: 'video/x-m4v', webm: 'video/webm', ogv: 'video/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav',
+  pdf: 'application/pdf', html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json',
+  woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf',
+}
+const typeOf = path => TYPES[/\.([a-z0-9]+)$/i.exec(path)?.[1].toLowerCase()] ?? 'application/octet-stream'
+
+export const putFile = (cache, path, data, { base, type = typeOf(path) }) =>
+  cache.put(fileUrl(path, base), new Response(data, { headers: { 'Content-Type': type, 'Content-Length': String(data.length) } }))
+
+// The deck's files as [path, response] pairs.
+export async function keptFiles(cache, { base }) {
+  const requests = await cache.keys()
+  return Promise.all(requests.map(async request => [filePath(request.url, base), await cache.match(request)]))
 }
 
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
@@ -38,13 +69,10 @@ export async function keepPicture(cache, file, { base }) {
   const data = new Uint8Array(await file.arrayBuffer())
   const wanted = pictureName(file.name, extension)
   for (let n = 1; ; n++) {
-    const path = `./img/${numberedName(wanted, extension, n)}`
-    const url = new URL(path, base).href
-    const kept = await cache.match(url)
-    if (!kept) {
-      await cache.put(url, new Response(data, { headers: { 'Content-Type': file.type } }))
-      return path
-    }
-    if (sameBytes(new Uint8Array(await kept.arrayBuffer()), data)) return path
+    const path = `img/${numberedName(wanted, extension, n)}`
+    const kept = await cache.match(fileUrl(path, base))
+    if (!kept) await putFile(cache, path, data, { base, type: file.type })
+    else if (!sameBytes(new Uint8Array(await kept.arrayBuffer()), data)) continue
+    return `./${path}`
   }
 }

@@ -1,6 +1,9 @@
 // Builds the browser-only editor (browser/), serves it as plain files from a
 // subfolder, as on the documentation site, and uses it in a real Chrome.
 //   npm run test:browser-editor [-- screenshot-folder]
+// Another browser, through its WebDriver server:
+//   MDECK_WEBDRIVER=http://127.0.0.1:4444 npm run test:browser-editor
+// MDECK_WEBDRIVER_OPTIONS holds its capabilities as JSON.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -8,6 +11,9 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import { launchChrome, serveDirectory } from '../src/build/chrome.js'
+import { readZip } from '../browser/deckFiles.js'
+import { connectWebDriver } from './webdriver.mjs'
+import { deckZip, files as deckFiles } from './browser-editor-deck.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pictures = process.argv[2] && resolve(process.argv[2])
@@ -26,22 +32,40 @@ const server = createServer((request, response) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done))
 const address = `http://127.0.0.1:${server.address().port}/try/`
 
-const browser = await launchChrome({ dir: resolve(root, 'browser/dist'), timeout: 45000 })
+async function chrome() {
+  const browser = await launchChrome({ dir: resolve(root, 'browser/dist'), timeout: 45000 })
+  const open = async url => {
+    const page = await browser.open(url)
+    const screenshot = page.screenshot
+    return Object.assign(page, {
+      async click(element) {
+        const [x, y] = await page.evaluate(`(() => { const r = ${element}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`)
+        for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
+      },
+      pressRight: () => page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }),
+      reload: () => page.send('Page.reload'),
+      resize: (width, height) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
+      screenshot: () => screenshot({ width: 1440, height: 860, scale: 2 }),
+    })
+  }
+  return { name: 'Chrome', open, close: browser.close }
+}
+const browser = process.env.MDECK_WEBDRIVER
+  ? await connectWebDriver(process.env.MDECK_WEBDRIVER, JSON.parse(process.env.MDECK_WEBDRIVER_OPTIONS ?? '{}'))
+  : await chrome()
 try {
-  const until = async (page, expression) => { if (!await page.waitFor(expression, { attempts: 200, interval: 50 })) throw new Error(`Condition did not become true: ${expression}`) }
-  const picture = async (page, name) => { if (pictures) writeFileSync(resolve(pictures, name), await page.screenshot({ width: 1440, height: 860, scale: 2 })) }
+  const until = async (page, expression) => {
+    if (await page.waitFor(expression, { attempts: 200, interval: 50 })) return
+    await picture(page, 'failed.png')
+    throw new Error(`Condition did not become true: ${expression}`)
+  }
+  const picture = async (page, name) => { if (pictures) writeFileSync(resolve(pictures, name), await page.screenshot()) }
   // The preview's slide shown; undefined while the frame loads.
   const slide = "document.querySelector('.preview iframe')?.contentDocument?.querySelector('[data-deck-active]')"
   const button = text => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(text)})`
-  // A real click: only that lets a page go full screen.
-  const click = async (page, element) => {
-    const [x, y] = await page.evaluate(`(() => { const r = ${element}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`)
-    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
-  }
-
   // Opening: the example is there, drawn by the deck runtime.
   const page = await browser.open(`${address}editor.html`)
-  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false })
+  await page.resize(1440, 860)
   await until(page, `!!${slide}?.textContent.includes('The city garden after one season')`)
   await picture(page, 'open.png')
 
@@ -56,11 +80,11 @@ try {
     draw.fillStyle = '#4d7c0f'; draw.fillRect(0, 0, 640, 360); draw.fillStyle = '#facc15'; draw.beginPath(); draw.arc(320, 180, 110, 0, 7); draw.fill()
     const blob = await new Promise(done => canvas.toBlob(done))
     const files = new DataTransfer(); files.items.add(new File([blob], 'My Garden.png', { type: 'image/png' }))
-    const input = document.querySelector('input[type=file]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }))
+    const input = document.querySelector('input[accept^="image/"]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }))
   })()`)
   await until(page, `(() => { const image = ${slide}?.querySelector('img[src*="my-garden"]'); return image?.naturalWidth === 640 })()`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
-  await page.send('Page.reload')
+  await page.reload()
   await until(page, `document.readyState === 'complete' && ${slide}?.querySelector('img[src*="my-garden"]')?.naturalWidth === 640 && ${slide}?.textContent.includes('Our garden')`)
   await picture(page, 'edited.png')
 
@@ -89,13 +113,14 @@ try {
   await until(page, "document.querySelector('.editor-panel textarea')?.value.includes('This season in figures')")
   await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = area.value.replace('This season', 'One season'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, `${button('Present')} && !document.querySelector('.editor-status').classList.contains('is-saved')`)
-  await click(page, button('Present'))
+  // A real click: only that lets a page go full screen.
+  await page.click(button('Present'))
   const talk = "document.querySelector('.present-layer iframe')?.contentDocument"
   await until(page, `!!${talk}?.querySelector('[data-deck-active]')?.textContent.includes('One season in figures')`)
   await until(page, "document.fullscreenElement?.className === 'present-layer'")
   await until(page, "document.querySelector('.present-layer button').offsetParent === null")
   await picture(page, 'present.png')
-  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+  await page.pressRight()
   await until(page, `${talk}.querySelector('[data-deck-active]').textContent.includes('The harvest peaked')`)
   await page.evaluate('document.exitFullscreen()')
   await until(page, "!document.querySelector('.present-layer') && !!document.querySelector('.editor-topbar')")
@@ -105,13 +130,67 @@ try {
   await until(presenter, "[...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Your garden'))")
   await picture(presenter, 'presenter.png')
 
-  // Every slide of the talk draws without an error; polls say they have no server.
+  await presenter.close()
+
+  // Downloading: the edited example with its picture.
+  const downloaded = async () => {
+    await page.evaluate("window.__zip = null; HTMLAnchorElement.prototype.click = function () { window.__zip = { name: this.download, href: this.href } }")
+    await page.evaluate(`${button('Download')}.click()`)
+    await until(page, '!!window.__zip')
+    const { name, data } = await page.evaluate("(async () => { const bytes = new Uint8Array(await (await fetch(window.__zip.href)).arrayBuffer()); let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return { name: window.__zip.name, data: btoa(text) } })()")
+    return { name, files: readZip(new Uint8Array(Buffer.from(data, 'base64'))) }
+  }
+  const textIn = data => Buffer.from(data).toString('utf8')
+  const first = await downloaded()
+  assert.equal(first.name, 'example-talk.zip')
+  assert.deepEqual(Object.keys(first.files).sort(), ['example-talk/img/my-garden.png', 'example-talk/slides.md'])
+  assert.match(textIn(first.files['example-talk/slides.md']), /Your garden[^]*One season in figures/)
+
+  // Opening: a zipped folder that uses all a deck folder can hold. Its code waits for a yes.
+  const openZip = async (data, answer) => {
+    await page.evaluate("window.__before = true")
+    await page.evaluate(`${button('Open…')}.click()`)
+    await until(page, "!!document.querySelector('.modal .deck-choices')")
+    await page.evaluate(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(data.toString('base64'))}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'deck.zip')); const input = document.querySelector('input[accept*=".zip"]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await until(page, `!!${button(answer)}`)
+    await picture(page, 'opening.png')
+    await page.evaluate(`${button(answer)}.click()`)
+    await until(page, "!window.__before && document.readyState === 'complete' && !!document.querySelector('.editor-topbar')")
+  }
+  await openZip(deckZip(), 'Open without its code')
+  await until(page, `${slide}?.textContent.includes('Opened from a zip')`)
   const deck = await browser.open(address)
-  await until(deck, "document.querySelector('deck-stage')?.length === 7")
-  await deck.evaluate("document.querySelector('deck-stage').goTo(4)")
-  await until(deck, "document.querySelector('[data-deck-active]').textContent.includes('What should we plant')")
-  await picture(deck, 'poll.png')
-  console.log(`Browser-only editor works. Requests a plain file server refused: ${[...new Set(refused)].join(', ') || 'none'}`)
+  const active = "document.querySelector('[data-deck-active]')"
+  const go = id => deck.evaluate(`(() => { const stage = document.querySelector('deck-stage'); stage.goTo([...document.querySelectorAll('section[data-slide-id]:not([data-room-page])')].findIndex(s => s.dataset.slideId === ${JSON.stringify(id)})) })()`)
+  const shows = async (id, expression) => { await until(deck, "document.querySelector('deck-stage')?.length > 0"); await go(id); await until(deck, `(() => { const slide = ${active}; return slide?.dataset.slideId === ${JSON.stringify(id)} && !!(${expression}) })()`) }
+  await shows('widget', "slide.textContent.includes('not allowed to run')")
+  await shows('layout', "slide.textContent.includes('Own layout') && !slide.querySelector('.own-banner')")
+
+  await openZip(deckZip(), 'Open and run its code')
+  await deck.reload()
+  await shows('start', "slide.querySelector('img[src*=bilder]')?.naturalWidth === 1 && slide.querySelectorAll('.slide-ink path').length === 1")
+  assert.equal(await deck.evaluate('window.__inlineRan === undefined'), true, 'scripts written into a deck do not run')
+  await shows('data', "slide.querySelectorAll('.dataview--bar svg path').length === 2")
+  await shows('cite', "slide.querySelector('cite')?.textContent.includes('Doe, 2020') && slide.querySelector('.bibliography')?.textContent.includes('On Slides')")
+  await picture(deck, 'references.png')
+  await shows('drawing', "slide.querySelector('rect[id^=themed]')")
+  await shows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 4 times' && getComputedStyle(slide.querySelector('.counter')).outlineColor === 'rgb(1, 2, 3)'")
+  await deck.evaluate(`${active}.querySelector('.counter').click()`)
+  await shows('widget', "slide.querySelector('.counter').textContent === 'Clicks: 5 times'")
+  await shows('layout', "slide.querySelector('.own-banner')?.textContent.includes('Own layout')")
+  await shows('more-slide-1', "slide.querySelector('img[src*=dot]')?.naturalWidth === 1")
+
+  // The preview formats a citation once it is saved; an edit comes along in the download.
+  await until(page, `!!${slide} && !!document.querySelector('.editor-panel textarea')`)
+  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value += '\\n\\nAs said by [see @doe2020, p. 3].'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await until(page, `${slide}?.querySelector('cite')?.textContent.includes('see Doe, 2020, p. 3')`)
+  await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
+  const second = await downloaded()
+  assert.equal(second.name.normalize('NFC'), 'Übung.zip')
+  assert.deepEqual(Object.keys(second.files).sort(), Object.keys(deckFiles).map(path => `Übung/${path}`).sort())
+  assert.match(textIn(second.files['Übung/slides.md']), /see @doe2020, p\. 3/)
+  assert.deepEqual(Buffer.from(second.files['Übung/bilder/schön.png']), deckFiles['bilder/schön.png'])
+  console.log(`Browser-only editor works in ${browser.name}. Requests a plain file server refused: ${[...new Set(refused)].join(', ') || 'none'}`)
 } finally {
   await browser.close()
   server.closeAllConnections()

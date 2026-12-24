@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore, keepPicture, DECK_KEY } from '../browser/store.js'
+import { createStore, keepPicture, fileUrl, filePath, DECK_KEY } from '../browser/store.js'
 
 function memoryStorage() {
   const items = new Map()
@@ -14,10 +14,20 @@ test('the browser store starts with the example and refuses stale writes', () =>
   assert.equal(first.source, '# Example\n')
   const saved = store.write('# Mine\n', first.hash)
   assert.ok(saved.ok)
-  assert.deepEqual(createStore({ example: '# Example\n', storage }).read(), { source: '# Mine\n', hash: saved.hash })
+  assert.deepEqual((({ source, hash, id, kept }) => ({ source, hash, id, kept }))(createStore({ example: '# Example\n', storage }).read()), { source: '# Mine\n', hash: saved.hash, id: 'example', kept: 'example' })
   assert.deepEqual(store.write('# Late\n', first.hash), { ok: false, source: '# Mine\n', hash: saved.hash })
+  store.open({ source: '# Other\n', file: 'talk.md', folder: 'talk', trusted: true, id: 'two' })
+  assert.equal(store.write('# Late\n', saved.hash).ok, false, 'an edit of the deck before does not reach the one opened')
+  const other = store.read()
+  assert.deepEqual([other.source, other.id, other.trusted, other.hash === other.kept], ['# Other\n', 'two', true, true])
   storage.setItem(DECK_KEY, 'broken')
   assert.equal(store.read().source, '# Example\n')
+})
+
+test('a file has one address however its name is written', () => {
+  const base = 'https://example.org/try/'
+  assert.equal(fileUrl('a b/scho\u0308n@2x#1.png', base), fileUrl('a b/schön@2x#1.png', base))
+  assert.equal(filePath(fileUrl('a b/schön@2x#1.png', base), base), 'a b/schön@2x#1.png')
 })
 
 test('the browser store keeps a picture once and numbers another of its name', async () => {

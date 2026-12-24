@@ -1,8 +1,10 @@
 // Stands in for src/editor/api.js where there is no `mdeck edit` server: the
 // same calls, answered from this browser's own storage.
-import { registry, example, name } from 'virtual:browser-deck'
-import { createStore, keepPicture, DECK_KEY, PICTURE_CACHE } from './store.js'
+import { store, deck, base, openCache, addFile, loadFiles, registry, onDeckChange } from './deck.js'
+import { keepPicture, fileUrl } from './store.js'
+import { serializeRegistry } from '../src/extensions/discover.js'
 export { presentHere } from './present.js'
+export { DeckMenu } from './DeckMenu.jsx'
 
 export const canDesign = false
 
@@ -15,17 +17,17 @@ export class ConflictError extends Error {
   }
 }
 
-const store = createStore({ example })
-
 // Pictures need the service worker. Where there is none (some private
 // windows), the editor works without them.
 const worker = navigator.serviceWorker
-  ? navigator.serviceWorker.register('./pictures-worker.js').then(() => navigator.serviceWorker.ready).then(() => true, () => false)
+  ? navigator.serviceWorker.register('./files-worker.js').then(() => navigator.serviceWorker.ready).then(() => true, () => false)
   : Promise.resolve(false)
 
+let loaded
 export async function loadDeck() {
-  await worker
-  return { path: 'Kept in this browser', name, ...store.read(), registry, warnings: registry.warnings }
+  await Promise.all([worker, loaded ??= loadFiles()])
+  const { source, hash } = store.read()
+  return { path: `${deck.folder}/${deck.file}, kept in this browser`, name: deck.folder, source, hash, registry: serializeRegistry(registry()), warnings: registry().warnings }
 }
 
 // Runs without waiting, so that a save on leaving the page is finished in time.
@@ -37,13 +39,14 @@ export async function saveSource(source, base) {
 
 export async function savePictureFile(file) {
   if (!await worker) throw new Error('This browser does not let the page keep pictures. A private window may be the reason.')
-  return { path: await keepPicture(await caches.open(PICTURE_CACHE), file, { base: document.baseURI }) }
+  const cache = await openCache()
+  const path = await keepPicture(cache, file, { base })
+  await addFile(path.slice(2), await cache.match(fileUrl(path.slice(2), base)))
+  return { path }
 }
 
-// Another tab saved the deck; nothing else changes behind the editor's back.
+// Another tab saved the deck, or opened another one in its place.
 export function onServerEvent(event, callback) {
   if (event !== 'mdeck:deck-changed') return () => {}
-  const changed = ({ key }) => { if (key === DECK_KEY || key === null) callback({ hash: store.read().hash }) }
-  window.addEventListener('storage', changed)
-  return () => window.removeEventListener('storage', changed)
+  return onDeckChange({ changed: ({ hash }) => callback({ hash }), replaced: () => location.reload() })
 }
