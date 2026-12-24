@@ -61,7 +61,7 @@ export default function AreaLayout({ content = '', regions, manifest }) {
     {[...areas, ...spare].map((area, index) => {
       const filled = inside(area)
       return <div key={index} class={`slide-area slide-area--${area.kind}${!filled && !isFixed(area) ? ' is-empty' : ''}`} style={styleOf(area)}
-        data-region={isNamed(area) ? area.name : isFixed(area) ? undefined : 'body'} data-area={area.kind} data-prompt={isFixed(area) ? undefined : labelOf(area)}
+        data-ink={area.color ?? TEXT_ON[area.background]} data-region={isNamed(area) ? area.name : isFixed(area) ? undefined : 'body'} data-area={area.kind} data-prompt={isFixed(area) ? undefined : labelOf(area)}
         aria-hidden={area.kind === 'box' ? 'true' : undefined}>{filled}</div>
     })}
   </div>

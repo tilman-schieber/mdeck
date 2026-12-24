@@ -188,6 +188,10 @@ deck-stage[data-ink-hidden] .slide-ink { display: none; }
 .slide .slide-areas .slide-area > .slide-body .area-words { margin: 0; white-space: pre-line; color: inherit; }
 /* Room for the letters below the line of a tightly set heading, which else count as too much text; takes no place. */
 .slide .slide-areas .slide-area:not(.slide-area--picture) > .slide-body { padding-bottom: 0.4em; margin-bottom: -0.4em; }
+/* On a filled area the accent of bullets, links and emphasis could be the
+   colour behind them; there they take the text's. */
+.slide-area[data-ink="on-accent"] :is(a, em, strong, h1, h2, h3, li, blockquote), .slide-area[data-ink="on-accent"] li::before { --accent: var(--on-accent); }
+.slide-area[data-ink="bg"] :is(a, em, strong, h1, h2, h3, li, blockquote), .slide-area[data-ink="bg"] li::before { --accent: var(--bg); }
 /* A picture fills its area. */
 .slide .slide-areas .slide-area--picture > .slide-body { flex: 1; }
 .slide .slide-areas .slide-area--picture p.pictures:only-child { flex: 1; align-items: stretch; margin: 0; }
