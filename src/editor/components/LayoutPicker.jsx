@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon.jsx'
 import { orderLayouts } from '../../core/layoutOrder.js'
 import { starterDeck } from '../model.js'
 
-export function LayoutPicker({ deck, layouts, onPick, onOutline, onClose }) {
+export function LayoutPicker({ deck, layouts, onPick, onOutline, onInclude, onClose }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -12,7 +12,8 @@ export function LayoutPicker({ deck, layouts, onPick, onOutline, onClose }) {
   }, [])
   return <div class="modal-scrim" onClick={onClose}>
     <div class="modal is-wide" role="dialog" aria-modal="true" aria-label="Add a slide" onClick={event => event.stopPropagation()}>
-      <div class="picker-head"><h2>Add a slide</h2><button class="btn is-small" onClick={onOutline}><Icon name="list" size={14} />Paste an outline</button></div>
+      <div class="picker-head"><h2>Add a slide</h2><button class="btn is-small" onClick={onOutline}><Icon name="list" size={14} />Paste an outline</button>
+        <button class="btn is-small" onClick={onInclude}><Icon name="file-text" size={14} />Slides from another file</button></div>
       <ul class="layout-grid">
         {orderLayouts(Object.values(layouts)).map(item => <li key={item.id}>
           <button class="theme-choice" onClick={() => onPick(item)}>

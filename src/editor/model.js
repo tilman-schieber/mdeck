@@ -1,9 +1,13 @@
 // Read-only helpers that derive editor views from the parsed deck and the
 // extension manifests.
 import { marked } from 'marked'
-import { findSlide, setRegion, setSlideMeta } from '../core/editDeck.js'
+import { findSlide, removeRegion, setRegion, setSlideMeta } from '../core/editDeck.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { insertPictures } from './markdownText.js'
+import { readBlocks } from './canvas/source.js'
+
+// Tags with content that is not Markdown.
+const OPAQUE = new Set(['poll', 'data', 'svg', 'style', 'script', 'iframe', 'video', 'audio', 'table'])
 export { slideTitle } from '../core/outline.js'
 
 // Body first, then the manifest's regions in order, then explicit regions the
@@ -40,6 +44,65 @@ export function setSlideProp(deck, id, key, value) {
   return setSlideMeta(deck, id, { props: Object.keys(props).length ? props : undefined })
 }
 
+// The areas a layout has besides the slide's own text.
+const areasOf = manifest => Object.keys(manifest?.regions ?? {}).filter(name => name !== 'body')
+export const missingAreas = (slide, manifest) => areasOf(manifest).filter(name => !slide.regions[name])
+
+/**
+ * Gives a slide the areas its layout declares. The slide's text is shared out
+ * among them when it has none yet: the heading stays above, the first part
+ * goes into the first area and the rest into the next.
+ */
+export function addAreas(deck, id, manifest) {
+  const slide = findSlide(deck, id)
+  const missing = missingAreas(slide, manifest)
+  const set = (name, text) => { deck = parseSlides(setRegion(deck, id, name, text)) }
+  if (missing.length > 1 && missing.length === areasOf(manifest).length) {
+    const text = regionText(deck, id, 'body')
+    const { blocks } = readBlocks(text, { opaque: OPAQUE })
+    const parts = blocks.filter(block => block.group === '')
+    const heading = parts[0]?.kind === 'heading' ? parts.shift() : null
+    if (parts.length) {
+      const notes = blocks.filter(block => block.kind === 'footnote').map(block => text.slice(block.start, block.end)).join('\n')
+      const end = parts.at(-1).end
+      const rest = parts[1] ? text.slice(parts[1].start, end) : ''
+      const first = text.slice(parts[0].start, parts[1]?.start ?? end)
+      set('body', [heading ? text.slice(heading.start, heading.end) : '', first.includes(notes) || rest.includes(notes) ? '' : notes].filter(Boolean).join('\n\n'))
+      set(missing[0], first.trim())
+      set(missing[1], rest)
+      missing.splice(0, 2)
+    }
+  }
+  for (const name of missing) set(name, '')
+  return deck.source
+}
+
+/** Another layout for a slide, which keeps everything that is on it. */
+export function changeLayout(deck, id, layout, manifest) {
+  deck = parseSlides(setSlideMeta(deck, id, { layout: layout === 'generic' ? undefined : layout }))
+  if (!manifest) return deck.source
+  const slide = findSlide(deck, id)
+  // What stands in an area the new layout does not have goes into the text.
+  const homeless = Object.keys(slide.regions).filter(name => name !== 'body' && !areasOf(manifest).includes(name))
+  if (homeless.length) {
+    const text = ['body', ...homeless].map(name => regionText(deck, id, name).trim()).filter(Boolean).join('\n\n')
+    for (const name of homeless) if (findSlide(deck, id).blocks.some(block => block.type === 'slot' && block.name === name)) deck = parseSlides(removeRegion(deck, id, name))
+    deck = parseSlides(setRegion(deck, id, 'body', text))
+  }
+  return missingAreas(findSlide(deck, id), manifest).length ? addAreas(deck, id, manifest) : deck.source
+}
+
+/** The Markdown at a selected thing's place replaced (canvas/canvas.js says where); null when it is not there any more. */
+export function replacePicked(deck, { slide: index, region, start, end, text }, next) {
+  const slide = deck.slides[index]
+  if (!slide) return null
+  const content = regionText(deck, slide.id, region)
+  const lead = content.length - content.trimStart().length
+  if (content.slice(lead + start, lead + end) !== text) return null
+  return setRegion(deck, slide.id, region, content.slice(0, lead + start) + next + content.slice(lead + end))
+}
+export const isPicked = (deck, picked) => !!picked?.region && replacePicked(deck, picked, picked.text) != null
+
 // A layout's property that takes the path of a picture.
 export const isPictureProp = (name, schema) => name === 'image' && schema?.type === 'string'
 
@@ -49,10 +112,37 @@ export function starterDeck(deck, layout) {
   return `${config.trim() ? `---\n${config.trimEnd()}\n---\n\n` : ''}---\n${layout.starter}`
 }
 
+const regionText = (deck, id, name) => (findSlide(deck, id).regions[name]?.content ?? '').replace(/\r\n?/g, '\n')
+// The first picture's path in a piece of Markdown; its description stays.
+const replacePicture = (text, path) => text.replace(/(!\[[^\]]*\]\()(?:<[^>]*>|[^)\s]*)/, (_, start) => start + path)
+
+/**
+ * A change made on the slide itself (canvas/canvas.js): new text for some of
+ * the slide's regions, and settings. Does nothing when the slide is no longer
+ * the one the change was made to.
+ */
+export function applyCanvasEdit(deck, { index, changes, meta, props }) {
+  let next = deck
+  const slide = () => next.slides[index]
+  if (!slide()) return deck.source
+  if (changes.some(({ region, expected }) => regionText(next, slide().id, region).trim() !== expected.trim())) return deck.source
+  for (const { region, content } of changes) next = parseSlides(setRegion(next, slide().id, region, content))
+  if (meta) next = parseSlides(setSlideMeta(next, slide().id, Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, metaValue(key, value)]))))
+  for (const [key, value] of Object.entries(props ?? {})) next = parseSlides(setSlideProp(next, slide().id, key, value ?? undefined))
+  return next.source
+}
+const metaValue = (key, value) => value == null ? undefined : key === 'number' && /^(?:0|[1-9]\d*)$/.test(value) ? Number(value) : value
+
 // Puts saved pictures on a slide: into the property or the text area (`region`,
 // after the line at `caret`) they were given to; without either, where the
 // layout shows its picture, and the rest into the text.
-export function placePictures(deck, id, paths, manifest, { prop = null, region = null, caret = Infinity } = {}) {
+export function placePictures(deck, id, paths, manifest, { prop = null, region = null, caret = Infinity, replace = null } = {}) {
+  // In place of another one: [text] of the slide from `start` on.
+  if (replace) {
+    const content = regionText(deck, id, replace.region)
+    if (content.slice(replace.start, replace.end) !== replace.text) return deck.source
+    return setRegion(deck, id, replace.region, content.slice(0, replace.start) + replacePicture(replace.text, paths[0]) + content.slice(replace.end))
+  }
   let source = deck.source, rest = paths
   if (!region) {
     const target = prop ?? Object.entries(manifest?.properties ?? {}).find(([name, schema]) => isPictureProp(name, schema))?.[0]

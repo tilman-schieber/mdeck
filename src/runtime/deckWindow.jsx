@@ -69,14 +69,21 @@ function handleDeckControl(ctrl, { drawHere, switchLanguage }) {
 
 // Editor preview: the editor pushes whole sources; render best effort and
 // report back. Bad decks never blank the preview here.
-async function startEditorPreview(control) {
+async function startEditorPreview(control, { canvas: wanted }) {
+  // Editing on the slide itself; only the editor's preview asks for it.
+  let canvas = null
+  if (wanted && (import.meta.env.DEV || typeof __MDECK_BROWSER_EDITOR__ !== 'undefined')) {
+    const { createCanvas } = await import('../editor/canvas/canvas.js')
+    canvas = createCanvas({ post: toParent, mount: context => mountDeck({ ...context, editor: true }) })
+  }
   const bridge = createEditorBridge({
     parse: parseSlides, validate: deck => validateDeck(deck, { layouts: manifests }), loadTheme, setExtensionOverrides,
     setCalloutLabels: config => { setCalloutLabels(config); setDeckLanguage(config); document.documentElement.lang = deckLanguage() },
-    applyOverrides: withConfigOverrides, mount: context => mountDeck({ ...context, editor: true }), post: toParent,
+    applyOverrides: withConfigOverrides, mount: context => canvas ? canvas.mount(context) : mountDeck({ ...context, editor: true }), post: toParent,
   })
   window.addEventListener('message', event => {
     if (event.source !== window.parent || event.origin !== window.location.origin) return
+    if (event.data?.canvasCommand) return canvas?.command(event.data.canvasCommand)
     if (!bridge.handleMessage(event.data)) control(event.data?.deckControl)
   })
   // Saving the deck or its reference file reformats the citations.
@@ -232,7 +239,7 @@ export async function startDeck({ url, parsed, deckConfig, editorMode, audienceM
   }
   const control = ctrl => handleDeckControl(ctrl, { drawHere, switchLanguage })
 
-  if (editorMode) return startEditorPreview(control)
+  if (editorMode) return startEditorPreview(control, { canvas: url.searchParams.get('canvas') === '1' })
 
   if (readerMode) {
     document.body.style.margin = '0'

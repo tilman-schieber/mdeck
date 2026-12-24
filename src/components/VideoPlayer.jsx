@@ -15,7 +15,7 @@ function getEmbedUrl(rawUrl, autoplay = false) {
   return rawUrl
 }
 
-export default function VideoPlayer({ src, url, play = 'click', aspect, muted }) {
+export default function VideoPlayer({ src, url, play = 'click', aspect, muted, width }) {
   const containerRef = useRef(null)
   const videoRef     = useRef(null)
 
@@ -155,6 +155,8 @@ export default function VideoPlayer({ src, url, play = 'click', aspect, muted })
     return () => stage.removeEventListener('slidechange', onSlideChange)
   }, [play, url])
 
+  // `width="60%"`: narrower than the text.
+  const narrow = /^\s*(\d{1,3})\s*%?\s*$/.exec(width ?? '')?.[1]
   const fixedAspect = typeof aspect === 'string' && aspect.trim() !== ''
 
   return (
@@ -165,8 +167,8 @@ export default function VideoPlayer({ src, url, play = 'click', aspect, muted })
       // wird flacher als das Video und dieses innen eingepasst -> schwarze
       // Ränder. Also die Breite passend zur Höhenbegrenzung mitdeckeln.
       style={fixedAspect
-        ? { aspectRatio: aspect, maxWidth: `calc(800px * (${aspect}))`, margin: '0 auto' }
-        : undefined}
+        ? { aspectRatio: aspect, maxWidth: `calc(800px * (${aspect}))`, margin: '0 auto', width: narrow && `${narrow}%` }
+        : narrow ? { width: `${narrow}%` } : undefined}
     >
       {url ? (
         iframeSrc

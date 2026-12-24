@@ -1,6 +1,6 @@
 // Starts the deck's page (src/runtime/main.jsx) once the kept deck is read.
-import { store, loadFiles, onDeckChange, onFilesChange, embedded } from './deck.js'
-import { formatReferences, useReferences } from './references.js'
+import { store, loadFiles, readAgain, onDeckChange, onFilesChange, embedded } from './deck.js'
+import { formatReferences, namesNewFile, useReferences } from './references.js'
 import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
 import { liveSession } from './live.js'
@@ -23,7 +23,11 @@ async function start() {
   const shown = ['theme', 'palette'].map(name => query.get(name)).filter(Boolean)
   if (query.get('editor') !== '1') return onFilesChange(changed => { if (!shown.length || changed.some(file => shown.some(id => file.includes(`/${id}/`)))) location.reload() })
   const { setBibliography } = await import('../src/runtime/citations.js')
-  onDeckChange({ changed: async ({ source }) => setBibliography(await formatReferences(source)) })
+  onDeckChange({ changed: async ({ source }) => {
+    // A reference file the editor has just added.
+    if (namesNewFile(source)) await readAgain()
+    setBibliography(await formatReferences(source))
+  } })
 }
 
 async function startEmbedded() {

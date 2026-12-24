@@ -1,6 +1,6 @@
 # Edit slides in your browser
 
-Your assistant and any text editor write the same slide file. If you prefer clicking and typing in forms, mdeck also has a visual editor:
+Your assistant and any text editor write the same slide file. If you prefer clicking and typing, mdeck also has a visual editor, where you never see Markdown:
 
 ```sh
 mdeck edit my-talk.md
@@ -11,8 +11,8 @@ Without a file name, in a folder without a `slides.md`, it opens the start page,
 This opens a page on your own computer with three parts:
 
 - **Slides**, on the left: the list of slides. Select one, add a new one by choosing a layout from pictures in your deck's look, duplicate it, remove it, or move it up and down, with the arrow buttons or by dragging it to its new place in the list. The eye beside a slide hides it in the talk: it stays in the deck, greyed out here, and the deck, presenter view, reader and PDF skip it (`hidden: true` in its settings).
-- **Preview**, in the middle: your presentation, always showing the selected slide. Use the buttons underneath to step through points and slides.
-- **Details**, on the right: what the selected slide contains. Every layout has one or more text areas for its content, and some have settings such as a picture or the width of two columns. Speaker notes are here too, and under **More** the slide's name, its time and other details. The **Markdown** tab shows the same slide as plain text, if you prefer that.
+- **The slide**, in the middle, as your audience will see it. Click a text and type; click anything else to change it. Use the buttons underneath to step through points and slides.
+- **Details**, on the right: the form for what you clicked, the slide's layout and settings, such as a picture or the width of two columns, and your speaker notes. Under **More** are the slide's name, its time and other details. **Text as Markdown** and the **Markdown** tab show the same slide as plain text, if you ever want it.
 
 ## Start from an outline
 
@@ -32,33 +32,56 @@ Next steps
 
 An outline or a list copied from Word works too, and so does Markdown, where headings start the slides. A first line of its own is the talk's title. The form lists the slides before you add them, and one undo takes them all away again. mdeck keeps your words as they are; it does not shorten or add anything.
 
-## Write text without Markdown
+## Write on the slide
 
-The buttons above each text area work on the selected text or the line you are on: a heading, **bold** (⌘B, or Ctrl+B), a list, a numbered list or a link. Click one again to take a heading, bold or a list away. The marks you see in the text, such as `#` and `-`, are what the slide file keeps.
+Click a text and type. **Enter** starts the next point or paragraph, **Tab** puts a point below the one above it, and **Backspace** at the start of a text joins it to the one before. What you type shows as you typed it; if you know Markdown, `**bold**`, or `- ` at the start of a line, still works.
 
-Bullets typed as "•", or pasted from PowerPoint or Word, become a list.
+The bar above the text changes what it is (a heading, text, bullets, numbers) and makes words **bold**, *emphasized*, code or a link. **Add…** puts a formula, a footnote, a citation or a new line into the text; click a formula or a citation in it to change it.
 
-## Add pictures
+A click on something else selects it, and Escape selects what is around it. The same bar then moves it up or down, copies it or removes it. Drag the handle on its left to put it anywhere else on the slide, also into the other column. The double arrow, **One by one**, makes points appear step by step while you present; what appears later is paler here.
 
-Drag a picture from your computer onto the slide in the preview, and it goes where the layout shows its picture, or below the text if the layout has no place for one. To choose the place yourself, drop or paste it into a text area, or click **Picture** above it. Layouts with a picture also have **Choose a picture** in their settings.
+New things come from the buttons above the slide and go below what you selected:
 
-mdeck copies the picture into an `img` folder beside your slide file and never changes the original. PNG, JPEG, GIF, WebP, AVIF and SVG work; save an iPhone's HEIC photo as JPEG first.
+- **Heading**, **Text**, **List** and **Picture**
+- **Insert**: tables, columns, boxes such as tips and warnings, quotes, code, formulas, videos, QR codes and references
+- Under **Insert** too, everything you can ask your audience: polls, scales, numbers, word clouds, open questions and a tap on a picture. [Ask your audience](audience.html) explains how people answer on their phones.
 
-## Insert a poll, a chart or a table
+### Change sizes
 
-**Insert**, beside the text buttons, opens a small form and puts the result below the line you are on:
+Drag the blue handle at the edge of the selected thing:
 
-- **Poll**: a question and its answers, one per field. Tick the right answers if there are any. [Ask your audience](audience.html) explains how people answer on their phones.
-- **Chart**: names and numbers in a small grid, shown as bars, lines or a few key figures.
-- **Table**: the same grid, shown as a table.
+- the line between the two sides of a split slide, between a picture and its text, or between columns
+- the side of a picture, a video or a QR code
+- the bottom of a chart, a word cloud or a picture people tap on
 
-You can paste cells copied from Excel or another spreadsheet into the grid; it grows to fit. To change a poll, a chart or a table later, change its words and numbers in the text area. [Show data](data.html) lists what else charts can do.
+A double-click on the handle goes back to the size the theme gives it. A picture never grows out of the slide.
+
+You place things in order, not in free positions: the layout and theme decide where they stand. That keeps every slide consistent, and lets you change the whole look with one setting. Another layout keeps everything that is on the slide.
+
+## Change charts, questions and the rest
+
+Click a chart, a poll, a box or a video, and its form opens on the right. The slide shows each change as you make it.
+
+- **Charts and tables of numbers**: type into the grid or paste cells copied from Excel or another spreadsheet; it grows to fit. Choose how the numbers are shown, what to pick out, the order, a unit and a title. [Show data](data.html) explains the choices.
+- **Questions**: the words, the answers and which are right, and what your audience sees when. For a tap on a picture, drag over the right spot.
+- **Code**: the language, and buttons to copy or run it.
+- **Formulas**: written in LaTeX, with buttons for the common symbols.
+- **Videos**: a file from your computer, or an address from YouTube, Vimeo or SwitchTube.
+- **Boxes** and **columns**: the kind and title of a box, one column more or less. **Take apart** keeps the content without the frame.
+
+In a table of text, click a cell and type. Tab goes to the next one, and after the last one adds a row.
+
+## Add pictures and videos
+
+Drag a picture from your computer onto the slide, and it goes where the layout shows its picture, or below the text if the layout has no place for one. **Picture** above the slide and pasting a copied picture do the same. Click a picture to replace it, add another beside it, or write a description for people who cannot see it.
+
+Layouts with a picture have it in their settings: whether it fills its place or is shown whole, and, with a click on the small picture, which part stays in view.
+
+mdeck copies pictures into an `img` folder and videos into a `video` folder beside your slide file, and never changes the original. PNG, JPEG, GIF, WebP, AVIF and SVG work, and MP4 or WebM for videos; save an iPhone's HEIC photo as JPEG first.
 
 ## Change the whole presentation
 
-The **Deck** tab in the right panel changes the whole presentation: the theme (chosen from pictures of your first slide in each one), the colors, light or dark, your name and title, and the slide shape.
-
-It is not a drag-and-drop editor like PowerPoint or Keynote. You do not place boxes or resize text on the slide; you fill in each slide's content and settings, and the layout and theme decide where things go and how they look. That is what keeps every slide consistent, and what lets you change the whole look with one setting.
+The **Deck** tab in the right panel changes the whole presentation: the theme (chosen from pictures of your first slide in each one), the colors, light or dark, your name, title and logo, the language and the slide shape. Your reference file and its citation style are there too, as are the reactions people can send, what readers of a shared talk can do, and any word mdeck puts on slides or phones that you would rather replace.
 
 ## Changes are saved as you go
 
@@ -94,7 +117,12 @@ Slide layouts are small programs; ask your assistant for one, or see [Make your 
 | Keys | What happens |
 |---|---|
 | ⌘Z, ⇧⌘Z or ⌘Y | Undo, redo |
-| ⌘B | Bold, in a slide's text |
+| ⌘B, ⌘I, ⌘E, ⌘K | Bold, emphasis, code and a link, in a slide's text |
+| ⌥↑, ⌥↓ (Alt on Windows) | Move the selected part of the slide |
+| ⌘D | Copy the selected part |
+| Delete | Remove the selected part |
+| Tab, ⇧Tab | A point one level down or up; the next or previous cell |
+| Escape | Stop typing; select what is around the selected part |
 | ↑ ↓, ← →, PgUp PgDn | Select the previous or next slide (outside text fields) |
 | ⌘↩ | Add a slide after the selected one |
 | ⌘⌫ | Remove the selected slide |

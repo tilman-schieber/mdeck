@@ -9,16 +9,18 @@ import { Diagnostics } from './Diagnostics.jsx'
 import { PalettePicker } from './PalettePicker.jsx'
 import { LookThumbnail } from './LookThumbnail.jsx'
 import { designUrl, DESIGN_TAB } from '../designLink.js'
+import { References, Audience, Words, FileField } from './DeckExtras.jsx'
 import { canDesign } from '../api.js'
 import { normalMode } from '../../runtime/hotspots.js'
 import { paramValue, paramDefault } from '../../extensions/params.js'
 
 // What the `show` setting controls: the label for each choice and its values.
 const SHOW = { organization: ['Organization', ['title', 'all', 'none']], author: ['Author and date', ['title', 'all', 'none']], numbers: ['Slide numbers', ['slides', 'all', 'none']], sections: ['Section labels', ['all', 'none']] }
-const META = [['title', 'Title'], ['author', 'Author'], ['organization', 'Organization'], ['date', 'Date'], ['logo', 'Logo path'], ['logo-dark', 'Logo for dark slides']]
+const META = [['title', 'Title'], ['author', 'Author'], ['organization', 'Organization'], ['date', 'Date']]
+const LOGO_TYPES = 'image/svg+xml,image/png,image/webp,image/jpeg'
 const isColor = value => /^#[0-9a-f]{3,8}$/i.test(String(value ?? '').trim())
 
-export function DeckSettings({ state, edit }) {
+export function DeckSettings({ state, edit, pickFile }) {
   const { deck, manifests, diagnostics, warnings } = state
   const config = deck.deckConfig
   const patch = (values, group) => edit(d => setDeckConfig(d, values), { group })
@@ -87,6 +89,8 @@ export function DeckSettings({ state, edit }) {
     </>}
     <p class="section-title">About the talk</p>
     {META.map(([key, label]) => <Field key={key} label={label}><input type="text" value={config.meta?.[key] ?? ''} onInput={e => meta(key, e.currentTarget.value)} /></Field>)}
+    <FileField label="Logo" accept={LOGO_TYPES} choose="Choose a picture" pickFile={pickFile} value={config.meta?.logo} onChange={value => meta('logo', value)} />
+    {config.meta?.logo && <FileField label="Logo for dark slides" hint="without one, the logo is shown inverted" accept={LOGO_TYPES} choose="Choose a picture" pickFile={pickFile} value={config.meta?.['logo-dark']} onChange={value => meta('logo-dark', value)} />}
     <Field label="Length" hint="how long the talk takes, e.g. 20m; slides without a time of their own share what is left"><input type="text" value={config.time ?? ''} placeholder="20m" onInput={e => text('time', e.currentTarget.value.trim())} /></Field>
     <p class="section-title">Slide frame</p>
     <div class="grid-2">
@@ -100,6 +104,11 @@ export function DeckSettings({ state, edit }) {
       </Field>
       <Field label="Language" hint="of the deck, e.g. en, de or de-CH"><input type="text" value={config.lang ?? ''} placeholder="en" onInput={e => text('lang', e.currentTarget.value)} /></Field>
     </div>
+    <p class="section-title">References</p>
+    <References config={config} patch={patch} show={show} pickFile={pickFile} />
+    <p class="section-title">Audience and readers</p>
+    <Audience config={config} patch={patch} />
+    <Words config={config} patch={patch} />
   </div>
 }
 

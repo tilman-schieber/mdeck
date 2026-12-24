@@ -18,7 +18,7 @@ import { resolve } from './node/path.js'
 const TEXT = /\.(md|csv|tsv|txt|json|toml|ya?ml|bib|bibtex|csl|svg|jsx?|css|html?)$/i
 const DATA = /\.(csv|tsv)$/i
 // Where a file of this kind goes; the slides then name it by that path.
-const FOLDERS = [[/\.(png|jpe?g|gif|webp|avif|svg)$/i, 'img/'], [/\.(mp4|m4v|webm|ogv)$/i, 'video/'], [/\.(mp3|m4a|ogg|wav)$/i, 'audio/'], [/\.(csv|tsv)$/i, 'data/'], [/\.jsx$/i, 'components/'], [/\.(woff2?|ttf|otf)$/i, 'fonts/']]
+const FOLDERS = [[/\.(png|jpe?g|gif|webp|avif|svg)$/i, 'img/'], [/\.(mp4|m4v|mov|webm|ogv)$/i, 'video/'], [/\.(mp3|m4a|ogg|wav)$/i, 'audio/'], [/\.(csv|tsv)$/i, 'data/'], [/\.jsx$/i, 'components/'], [/\.(woff2?|ttf|otf)$/i, 'fonts/']]
 const placeFor = name => (FOLDERS.find(([kind]) => kind.test(name))?.[1] ?? '') + name
 const bytes = text => new TextEncoder().encode(text)
 const sizeOf = count => count < 1000 ? `${count} bytes` : count < 1e6 ? `${Math.round(count / 1000)} KB` : `${(count / 1e6).toFixed(1)} MB`

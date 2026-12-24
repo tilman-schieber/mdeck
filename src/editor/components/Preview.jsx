@@ -3,10 +3,13 @@ import { Icon } from '../../components/Icon.jsx'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 const PREVIEW_URL = './?editor=1&embedded=1'
+const CANVAS_URL = `${PREVIEW_URL}&canvas=1`
 
 // Hosts the deck runtime in editor mode and keeps it fed with the current
 // source. Navigation inside the preview reports back so the outline follows.
-export function Preview({ source, selection, config = null, overrides = null, reloadKey = 0, width, height, onState, onRendered, bar = null, cover = null, total = 0 }) {
+// With `onCanvas` the slide can be edited in it: it gets what the frame says
+// (canvas/canvas.js), and `commandRef` a function to tell the frame something.
+export function Preview({ source, selection, config = null, overrides = null, reloadKey = 0, width, height, onState, onRendered, bar = null, cover = null, total = 0, onCanvas = null, canvasRev = 0, commandRef = null }) {
   const frame = useRef(null)
   // Counts what the frame reported, so that each report gets the source: the
   // page may load before the runtime in it listens. 0 while it loads.
@@ -17,11 +20,16 @@ export function Preview({ source, selection, config = null, overrides = null, re
   // names the frame itself as the message's source, which the runtime ignores.
   const post = message => { frame.current?.contentWindow?.postMessage(message, location.origin) }
 
+  const onCanvasRef = useRef(onCanvas)
+  onCanvasRef.current = onCanvas
+  if (commandRef) commandRef.current = canvasCommand => { frame.current?.focus(); post({ canvasCommand }) }
+
   useEffect(() => {
     const onMessage = event => {
       if (event.source !== frame.current?.contentWindow || event.origin !== location.origin) return
       const data = event.data ?? {}
       if (data.deckEditorReady) reportReady()
+      if (data.canvasEdit || data.canvasKey || data.canvasPicture || 'canvasSelection' in data) onCanvasRef.current?.(data)
       if (data.deckRendered) onRendered(data.deckRendered)
       if (data.deckStateChanged) {
         reported.current = data.deckStateChanged.index
@@ -37,9 +45,9 @@ export function Preview({ source, selection, config = null, overrides = null, re
   const overridesKey = JSON.stringify({ config, overrides })
   useEffect(() => {
     if (!ready) return
-    const id = setTimeout(() => post({ deckSource: { source, selection, config, overrides } }), 0)
+    const id = setTimeout(() => post({ deckSource: { source, selection, config, overrides, rev: canvasRev } }), 0)
     return () => clearTimeout(id)
-  }, [ready, source, overridesKey])
+  }, [ready, source, overridesKey, canvasRev])
 
   // Layout code is code inside the preview's module graph: after they
   // change on disk the frame reloads and reports ready again.
@@ -55,7 +63,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
     <div class="preview-frame">
       {/* The runtime's listener exists once the frame has loaded; its own ready
           message may arrive before this component listens, so both count. */}
-      <iframe ref={frame} title="Slide preview" src={PREVIEW_URL} onLoad={reportReady} style={{ aspectRatio: `${width} / ${height}` }} />
+      <iframe ref={frame} title="Slide preview" src={onCanvas ? CANVAS_URL : PREVIEW_URL} onLoad={reportReady} style={{ aspectRatio: `${width} / ${height}` }} />
       {cover}
     </div>
     <div class="preview-tools">

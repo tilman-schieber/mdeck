@@ -57,6 +57,8 @@ props:
 
 For a cropped picture, use `fit: cover`. You can add `position: "left center"` or `position: "70% 50%"` to choose which part stays in view.
 
+To make a picture in the text larger or smaller, add its width in percent of the text's width: `![Garden](./img/garden.jpg){width=60%}`. In the editor, drag its edge. A picture never runs off the slide. In the layout with a picture beside text, `ratio: [2, 1]` under `props` gives the picture twice the room of the text.
+
 ## Pictures that follow the theme
 
 An SVG drawing can take its colours from the theme, so it matches every theme, palette, and light or dark. Colour it with the palette's names instead of fixed colours, for example `fill: var(--accent, #1f3fd1)`; the colour after the comma is used wherever the picture is shown on its own. The names are `--bg`, `--surface`, `--ink`, `--ink-soft`, `--muted`, `--rule`, `--accent`, `--accent-2`, `--accent-3` and `--on-accent`.
@@ -102,6 +104,8 @@ To start a video when its slide appears, add `play="auto"`:
 ```html
 <videoplayer src="./video/tour.mp4" play="auto" />
 ```
+
+`width="60%"` makes the video narrower than the text.
 
 Automatic playback is muted. Leaving the slide stops the local video; automatic videos also return to the beginning.
 

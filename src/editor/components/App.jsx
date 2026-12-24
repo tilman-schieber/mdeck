@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { useDeckDocument } from '../useDeckDocument.js'
 import { installShortcuts } from '../keyboard.js'
 import { STATUS } from '../state.js'
@@ -9,12 +9,15 @@ import { Preview } from './Preview.jsx'
 import { Inspector } from './Inspector.jsx'
 import { DeckSettings } from './DeckSettings.jsx'
 import { OutlineForm } from './OutlineForm.jsx'
+import { IncludeDialog } from './IncludeForm.jsx'
 import { LayoutPicker } from './LayoutPicker.jsx'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
-import { placePictures } from '../model.js'
+import { placePictures, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
+import { CanvasBar } from './CanvasBar.jsx'
 import { savePictureFile, canDesign, presentHere, DeckMenu } from '../api.js'
 import { Resizer, readInspectorWidth, storeInspectorWidth } from './Resizer.jsx'
+import { roomsIn } from '../../live/roomTag.js'
 import { designUrl, DESIGN_TAB, launchPageUrl } from '../designLink.js'
 import markUrl from '../../../assets/logo/mark.svg'
 
@@ -22,6 +25,7 @@ export function App() {
   const { state, stateRef, dispatch, edit, resolve, loadError, reload, retry, flush, previewKey } = useDeckDocument()
   const [picker, setPicker] = useState(false)
   const [outline, setOutline] = useState(false)
+  const [include, setInclude] = useState(false)
   const [inspectorWidth, setInspectorWidth] = useState(readInspectorWidth)
   const resize = width => { setInspectorWidth(width); storeInspectorWidth(width) }
   const [home] = useState(launchPageUrl)
@@ -40,6 +44,33 @@ export function App() {
     } catch (error) { setPictureError(error.message) }
   }
 
+  // What someone does on the slide itself, in the preview.
+  const canvas = useRef(null)
+  const [picked, setPickedState] = useState(null)
+  const pickedRef = useRef(null)
+  const setPicked = next => { pickedRef.current = next; setPickedState(next) }
+  const onCanvas = ({ canvasEdit, canvasKey, canvasPicture, canvasSelection }) => {
+    if (canvasEdit) edit(d => applyCanvasEdit(d, canvasEdit), { group: canvasEdit.group ?? undefined, canvasRev: canvasEdit.rev })
+    if (canvasKey) actions[canvasKey]?.()
+    if (canvasPicture?.files) addPictures(canvasPicture.files, canvasPicture.place)
+    if (canvasPicture?.remove) edit(d => setSlideProp(d, d.slides[stateRef.current.selectedIndex].id, 'image', undefined))
+    if (canvasSelection !== undefined) {
+      // What the frame says may be older than what a form has written since.
+      const now = pickedRef.current, { deck } = stateRef.current
+      const same = now && canvasSelection && ['slide', 'region', 'kind', 'name', 'start'].every(key => now[key] === canvasSelection[key])
+      if (!same || isPicked(deck, canvasSelection) || !isPicked(deck, now)) setPicked(canvasSelection)
+    }
+  }
+  // A form's new text for the selected thing. The next one may come before the
+  // frame has drawn this one, so its place is known here at once.
+  const writePicked = (text, group) => {
+    const now = pickedRef.current
+    if (!now?.region || text === now.text) return
+    edit(d => replacePicked(d, now, text) ?? d.source, { group: group ? `picked:${now.slide}:${now.region}:${now.start}:${group}` : undefined })
+    setPicked({ ...now, text, end: now.start + text.length })
+  }
+  const pickFile = async file => (await savePictureFile(file)).path
+
   const select = index => dispatch({ type: 'select', index })
   const actions = {
     undo: () => dispatch({ type: 'undo' }),
@@ -55,6 +86,7 @@ export function App() {
     pick: layout => { const s = stateRef.current; edit(d => insertSlide(d, s.deck.slides.length ? s.selectedIndex + 1 : 0, layout.starter)); setPicker(false) },
     // All in one change, so one undo takes them away again.
     addSlides: slides => { const s = stateRef.current; edit(d => insertSlide(d, d.slides.length ? s.selectedIndex + 1 : 0, slides.join('\n---\n'))); setOutline(false) },
+    include: text => { const s = stateRef.current; edit(d => insertSlide(d, d.slides.length ? s.selectedIndex + 1 : 0, text)); setInclude(false) },
     resolve,
   }
   useEffect(() => installShortcuts(actions), [])
@@ -89,7 +121,9 @@ export function App() {
     <div class="editor-main" style={{ gridTemplateColumns: `240px minmax(0, 1fr) ${inspectorWidth}px` }}>
       <Outline deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex}
         onSelect={select} onAdd={actions.add} onDuplicate={actions.duplicate} onRemove={actions.remove} onMove={actions.move} onReorder={actions.reorder} onToggleHidden={actions.toggleHidden} />
-      <Preview source={state.source} selection={selection} reloadKey={previewKey} cover={<PictureDrop onFiles={addPictures} />} total={deck.slides.length} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
+      <Preview source={state.source} selection={selection} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
+        bar={<CanvasBar command={message => canvas.current?.(message)} onPictures={files => addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {})} takenRooms={() => roomsIn(deck.source).map(({ room }) => room)} />}
+        cover={<PictureDrop onFiles={addPictures} />} total={deck.slides.length} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={info => dispatch({ type: 'previewRendered', ...info })} />
       <aside class="editor-panel">
@@ -98,10 +132,11 @@ export function App() {
           <button class={tab === 'slide' ? 'is-active' : ''} onClick={() => dispatch({ type: 'setTab', tab: 'slide' })}>Slide</button>
           <button class={tab === 'deck' ? 'is-active' : ''} onClick={() => dispatch({ type: 'setTab', tab: 'deck' })}>Deck</button>
         </div>
-        {tab === 'deck' ? <DeckSettings state={state} edit={edit} /> : <Inspector state={state} dispatch={dispatch} edit={edit} addPictures={addPictures} />}
+        {tab === 'deck' ? <DeckSettings state={state} edit={edit} pickFile={pickFile} /> : <Inspector state={state} dispatch={dispatch} edit={edit} addPictures={addPictures} picked={picked} writePicked={writePicked} pickFile={pickFile} />}
       </aside>
     </div>
-    {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onClose={() => setPicker(false)} />}
+    {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onInclude={() => { setPicker(false); setInclude(true) }} onClose={() => setPicker(false)} />}
+    {include && <IncludeDialog onInsert={actions.include} onClose={() => setInclude(false)} />}
     {outline && <OutlineForm emptyDeck={!deck.slides.length} onInsert={actions.addSlides} onClose={() => setOutline(false)} />}
   </div>
 }

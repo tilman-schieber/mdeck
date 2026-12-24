@@ -7,7 +7,7 @@ export default function FullBleedLayout({ content, props }) {
   // other pictures are its CSS background.
   const drawing = props.image && themedSvg(props.image)
   return <>
-    <div class="slide-bg" style={{ backgroundImage: props.image && !drawing ? `url(${JSON.stringify(props.image)})` : undefined,
+    <div class="slide-bg" data-layout-picture style={{ backgroundImage: props.image && !drawing ? `url(${JSON.stringify(props.image)})` : undefined,
       backgroundSize: props.fit, backgroundPosition: props.position }}>
       {drawing && <Picture class="slide-bg-picture" src={props.image} alt={props.alt} fit={props.fit ?? 'cover'} />}
     </div>

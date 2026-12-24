@@ -16,7 +16,7 @@ src/
   cli/               Commands, scaffolding, and packaging
   core/              Slide parsing, source ranges, validation, editing helpers
   runtime/           Browser app: deck stage, presenter, reader and editor preview
-  editor/            Browser editor for decks, palettes, themes and layouts
+  editor/            Browser editor for decks, palettes, themes and layouts; canvas/ edits on the slide itself
   components/        Built-in interactive content, including the poll
   dataviews/         Shared API for built-in and deck-local data views
   live/              Audience rooms: server, `mdeck/live` client, answer-page lookup, and the
@@ -52,6 +52,7 @@ npm run test:browser     # real-Chrome check, also run in CI (set MDECK_CHROME i
 npm run test:themes      # every theme, light and dark, on every layout: fit, cut-off text, contrast (CI)
 npm run test:server      # `mdeck run --server` through a local server, with Chrome as the iPad
 npm run test:docs        # builds the documentation site and checks its live preview (CI)
+npm run test:canvas          # editing on the slide, in real Chrome
 npm run test:browser-editor  # the browser-only editor prototype, in real Chrome
 npm run browser-editor   # build and open that prototype
 npm run playground       # scratch deck with hot reload

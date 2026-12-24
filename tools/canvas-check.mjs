@@ -1,0 +1,260 @@
+// Edits a deck on its slides, in the editor of `mdeck edit`, the way a person
+// does: with the mouse and the keyboard, in a real Chrome. What ends up in the
+// slide file is what counts.
+//   npm run test:canvas [-- screenshot-folder]
+// Another browser, through its WebDriver server, as for browser-editor-check.mjs:
+//   MDECK_WEBDRIVER=http://127.0.0.1:4444 npm run test:canvas
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { launchChrome } from '../src/build/chrome.js'
+import { connectWebDriver } from './webdriver.mjs'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const pictures = process.argv[2] && resolve(process.argv[2])
+if (pictures) mkdirSync(pictures, { recursive: true })
+const folder = mkdtempSync(resolve(tmpdir(), 'mdeck-canvas-'))
+const file = resolve(folder, 'slides.md')
+const deck = `---
+theme: neue
+---
+
+---
+:::meta
+layout: title
+:::
+# The garden
+
+---
+# What we learned
+
+- Tomatoes need sun
+- Beans grow fast
+- Tools go missing
+
+Come and *dig* with us.
+
+---
+:::meta
+layout: split
+:::
+# Two sides
+
+:::slot left
+- One
+- Two
+:::
+
+:::slot right
+- Three
+:::
+
+---
+# Figures
+
+<data show="bar">
+month, kg
+Jun, 35
+Jul, 80
+</data>
+
+| Bed | Crop |
+|---|---|
+| 1 | Beans |
+
+---
+# A picture
+
+![Dots](./dots.svg)
+`
+writeFileSync(resolve(folder, 'dots.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400"><circle cx="400" cy="200" r="150" fill="#1f3fd1"/></svg>')
+writeFileSync(file, deck)
+const source = () => readFileSync(file, 'utf8')
+
+const port = await new Promise(done => { const probe = createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => done(port)) }) })
+const server = spawn(process.execPath, [resolve(root, 'bin/mdeck.js'), 'edit', file, '--port', String(port), '--no-open'], { cwd: folder, stdio: ['ignore', 'pipe', 'pipe'] })
+let log = ''
+for (const stream of [server.stdout, server.stderr]) stream.on('data', data => { log += data })
+
+const CODES = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 }
+const HELD = { Alt: 1, Control: 2, Shift: 8 }
+async function chrome() {
+  const browser = await launchChrome({ dir: folder, timeout: 45000 })
+  const open = async url => {
+    const page = await browser.open(url)
+    const { screenshot } = page
+    const mouse = (type, [x, y]) => page.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+    return Object.assign(page, {
+      async drag(points) {
+        await mouse('mousePressed', points[0])
+        for (const point of points.slice(1)) await mouse('mouseMoved', point)
+        await mouse('mouseReleased', points.at(-1))
+      },
+      async type(text) { for (const char of text) await page.send('Input.dispatchKeyEvent', { type: 'char', text: char }) },
+      async press(key, held = []) {
+        const modifiers = held.reduce((sum, name) => sum + HELD[name], 0)
+        const code = CODES[key] ?? key.toUpperCase().charCodeAt(0)
+        for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code: CODES[key] ? key : `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers, ...(type === 'rawKeyDown' && MOVES[key] && !modifiers ? { commands: [MOVES[key]] } : {}) })
+      },
+      resize: (width, height) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
+      screenshot: () => screenshot({ width: 1440, height: 860, scale: 2 }),
+    })
+  }
+  return { name: 'Chrome', open, close: browser.close }
+}
+const MOVES = { Backspace: 'DeleteBackward', End: 'MoveToEndOfLine', Home: 'MoveToBeginningOfLine' }
+
+const browser = process.env.MDECK_WEBDRIVER
+  ? await connectWebDriver(process.env.MDECK_WEBDRIVER, JSON.parse(process.env.MDECK_WEBDRIVER_OPTIONS ?? '{}'))
+  : await chrome()
+let page
+const picture = async name => { if (pictures) writeFileSync(resolve(pictures, name), await page.screenshot()) }
+try {
+  const address = `http://127.0.0.1:${port}/editor.html`
+  for (let i = 0; ; i++) {
+    if (await fetch(address).then(response => response.ok, () => false)) break
+    if (i > 150) throw new Error(`mdeck edit did not start:\n${log}`)
+    await delay(200)
+  }
+  const until = async (what, met) => {
+    for (const end = Date.now() + 30000; Date.now() < end;) { if (await met()) return; await delay(50) }
+    await picture('failed.png')
+    throw new Error(`${what} did not happen. The file:\n${source()}`)
+  }
+  const shows = expression => until(expression, () => page.evaluate(`(() => { try { return !!(${expression}) } catch { return false } })()`)) // the frame may still load
+  // The file has what was done; it is saved a moment later.
+  const file = (...texts) => until(`The file with ${JSON.stringify(texts)}`, () => texts.every(text => text instanceof RegExp ? text.test(source()) : source().includes(text)))
+
+  const frame = "document.querySelector('.preview iframe')"
+  const inFrame = `${frame}.contentDocument`
+  const slide = `${inFrame}?.querySelector('[data-deck-active]')`
+  const text = words => `[...${slide}.querySelectorAll('h1, h2, h3, p, li, td, th')].findLast(e => e.textContent.trim() === ${JSON.stringify(words)})`
+  const tools = `${inFrame}.querySelector('.mdeck-canvas-tools').shadowRoot`
+  const tool = title => `[...${tools}.querySelectorAll('.bar button, .bar select')].find(b => b.title.startsWith(${JSON.stringify(title)}))`
+  const button = words => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(words)} && b.offsetParent)`
+  // The middle of an element, or a place by its left edge, in the window.
+  const place = async (element, at = 0.5) => {
+    await shows(element)
+    return page.evaluate(`(() => { const e = ${element}; e.scrollIntoViewIfNeeded?.(); const r = e.getBoundingClientRect(), f = e.ownerDocument === document ? { left: 0, top: 0 } : ${frame}.getBoundingClientRect(); return [f.left + r.left + r.width * ${at}, f.top + r.top + r.height / 2] })()`)
+  }
+  const click = async (element, at) => page.drag([await place(element, at)])
+  const choose = (element, value) => page.evaluate(`(() => { const e = ${element}; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  const fill = (label, value) => page.evaluate(`(() => { const e = document.querySelector('.object-panel [aria-label=${JSON.stringify(label)}]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  const goTo = async number => { await click(`document.querySelectorAll('.outline-item')[${number - 1}]`); await until(`Slide ${number}`, () => page.evaluate(`document.querySelector('.preview-tools').textContent.includes('Slide ${number} of') && [...${inFrame}.querySelectorAll('deck-stage > section')].indexOf(${slide}) === ${number - 1}`)) }
+
+  page = await browser.open(address)
+  await page.resize(1440, 860)
+  await shows(`${inFrame}?.querySelector('deck-stage[data-canvas]') && ${slide}?.textContent.includes('The garden')`)
+
+  // A click on a title and typing.
+  await click(text('The garden'))
+  await page.press('End')
+  await page.type(' in spring')
+  await file('# The garden in spring')
+  await page.press('Escape')
+
+  // A list: a new point, one made a point of another, bold, and moved up.
+  await goTo(2)
+  await click(text('Beans grow fast'))
+  await page.press('End')
+  await page.press('Enter')
+  await page.type('Water * daily * please')
+  await file(/- Beans grow fast\n- Water \*? ?/, '- Tools go missing')
+  await page.press('Tab')
+  await file(/- Beans grow fast\n {2}- Water/)
+  await page.press('Tab', ['Shift'])
+  await file(/- Beans grow fast\n- Water/)
+  await page.press('ArrowUp', ['Alt'])
+  await file(/- Water.*\n- Beans grow fast/)
+  await picture('list.png')
+  await page.press('Escape')
+  await click(text('Tools go missing'))
+  await page.press('End')
+  await page.press('b', ['Control'])
+  await file('- Tools go **missing**')
+  await click(tool('One by one'))
+  await file(/:::steps\n- Tomatoes/)
+  await click(tool('One by one'))
+  await until('All at once again', () => !source().includes(':::steps'))
+  // Undo takes the changes back one by one.
+  await page.press('Escape')
+  await page.press('z', ['Control'])
+  await file(/:::steps\n- Tomatoes/)
+  await page.press('z', ['Control'])
+  await until('Undone', () => !source().includes(':::steps'))
+
+  // The word in the sentence keeps its emphasis when another is changed.
+  await click(text('Come and dig with us.'))
+  await page.press('End')
+  await page.press('Backspace')
+  await page.type(' soon!')
+  await file('Come and *dig* with us soon!')
+  await page.press('Escape')
+
+  // A point dragged to the other side of a split slide.
+  await goTo(3)
+  await click(text('Two'))
+  await page.press('Escape')
+  const grip = await place(`${tools}.querySelector('.grip')`), goal = await place(text('Three'), 0.02)
+  await page.drag([grip, [grip[0] + 20, grip[1] + 10], [goal[0], goal[1] - 10], [goal[0], goal[1] + 40]])
+  await file(/:::slot left\n- One\n:::[\s\S]*:::slot right\n- Three\n- Two\n:::/)
+  await picture('split.png')
+
+  // The line between the two sides, and a picture's edge.
+  const pull = async (dx, dy = 0) => { const edge = `${tools}.querySelector('.edge')`; const [x, y] = await place(edge); await page.drag([[x, y], [x + dx / 2, y + dy / 2], [x + dx, y + dy]]) }
+  await pull(-80)
+  await file(/ratio: \[\d+, \d+\]\n:::\n# Two sides/)
+  const [, less, more] = /ratio: \[(\d+), (\d+)\]/.exec(source()).map(Number)
+  if (less >= more) throw new Error(`The left side is not narrower: ${less}, ${more}`)
+  await goTo(5)
+  await click(`${slide}.querySelector('p.pictures img')`)
+  await pull(-60)
+  await file(/!\[Dots\]\(\.\/dots\.svg\)\{width=\d+%\}/)
+  await picture('size.png')
+
+  // A table: a cell, and Tab at the end adds a row.
+  await goTo(4)
+  await click(text('Beans'))
+  await page.press('End')
+  await page.type(' | peas')
+  await page.press('Tab')
+  await file('| 1 | Beans \\| peas |\n|')
+  await page.type('2')
+  await file(/\| 2 \| +\|/)
+  await page.press('Escape')
+
+  // A chart's form.
+  await click(`${slide}.querySelector('[data-mdeck-i]')`)
+  await shows("document.querySelector('.object-panel [aria-label=\"Row 2, column 2\"]')")
+  await fill('Row 2, column 2', '95')
+  await fill('Title', 'Harvest')
+  await file(/<data show="bar" title="Harvest">\nmonth, kg\nJun, 35\nJul, 95\n<\/data>/)
+  await picture('chart.png')
+
+  // Something new from the Insert menu opens its form.
+  await click("document.querySelector('.canvas-bar .insert-menu > button')")
+  await click(button('Box'))
+  await shows("document.querySelector('.object-panel[aria-label=Box] [aria-label=Title]')") // not the chart's form, which has a title too
+  await fill('Title', 'Mind')
+  await file(':::note Mind\nText\n:::')
+  await click(tool('Remove'))
+  await until('The box is gone', () => !source().includes(':::note'))
+
+  // Another layout keeps what is on the slide.
+  await goTo(2)
+  await choose("document.querySelector('.editor-panel .form select')", 'split')
+  await file(/layout: split\n:::\n# What we learned\n\n:::slot left\n- Tomatoes[\s\S]*:::slot right\nCome and \*dig\*/)
+
+  // What was not touched is as it was.
+  assert.ok(source().startsWith('---\ntheme: neue\n---\n\n---\n:::meta\nlayout: title\n:::\n# The garden in spring\n\n---\n'))
+  console.log(`Editing on the slide works in ${browser.name}.`)
+} finally {
+  await browser.close()
+  server.kill()
+  rmSync(folder, { recursive: true, force: true })
+}

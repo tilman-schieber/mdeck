@@ -197,7 +197,9 @@ const toCiteItem = item => clean({ id: item.id, locator: item.locator, label: it
 export async function formatBibliography({ items, texts, csl, lang, fallbackLang = null, nocite = [], deckDir = '.' }) {
   const diagnostics = []
   const byId = new Map(items.map(item => [item.id, item]))
-  const result = { ids: [...byId.keys()], clusters: {}, singles: {}, entries: {}, order: [], diagnostics }
+  // `names` is for choosing a work in the editor.
+  const names = Object.fromEntries(items.map(item => [item.id, [namesOf(item), item.issued?.['date-parts']?.[0]?.[0]].filter(Boolean).join(' ') + (item.title ? `: ${item.title}` : '')]))
+  const result = { ids: [...byId.keys()], names, clusters: {}, singles: {}, entries: {}, order: [], diagnostics }
 
   const clusters = texts.flatMap(text => scanCitations(text, { isKey: id => byId.has(id) }))
   const unknown = new Set(clusters.flatMap(cluster => cluster.items.map(item => item.id)).filter(id => !byId.has(id)))
