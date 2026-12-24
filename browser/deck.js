@@ -9,10 +9,14 @@ import { loadRegistry, mdeckHome } from '../src/extensions/discover.js'
 import { expandDeck } from '../src/build/include.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 
-// A file for readers carries its deck (readerFile.js), and the page that
-// prints one gets it from the editor that opened it (share.js).
-const printing = () => { try { return new URLSearchParams(location.search).has('print') ? window.opener?.mdeckPrint : null } catch { return null } }
-export const embedded = JSON.parse(document.getElementById('mdeck-deck')?.textContent || 'null') ?? printing() ?? null
+// A file for readers carries its deck (readerFile.js); the page that prints
+// one, or is drawn from, gets it from the editor that opened it (share.js,
+// slidePictures.js).
+const given = () => {
+  const query = new URLSearchParams(location.search)
+  try { return query.has('print') ? window.opener?.mdeckPrint : query.has('pictures') ? window.parent.mdeckPictures : null } catch { return null }
+}
+export const embedded = JSON.parse(document.getElementById('mdeck-deck')?.textContent || 'null') ?? given() ?? null
 export const store = embedded ? { read: () => embedded.deck } : createStore({ example })
 export const deck = store.read()
 export const deckPath = `${deckRoot}/${deck.file}`

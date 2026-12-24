@@ -98,7 +98,7 @@ export default defineConfig(({ mode }) => {
   const base = baseConfig(deck, { selfContained: reader, defaultView: reader ? 'reader' : 'deck' })
   return {
     ...base,
-    define: { ...base.define, ...(reader ? {} : { __MDECK_BROWSER_EDITOR__: 'true' }) },
+    define: { ...base.define, ...(reader ? { __MDECK_DEFAULT_VIEW__: 'globalThis.mdeckDefaultView' } : { __MDECK_BROWSER_EDITOR__: 'true' }) },
     base: './',
     publicDir: reader ? false : resolve(here, 'public'),
     plugins: [browserDeck({ reader }), preact(), slidesPlugin(deck, { editor: true, ink: false }), ...(reader ? [viteSingleFile(), readerFile] : [])],

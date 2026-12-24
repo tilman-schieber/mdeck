@@ -27,6 +27,8 @@ async function start() {
 }
 
 async function startEmbedded() {
+  // A folder to host opens as slides, a file that is sent for reading.
+  globalThis.mdeckDefaultView = embedded.view ?? 'reader'
   await loadFiles()
   useReferences(embedded.references)
   // Readers of a published deck see what was answered; who follows the talk

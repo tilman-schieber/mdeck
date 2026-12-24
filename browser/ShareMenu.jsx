@@ -1,11 +1,12 @@
-// Hands the deck out: one file for readers, a PDF, or a link on an MDeck server.
+// Hands the deck out: one file for readers, a PDF, pictures, a folder to
+// host, or a link on an MDeck server.
 import { useState } from 'preact/hooks'
 import { ago, publish, unpublish } from './publish.js'
 import { DECK_NAME_RE, nameFrom } from './deckFiles.js'
 import { hasKey, keepPublished, liveSession } from './live.js'
 import { deckServer } from './PollsMenu.jsx'
 import { deck } from './deck.js'
-import { saveFile } from './saveFile.js'
+import { saveFile, saveFiles } from './saveFile.js'
 import { parseSlideNumbers } from '../src/cli/args.js'
 
 const CHOICES = [
@@ -20,33 +21,52 @@ export function ShareMenu({ flush }) {
   const show = async () => {
     await flush()
     const server = deckServer()
-    setForm({ notes: false, activities: true, answers: true, drawings: true, slides: '', name: nameFrom(deck), server: server && hasKey(server) ? server : null })
+    setForm({ notes: false, activities: true, answers: true, drawings: true, slides: '', pdf: true, launchers: false, appearance: '', name: nameFrom(deck), server: server && hasKey(server) ? server : null })
   }
   const set = patch => setForm(current => current && { ...current, ...patch })
   const run = (label, work) => async () => {
     set({ busy: label, error: null, done: null, warnings: [], taken: null })
     try {
       const { notes, activities, answers, drawings, slides } = form
-      set({ busy: null, ...await work({ notes, activities, answers, drawings, slides: slides.trim() ? parseSlideNumbers(slides) : null }) })
+      const chosen = slides.trim() ? parseSlideNumbers(slides) : null
+      if (chosen && !chosen.length) throw new Error('Write the slides as numbers: 1,3-5')
+      set({ busy: null, ...await work({ notes, activities, answers, drawings, slides: chosen }) })
     } catch (error) { console.warn(error); set({ busy: null, error: error.message, taken: error.taken ?? null }) }
   }
+  const name = nameFrom(deck) || 'talk'
+  const drawing = (number, count) => set({ busy: `Drawing slide ${number} of ${count}…` })
   const file = run('Making the file…', async options => {
     const { readerFile } = await import('./share.js')
-    const { html, warnings } = await readerFile(options)
-    const name = `${nameFrom(deck) || 'talk'}.html`
-    saveFile(name, new Blob([html], { type: 'text/html' }))
-    return { warnings, done: { text: `Made ${name}. It opens in any browser, also offline.` } }
+    const { html, warnings } = await readerFile({ ...options, pdf: form.pdf, onProgress: drawing })
+    saveFile(`${name}.html`, new Blob([html], { type: 'text/html' }))
+    return { warnings, done: { text: `Made ${name}.html. It opens in any browser, also offline.` } }
   })
-  const pdf = () => {
+  const pdf = run('Making the PDF…', async options => {
+    const { deckPdf } = await import('./share.js')
+    const { data, warnings } = await deckPdf(options, drawing)
+    saveFile(`${name}.pdf`, new Blob([data], { type: 'application/pdf' }))
+    return { warnings, done: { text: `Made ${name}.pdf.` } }
+  })
+  const pictures = sheet => run('Drawing the slides…', async options => {
+    const { deckPictures } = await import('./share.js')
+    const { files, warnings } = await deckPictures({ ...options, appearance: form.appearance, sheet }, name, drawing)
+    return { warnings, done: { text: `Made ${saveFiles(files, `${name}-pictures`)}.` } }
+  })
+  const folder = run('Making the folder…', async options => {
+    const { hostedFolder } = await import('./share.js')
+    const { files, warnings } = await hostedFolder({ ...options, launchers: form.launchers })
+    return { warnings, done: { text: `Made ${saveFiles(files, `${name}-site`, { zip: true })}. Unpack it on any web server.` } }
+  })
+  const printed = () => {
     // Opened during the click, so that pop-up blockers allow it.
     const tab = window.open('about:blank', '_blank')
-    run('Preparing the PDF…', async options => {
+    run('Preparing the slides…', async options => {
       try {
-        if (!tab) throw new Error('The browser did not let this page open a tab for the PDF')
+        if (!tab) throw new Error('The browser did not let this page open a tab to print from')
         const { printDeck } = await import('./share.js')
         await printDeck(tab, options)
       } catch (error) { tab?.close(); throw error }
-      return { done: { text: 'In the print dialog, choose “Save as PDF”, with background graphics on.' } }
+      return { done: { text: 'In the print dialog, turn background graphics on.' } }
     })()
   }
   const put = replace => run('Publishing…', async options => {
@@ -71,10 +91,25 @@ export function ShareMenu({ flush }) {
           {CHOICES.map(([key, label, hint]) => <label key={key} class="share-choice"><input type="checkbox" checked={form[key]} onChange={event => set({ [key]: event.currentTarget.checked })} /> {label}{hint && <span class="hint-text"> {hint}</span>}</label>)}
           <label class="share-choice">Only slides <input type="text" class="share-slides" name="slides" value={form.slides} placeholder="all, or 1,3-5" onInput={event => set({ slides: event.currentTarget.value })} /></label>
         </fieldset>
-        <div class="deck-choices">
-          <button class="btn" onClick={file} disabled={!!form.busy}>One file to send or host</button>
-          <button class="btn" onClick={pdf} disabled={!!form.busy}>PDF…</button>
-        </div>
+        <fieldset disabled={!!form.busy}>
+          <h2>One file to send</h2>
+          <label class="share-choice"><input type="checkbox" checked={form.pdf} onChange={event => set({ pdf: event.currentTarget.checked })} /> A PDF inside, to download</label>
+          <div class="polls-actions"><button class="btn" onClick={file}>Make the file</button></div>
+          <h2>PDF</h2>
+          <div class="polls-actions">
+            <button class="btn" onClick={pdf} title="One page per slide; the text can be searched and copied">PDF</button>
+            <button class="btn" onClick={printed} title="Through the browser's print dialog, which can also save a PDF with sharp text at any size">Print…</button>
+          </div>
+          <h2>Pictures</h2>
+          <label class="share-choice">Colours <select class="share-look" value={form.appearance} onChange={event => set({ appearance: event.currentTarget.value })}><option value="">As in the deck</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <div class="polls-actions">
+            <button class="btn" onClick={pictures(false)}>A PNG of each slide</button>
+            <button class="btn" onClick={pictures(true)}>All slides in one PNG</button>
+          </div>
+          <h2>A folder to host</h2>
+          <label class="share-choice"><input type="checkbox" checked={form.launchers} onChange={event => set({ launchers: event.currentTarget.checked })} /> Files that present it from a computer without a network</label>
+          <div class="polls-actions"><button class="btn" onClick={folder}>Folder as a zip</button></div>
+        </fieldset>
         <h2>Publish on your MDeck server</h2>
         {form.server
           ? <>

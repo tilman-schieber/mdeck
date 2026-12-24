@@ -65,12 +65,15 @@ export function deckFrom(files, path, { name = '' } = {}) {
   }
 }
 
+// { path: bytes } as a zip. Pictures and the like are compressed already.
+export function zipOf(files) {
+  const packed = /\.(png|jpe?g|gif|webp|avif|mp4|m4v|webm|mp3|m4a|ogg|ogv|woff2?|pdf|zip)$/i
+  return zipSync(Object.fromEntries(Object.entries(files).map(([path, data]) => [path, [data, { level: packed.test(path) ? 0 : 6 }]])))
+}
+
 // The deck as a zip with one folder in it, as `mdeck edit` would have left it.
 export function deckZip({ file, folder, source, files }) {
-  const entries = { ...files, [file]: strToU8(source) }
-  // Pictures and the like are compressed already.
-  const packed = /\.(png|jpe?g|gif|webp|avif|mp4|m4v|webm|mp3|m4a|ogg|ogv|woff2?|pdf|zip)$/i
-  return zipSync(Object.fromEntries(Object.entries(entries).map(([path, data]) => [`${folder}/${path}`, [data, { level: packed.test(path) ? 0 : 6 }]])))
+  return zipOf(Object.fromEntries(Object.entries({ ...files, [file]: strToU8(source) }).map(([path, data]) => [`${folder}/${path}`, data])))
 }
 
 // What an MDeck server takes as a published deck's name.
