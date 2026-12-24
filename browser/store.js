@@ -6,6 +6,8 @@ import { pictureName, pictureExtension, numberedName, folderFor } from '../src/c
 export const DECK_KEY = 'mdeck-browser-deck'
 // The decks that are kept but not open, one entry each.
 const SHELF = 'mdeck-browser-deck:'
+// The packages from npm that a deck's code uses (npm.js).
+export const PACKAGES = 'mdeck-packages.json'
 const CACHE = 'mdeck-browser-files:'
 export const cacheName = id => CACHE + id
 export const isDeckCache = name => name.startsWith(CACHE)
@@ -60,6 +62,12 @@ export function createStore({ example, storage = globalThis.localStorage, newHas
       if (!deck) throw new Error('This deck is no longer kept here')
       change(deck)
     },
+    /** Another slide file of the open deck takes its place, a translation say. */
+    turnTo({ file, source }) {
+      const current = read()
+      save({ ...current, file, source, hash: newHash(), changed: Date.now() })
+    },
+    trust() { save({ ...read(), trusted: true }) },
     drop(id) { storage.removeItem(SHELF + id) },
     markKept(hash) { save({ ...read(), kept: hash }) },
   }

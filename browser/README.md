@@ -15,12 +15,17 @@ It opens the example `examples/project-update`.
 
 | Button | What it does | On the command line |
 | --- | --- | --- |
-| **Decks** | A new deck, also from an outline; the decks kept here; a zip, a folder or a `.md`; the examples | `mdeck`, `mdeck new`, `mdeck edit` |
+| **Decks** | A new deck, also from an outline; a PowerPoint file, a zip, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
 | **Download** | The deck as a zip, with the theme it uses if that was installed here | |
-| **Share** | One file for readers, a PDF, or a link on an MDeck server | `mdeck send`, `pdf`, `publish` |
-| **Talk** | Check, rehearse, answers from the talk as CSV or JSON | `mdeck check`, `rehearse`, `results` |
+| **Files** | What lies beside the slides: data as a table, references, videos, code; the deck in another language; npm packages for its code | the deck's folder, `npm install` |
+| **Share** | One file for readers with a PDF inside, a PDF, pictures of the slides, a folder to host, or a link on an MDeck server | `mdeck send`, `pdf`, `snapshot`, `build`, `publish` |
+| **Talk** | Check, also of what does not fit on a slide; rehearse; answers from the talk as CSV or JSON | `mdeck check`, `check --render`, `rehearse`, `results` |
 | **Polls** | The MDeck server and its server code | `MDECK_SERVER`, `MDECK_SERVER_KEY` |
-| **Design themes** | Copies of themes and palettes to change; more of them to install | `mdeck design`, `themes`, `palettes` |
+| **Design themes** | Copies of themes and palettes to change; more of them to install, and newer versions | `mdeck design`, `themes`, `palettes` |
+| **Add**, in the slide list | The layouts with their starter text | `mdeck list`, `starter` |
+
+`mdeck server` is what stays on the command line: polls, paired devices and
+published decks need a server that runs somewhere.
 
 ## Where decks are
 
@@ -36,7 +41,8 @@ keep. All windows show the one deck that is open; the others wait under
 | Hands out pictures and other files | `public/files-worker.js`, a service worker |
 | Announces changes on disk | `api.js`: changes from another tab |
 | Generates `virtual:*` from the deck | `virtual/*.js`, from the kept deck |
-| Bundles the deck's components | `code.jsx`, with sucrase, after a yes |
+| Bundles the deck's components | `code.jsx`, with sucrase, after a yes; `npm.js` fetches their packages |
+| Has Chrome draw a PDF and pictures | `slidePictures.js` draws the slides onto a canvas, `pdfFile.js` writes the PDF |
 | Writes themes and palettes into folders | the same code, over `node/fs.js`; `deck.js` keeps what it changed |
 | Builds the page for readers | `readerFile.js` puts the deck into `_mdeck/reader.html`, which the second build (`--mode reader`) makes |
 
@@ -71,11 +77,28 @@ reach in that browser: the kept deck and the server code. On an MDeck server
 that includes the pairing of talks presented through it (`mdeck run --server`),
 so there the editor should have an address of its own. Scripts written into the slides never run.
 
+### Packages from npm
+
+Code that imports a package asks for it under **Files**. `npm.js` then fetches
+it from registry.npmjs.org, checks it against the checksum npm gives, and
+keeps the files the code uses in `mdeck-packages.json`, beside the slides. A
+downloaded or sent deck brings them along. `package.json` gets the version, so
+that `npm install` makes the same deck work with `mdeck run`. A package that
+needs Node, a worker or WebAssembly does not run.
+
+## PDF and pictures
+
+The browser draws each slide, with its styles, fonts and pictures set into an
+SVG, onto a canvas. In a PDF such a picture lies under the slide's words,
+which can be searched and copied, and its links work. **Print…** opens the
+browser's dialog, whose PDF has text that stays sharp at any size and is
+smaller. A page from elsewhere in a slide (an `<iframe>`) is an empty box in
+both kinds of picture, a video its current frame, and a picture on another
+site is left out if that site does not let pages read it.
+
 ## Not here
 
-- Packages from npm in a deck's components. Files of the deck, Preact and
-  `mdeck/…` can be imported.
-- A PDF inside the file for readers, and PNG pictures of slides
-  (`mdeck snapshot`). The PDF comes from the browser's print dialog.
-- `mdeck build`, a folder to host: the one file for readers can be hosted.
-- Changing layouts and dataviews: they are code, written elsewhere and opened with the deck.
+- Building a theme repository (`mdeck themes build`): that is for the people
+  who publish themes, and runs in their repository.
+- Layouts and dataviews have no form to make them with. They are code, which
+  **Files** can write and change.

@@ -14,6 +14,7 @@
 - Buttons above the editor's text areas make a heading, bold text, lists, links and pictures, and "•" bullets, typed or pasted from PowerPoint, become lists.
 - The editor's **Insert** menu adds a poll, a chart or a table from a small form; cells can be pasted from a spreadsheet.
 - Adding a slide in the editor shows a picture of each layout in the deck's look, and a slide's id, hotspots and time moved under **More**.
+- The design page offers newer versions of installed themes and palettes, as `mdeck themes update` does.
 - `mdeck new` starts with a title slide showing the talk's title, no longer fills in an author or organization, and its example words explain themselves.
 - New example: a [project update](examples/project-update/slides.md) with figures, a chart and a poll.
 - Word clouds are laid out faster and pack more tightly, so the words can be larger (d3-cloud 2). The words of an existing cloud are arranged differently than before.

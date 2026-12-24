@@ -4,7 +4,7 @@
 import { existsSync, rmSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { loadRegistry, mdeckHome, removedBuiltIns, setRemovedBuiltIns, userExtensionsDir } from './discover.js'
-import { findEntry, installedPackages, installPackage, keyOf, loadCatalogue, obtainPackage, PackageError, removePackage, satisfies, withDependencies } from './packages.js'
+import { compareVersions, findEntry, installedPackages, installPackage, keyOf, loadCatalogue, obtainPackage, PackageError, removePackage, satisfies, withDependencies } from './packages.js'
 
 const fail = message => { throw new PackageError(message) }
 
@@ -88,7 +88,8 @@ export function removeHere(kind, id, where, { force = false } = {}) {
 }
 
 // What the design page lists: every theme and palette mdeck and the
-// repository offer, and which of them every deck has already.
+// repository offer, and which of them every deck has already; `installed` is
+// the version that is there when a newer one is offered.
 export async function offeredPackages() {
   const catalogue = await loadCatalogue()
   const hidden = removedBuiltIns()
@@ -96,7 +97,8 @@ export async function offeredPackages() {
   const entries = catalogue.entries.map(({ dir, ...entry }) => {
     const key = keyOf(entry.kind, entry.id)
     const removed = entry.builtIn && hidden.includes(key)
-    return { ...entry, removed, available: Boolean(installed[key]) || (entry.builtIn && !removed), ...(entry.preview ? { preview: new URL(entry.preview, catalogue.url).href } : {}) }
+    const have = installed[key]?.version
+    return { ...entry, removed, available: Boolean(installed[key]) || (entry.builtIn && !removed), ...(have && !entry.builtIn && compareVersions(entry.version, have) > 0 ? { installed: have } : {}), ...(entry.preview ? { preview: new URL(entry.preview, catalogue.url).href } : {}) }
   })
   return { url: catalogue.url, offline: catalogue.offline, entries }
 }
