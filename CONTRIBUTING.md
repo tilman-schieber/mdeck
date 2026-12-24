@@ -22,6 +22,7 @@ src/
   live/              Audience rooms: server, `mdeck/live` client, answer-page lookup, and the
                      server's relay for `--server` (tunnel.js; its other end is build/tunnelClient.js)
   start/             Start page that `mdeck` opens where there is no slides.md
+  import/            Reads PowerPoint files into slides; pptx.js runs without Node, too
   home/              Launch page that `mdeck run` opens
   layouts/         Shared rendering API, slide frame, typed properties
   extensions/        Manifest contract, discovery registry, appearance rules

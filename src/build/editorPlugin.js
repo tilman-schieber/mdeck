@@ -103,13 +103,13 @@ export function send(response, status, body) {
   response.end(text)
 }
 
-export function readBody(request) {
+export function readBody(request, limit = BODY_LIMIT) {
   return new Promise((resolvePromise, reject) => {
     const chunks = []
     let size = 0
     request.on('data', chunk => {
       size += chunk.length
-      if (size > BODY_LIMIT) { reject(Object.assign(new Error('Request body too large'), { status: 413 })); request.destroy(); return }
+      if (size > limit) { reject(Object.assign(new Error('Request body too large'), { status: 413 })); request.destroy(); return }
       chunks.push(chunk)
     })
     request.on('end', () => resolvePromise(Buffer.concat(chunks)))

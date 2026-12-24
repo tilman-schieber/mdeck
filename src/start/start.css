@@ -16,12 +16,18 @@ input, textarea { width: 100%; padding: 8px 10px; border: 1px solid #3a3a3a; bor
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: progress; opacity: 0.6; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid rgba(138, 180, 248, 0.6); outline-offset: 1px; }
-.primary { justify-self: start; padding: 8px 16px; border: 1px solid #3d6094; border-radius: 6px; background: #27436a; color: #e8f0ff; }
+.primary, #pptx { display: inline-block; text-decoration: none; justify-self: start; padding: 8px 16px; border: 1px solid #3d6094; border-radius: 6px; background: #27436a; color: #e8f0ff; }
 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 li button { display: grid; width: 100%; padding: 10px 12px; border: 1px solid #262626; border-radius: 6px; background: #1e1e1e; color: #a8a8a8; text-align: left; font-size: 13px; overflow-wrap: anywhere; }
 li button:hover:enabled { border-color: #4a6a8a; }
 li strong { color: #fff; font-size: 15px; font-weight: 600; }
 footer { color: #a0a0a0; font-size: 13px; overflow-wrap: anywhere; }
+section p, #import span { margin: 0 0 12px; color: #a8a8a8; font-size: 13px; }
+#pptx { background: #1e1e1e; border-color: #3a3a3a; color: #f2f2f2; }
+#left { margin-bottom: 16px; }
+#left li { padding: 8px 12px; border-left: 2px solid #3d6094; background: #1e1e1e; overflow-wrap: anywhere; }
+h2:focus { outline: none; }
+.is-dropping main { outline: 2px dashed #3d6094; outline-offset: -8px; }
 #error { margin: 0; padding: 10px 14px; border: 1px solid #5c2b28; border-radius: 6px; background: #3a1d1b; color: #f28b82; }
 [hidden] { display: none; }
 @media (max-width: 520px) { form { grid-template-columns: 1fr; } main { padding-top: 24px; } }

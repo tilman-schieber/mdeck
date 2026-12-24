@@ -1,0 +1,187 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { deflateRawSync } from 'node:zlib'
+import { checkDeck } from '../src/build/check.js'
+import { parseSlides } from '../src/core/parseSlides.js'
+import { loadRegistry } from '../src/extensions/discover.js'
+import { importTalk } from '../src/import/importTalk.js'
+import { readPptx } from '../src/import/pptx.js'
+import { parseXml } from '../src/import/xml.js'
+import { startPage } from '../src/start/server.js'
+
+const folder = () => mkdtempSync(resolve(tmpdir(), 'mdeck-import-'))
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+// A ZIP archive of { name: content }.
+function zip(files) {
+  const locals = [], entries = []
+  let at = 0
+  for (const [name, content] of Object.entries(files)) {
+    const data = Buffer.from(content), packed = deflateRawSync(data), local = Buffer.alloc(30), entry = Buffer.alloc(46)
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt16LE(name.length, 26)
+    entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(8, 10); entry.writeUInt32LE(packed.length, 20); entry.writeUInt32LE(data.length, 24); entry.writeUInt16LE(name.length, 28); entry.writeUInt32LE(at, 42)
+    locals.push(local, Buffer.from(name), packed); entries.push(entry, Buffer.from(name))
+    at += 30 + name.length + packed.length
+  }
+  const directory = Buffer.concat(entries), end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(at, 16)
+  return Buffer.concat([...locals, directory, end])
+}
+
+const rels = links => `<Relationships>${Object.entries(links).map(([id, [type, target, external]]) => `<Relationship Id="${id}" Type="http://x/${type}" Target="${target}"${external ? ' TargetMode="External"' : ''}/>`).join('')}</Relationships>`
+const run = (text, props = '') => `<a:r><a:rPr ${props}/><a:t>${text}</a:t></a:r>`
+const para = (content, props = '') => `<a:p><a:pPr ${props}/>${content.startsWith('<') ? content : run(content)}</a:p>`
+const xfrm = ([x, y, w, h]) => `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>`
+const shape = (ph, paragraphs, box) => `<p:sp><p:nvSpPr><p:cNvPr id="1" name="x"/><p:cNvSpPr/><p:nvPr>${ph ? `<p:ph ${ph}/>` : ''}</p:nvPr></p:nvSpPr><p:spPr>${box ? xfrm(box) : ''}</p:spPr><p:txBody><a:bodyPr/>${paragraphs}</p:txBody></p:sp>`
+const picture = (id, box, descr = '', crop = '') => `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture" descr="${descr}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${id}"/>${crop}</p:blipFill><p:spPr>${xfrm(box)}</p:spPr></p:pic>`
+const title = text => shape('type="title"', para(text))
+const tree = shapes => `<p:cSld><p:spTree>${shapes}</p:spTree></p:cSld>`
+
+// A PowerPoint file; each slide is { shapes, layout, show, links, notes }.
+function pptx(slides, files = {}) {
+  const all = {
+    '_rels/.rels': rels({ r1: ['officeDocument', 'ppt/presentation.xml'] }),
+    'ppt/presentation.xml': `<?xml version="1.0"?><p:presentation><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="s${i + 1}"/>`).join('')}</p:sldIdLst><p:sldSz cx="1000" cy="750"/></p:presentation>`,
+    'ppt/_rels/presentation.xml.rels': rels(Object.fromEntries(slides.map((_, i) => [`s${i + 1}`, ['slide', `slides/slide${i + 1}.xml`]]))),
+    'ppt/slideMasters/m.xml': `<p:sldMaster>${tree(shape('type="body" idx="1"', '', [50, 200, 900, 500]))}<p:txStyles><p:bodyStyle><a:lvl1pPr><a:buChar char="•"/></a:lvl1pPr><a:lvl2pPr><a:buChar char="–"/></a:lvl2pPr></p:bodyStyle></p:txStyles></p:sldMaster>`,
+    'ppt/media/image1.png': PNG, ...files,
+  }
+  slides.forEach(({ shapes, layout = 'obj', show, links = {}, notes }, i) => {
+    const n = i + 1
+    all[`ppt/slideLayouts/${n}.xml`] = `<p:sldLayout type="${layout}">${tree('')}</p:sldLayout>`
+    all[`ppt/slideLayouts/_rels/${n}.xml.rels`] = rels({ m: ['slideMaster', '../slideMasters/m.xml'] })
+    all[`ppt/slides/slide${n}.xml`] = `<p:sld${show ? ` show="${show}"` : ''}>${tree(shapes)}</p:sld>`
+    all[`ppt/slides/_rels/slide${n}.xml.rels`] = rels({ l: ['slideLayout', `../slideLayouts/${n}.xml`], ...(notes ? { n: ['notesSlide', `../notesSlides/${n}.xml`] } : {}), ...links })
+    if (notes) all[`ppt/notesSlides/${n}.xml`] = `<p:notes>${tree(shape('type="sldNum"', para('7')) + shape('type="body"', notes))}</p:notes>`
+  })
+  return zip(all)
+}
+const read = async (...args) => {
+  const talk = await readPptx(pptx(...args))
+  return { ...talk, left: talk.left.map(({ text }) => text) }
+}
+const image = { p1: ['image', '../media/image1.png'] }
+
+test('a talk: title slide, points with levels, notes, hidden slides, and it passes the check', async () => {
+  const dir = folder()
+  const talk = await importTalk(dir, { name: 'C:/x/Our Garden 2026.pptx', data: pptx([
+    { layout: 'title', shapes: shape('type="ctrTitle"', para('Our &amp; garden')) + shape('type="subTitle"', para('Spring')) },
+    { shapes: title('What grew') + shape('idx="1"', para('Beans') + para('many', 'lvl="1"') + para('') + para('Peas')), notes: para('Say hello') + para('Then *wait*') },
+    { shapes: title('Chapter'), layout: 'secHead' },
+    { shapes: title('Later') + shape('type="ftr"', para('Footer')), show: '0' },
+  ]) })
+  assert.equal(talk.file, resolve(dir, 'our-garden-2026/our-garden-2026.md'))
+  assert.deepEqual([talk.slides, talk.left], [4, []])
+  const source = readFileSync(talk.file, 'utf8'), { slides, deckConfig } = parseSlides(source)
+  assert.deepEqual([deckConfig.meta.title, deckConfig.width, deckConfig.height], ['Our & garden', 1920, 1440])
+  assert.equal(slides[0].meta.layout, 'title')
+  assert.match(slides[0].content, /# Our & garden\n\n## Spring/)
+  assert.match(slides[1].content, /# What grew\n\n- Beans\n {2}- many\n- Peas/)
+  assert.match(source, /:::notes\nSay hello\n\nThen \\\*wait\\\*\n:::/)
+  assert.equal(slides[2].meta.layout, 'chapter')
+  assert.equal(slides[3].meta.hidden, true)
+  assert.doesNotMatch(source, /Footer/)
+  assert.deepEqual(checkDeck(talk.file, loadRegistry(talk.file)).diagnostics, [])
+})
+
+test('text keeps its emphasis and links, and nothing in it turns into Markdown or HTML', async () => {
+  const { slides: [slide] } = await read([{ shapes: title('T') + shape('', para(run('Go ') + run('now', 'b="1"') + run(', ') + run('un', 'i="1"') + run('do H') + run('2', 'baseline="-25000"') + run('O')) +
+    para('# 5 * 3 &lt;script&gt; $x$ [a](b) snake_case') + para('1. :::') + para(':::notes') + para(`<a:r><a:rPr><a:hlinkClick r:id="w"/></a:rPr><a:t>site</a:t></a:r>${run(' ')}<a:r><a:rPr><a:hlinkClick r:id="j"/></a:rPr><a:t>bad</a:t></a:r>`), [0, 300, 900, 200]),
+  links: { w: ['hyperlink', 'https://example.org/a b', true], j: ['hyperlink', 'javascript:alert(1)', true] } }])
+  assert.equal(slide, `# T
+
+Go **now**, <em>un</em>do H<sub>2</sub>O
+
+\\# 5 \\* 3 &lt;script> \\$x\\$ \\[a\\](b) snake_case
+
+1\\. :::
+
+\\:::notes
+
+[site](<https://example.org/a%20b>) bad
+`)
+})
+
+test('numbered lists count, also from another start', async () => {
+  const numbered = (text, more = '', props = '') => `<a:p><a:pPr ${props}><a:buAutoNum type="arabicPeriod"${more}/></a:pPr>${run(text)}</a:p>`
+  const { slides: [slide] } = await read([{ shapes: title('T') + shape('', numbered('a', ' startAt="9"') + numbered('b', ' startAt="9"') + numbered('c', '', 'lvl="1"'), [0, 300, 900, 200]) }])
+  assert.match(slide, /9\. a\n10\. b\n {4}1\. c/)
+})
+
+test('pictures: beside text, filling the slide, kept once, with what cannot be shown reported', async () => {
+  const { slides, pictures, left } = await read([
+    { shapes: title('Photo') + shape('idx="1"', para('Words'), [0, 200, 480, 400]) + picture('p1', [520, 200, 480, 400], 'A bed of beans'), links: image },
+    { shapes: picture('p1', [0, 0, 1000, 750]), links: image },
+    { shapes: title('Old') + picture('w', [0, 200, 500, 400]) + picture('p1', [0, 200, 500, 400], '', '<a:srcRect l="20000"/>'), links: { w: ['image', '../media/x.wmf'], ...image } },
+  ], { 'ppt/media/x.wmf': 'x' })
+  assert.match(slides[0], /layout: split\n:::\n# Photo\n\n:::slot left\n- Words\n:::\n\n:::slot right\n!\[A bed of beans\]\(\.\/img\/slide-1\.png\)\n:::/)
+  assert.match(slides[1], /layout: full-bleed-image\nprops:\n {2}image: "\.\/img\/slide-1\.png"/)
+  assert.deepEqual(pictures.map(({ path, data }) => [path, Buffer.from(data).equals(PNG)]), [['./img/slide-1.png', true]])
+  assert.equal(left.length, 2)
+  assert.match(left[0], /WMF/)
+  assert.match(left[1], /cropped/)
+})
+
+test('a small picture on most slides is a logo and stays behind', async () => {
+  const { slides, pictures, left } = await read([1, 2, 3].map(n => ({ shapes: title(`S${n}`) + picture('p1', [900, 0, 90, 60]), links: image })))
+  assert.deepEqual([slides, pictures], [[':::meta\nlayout: title\n:::\n# S1\n', '# S2\n', '# S3\n'], []])
+  assert.match(left[0], /logo/)
+})
+
+test('tables, and charts from their numbers', async () => {
+  const cell = text => `<a:tc><a:txBody>${para(text)}</a:txBody></a:tc>`
+  const frame = (box, inner) => `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="3" name="x"/><p:nvPr/></p:nvGraphicFramePr>${xfrm(box).replaceAll('a:xfrm', 'p:xfrm')}<a:graphic>${inner}</a:graphic></p:graphicFrame>`
+  const cache = (kind, values, format = '') => `<c:${kind}Ref><c:${kind}Cache>${format}${values.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}</c:${kind}Cache></c:${kind}Ref>`
+  const chart = kind => `<c:chartSpace><c:chart><c:plotArea><c:${kind}><c:ser><c:tx>${cache('str', ['Harvest'])}</c:tx><c:cat>${cache('str', ['Beans', 'Peas'])}</c:cat><c:val>${cache('num', ['0.123456', '0.5'], '<c:formatCode>0.0%</c:formatCode>')}</c:val></c:ser></c:${kind}></c:plotArea></c:chart></c:chartSpace>`
+  const chartFrame = '<a:graphicData uri="http://x/chart"><c:chart r:id="c"/></a:graphicData>'
+  const { slides } = await read([
+    { shapes: title('Table') + frame([0, 200, 900, 300], `<a:graphicData uri="http://x/table"><a:tbl><a:tr>${cell('A')}${cell('B|C')}</a:tr><a:tr>${cell('1')}${cell('2')}</a:tr></a:tbl></a:graphicData>`) },
+    { shapes: title('Bars') + frame([0, 200, 900, 300], chartFrame), links: { c: ['chart', '/ppt/charts/bar.xml'] } },
+    { shapes: title('Pie') + frame([0, 200, 900, 300], chartFrame), links: { c: ['chart', '../charts/pie.xml'] } },
+  ], { 'ppt/charts/bar.xml': chart('barChart'), 'ppt/charts/pie.xml': chart('pieChart') })
+  assert.match(slides[0], /\| A \| B\\\|C \|\n\| --- \| --- \|\n\| 1 \| 2 \|/)
+  assert.match(slides[1], /<data show="bar">\nCategory, Harvest\nBeans, 12\.3%\nPeas, 50%\n<\/data>/)
+  assert.match(slides[2], /\| Beans \| 12\.3% \|/)
+})
+
+test('a drawing keeps its words in one line, and a text box on top is the heading', async () => {
+  const { slides: [slide], left } = await read([{ shapes: shape('', para('How it works', 'algn="ctr"'), [100, 20, 800, 80]) + [1, 2, 3, 4, 5, 6].map(n => shape('', para(`Step ${n}`), [n * 140, 300, 120, 80])).join('') }])
+  assert.equal(slide, '# How it works\n\nStep 1 · Step 2 · Step 3 · Step 4 · Step 5 · Step 6\n')
+  assert.match(left[0], /drawing/)
+})
+
+test('files that are no .pptx, or damaged, are refused without leaving a folder', async () => {
+  const dir = folder(), good = pptx([{ shapes: title('T') }])
+  const refused = async (data, message) => assert.rejects(importTalk(dir, { name: 'x.pptx', data }), error => error.status >= 400 && message.test(error.message))
+  await refused(Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(99)]), /old \.ppt/)
+  await refused(Buffer.from('hello, this is only text'), /not a PowerPoint/)
+  await refused(good.subarray(0, good.length - 40), /damaged/)
+  await refused(zip({ 'word/document.xml': '<a/>' }), /not a PowerPoint/)
+  await refused(pptx([]), /no slides/)
+  assert.deepEqual(readdirSync(dir), [])
+})
+
+test('the XML reader decodes text and expands no entity of the file', () => {
+  const root = parseXml('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY e "boo">]><x:a k="1 &gt; 0" y:k=\'2\'><!-- <b/> --><b>&#x41;&#66;&e;</b><![CDATA[<c>]]></x:a>')
+  assert.deepEqual([root.name, root.attrs, root.child('b').text, root.text], ['a', { k: '1 > 0', 'y:k': '2' }, 'AB&e;', '<c>'])
+})
+
+test('the start page takes a PowerPoint file, from its own page only', async t => {
+  const dir = folder(), started = []
+  const page = await startPage(dir, async (file, { isNew }) => { started.push([file, isNew]); return 'http://localhost/x' })
+  t.after(() => page.close())
+  const post = (data, headers = {}) => fetch(`${page.url}import?name=${encodeURIComponent('Grüße 1.pptx')}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', ...headers }, body: data })
+  const good = pptx([{ shapes: title('T') + picture('w', [0, 200, 500, 400]), links: { w: ['image', '../media/x.emf'] } }])
+  assert.equal((await post(good, { Origin: 'http://evil.test' })).status, 403)
+  assert.equal((await post(good, { 'Content-Type': 'text/plain' })).status, 415)
+  assert.equal((await post(Buffer.from('nothing'))).status, 415)
+  const answer = await (await post(good)).json()
+  assert.deepEqual([answer.url, answer.slides], ['http://localhost/x', 1])
+  assert.match(answer.left[0], /^Slide 1: a picture is left out; browsers do not show its format \(EMF\)$/)
+  assert.deepEqual(started, [[resolve(dir, 'gruße-1/gruße-1.md'), true]])
+  assert.ok(existsSync(started[0][0]))
+  assert.equal((await post(good)).status, 409)
+})

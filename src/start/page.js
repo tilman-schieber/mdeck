@@ -1,8 +1,11 @@
 // The start page in the browser (server.js serves it).
 const $ = id => document.getElementById(id)
 
-async function request(path, body) {
-  const response = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
+const request = (path, body) => body ? send(path, 'application/json', JSON.stringify(body)) : answer(fetch(path))
+const send = (path, type, body) => answer(fetch(path, { method: 'POST', headers: { 'Content-Type': type }, body }))
+
+async function answer(reply) {
+  const response = await reply
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`)
   return data
@@ -13,13 +16,45 @@ function fail(error) {
   $('error').hidden = false
 }
 
-async function choose(body) {
+// Keeps the page still while a talk is made; `make` ends by leaving the page.
+async function busy(make) {
   const buttons = document.querySelectorAll('button')
   $('error').hidden = true
   for (const button of buttons) button.disabled = true
-  try { location.replace((await request('/start', body)).url) }
+  try { await make() }
   catch (error) { fail(error); for (const button of buttons) button.disabled = false }
 }
+
+const choose = body => busy(async () => { location.replace((await request('/start', body)).url) })
+
+const MAX_BYTES = 512 * 1024 * 1024
+
+const importFile = file => busy(async () => {
+  if (file.size > MAX_BYTES) throw new Error('This file is larger than 512 MB. In PowerPoint, File, then Compress Pictures makes it smaller.')
+  $('pptx').textContent = 'Reading the slides…'
+  try {
+    const { url, slides, left } = await send(`/import?name=${encodeURIComponent(file.name)}`, 'application/octet-stream', file)
+    if (!left.length) return location.replace(url)
+    // What needs a look is shown before the editor takes this page's place.
+    for (const section of document.querySelectorAll('section')) section.hidden = section.id !== 'done'
+    $('done-title').textContent = `Your talk is ready, with ${slides} ${slides === 1 ? 'slide' : 'slides'}`
+    $('left').append(...left.map(line => { const li = document.createElement('li'); li.textContent = line; return li }))
+    $('edit').href = url
+    $('done-title').focus()
+  } finally { $('pptx').textContent = 'Choose a .pptx file' }
+})
+
+$('pptx').addEventListener('click', () => $('pptx-file').click())
+$('pptx-file').addEventListener('change', event => { const [file] = event.target.files; event.target.value = ''; if (file) importFile(file) })
+const dropping = event => event.dataTransfer?.types.includes('Files') && $('done').hidden && !$('pptx').disabled
+addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); document.body.classList.toggle('is-dropping', Boolean(dropping(event))) })
+addEventListener('dragleave', event => { if (!event.relatedTarget) document.body.classList.remove('is-dropping') })
+addEventListener('drop', event => {
+  document.body.classList.remove('is-dropping')
+  if (!event.dataTransfer?.files.length) return
+  event.preventDefault()
+  if (dropping(event)) importFile(event.dataTransfer.files[0])
+})
 
 function item(title, text, body) {
   const li = document.createElement('li'), button = document.createElement('button'), strong = document.createElement('strong')
