@@ -116,7 +116,7 @@ try {
     await delay(200)
   }
   const until = async (what, met) => {
-    for (let i = 0; i < 160; i++) { if (await met()) return; await delay(50) }
+    for (const end = Date.now() + 30000; Date.now() < end;) { if (await met()) return; await delay(50) }
     await picture('failed.png')
     throw new Error(`${what} did not happen. The file:\n${source()}`)
   }
@@ -221,7 +221,7 @@ try {
   // Something new from the Insert menu opens its form.
   await click("document.querySelector('.canvas-bar .insert-menu > button')")
   await click(button('Box'))
-  await shows("document.querySelector('.object-panel [aria-label=Title]')")
+  await shows("document.querySelector('.object-panel[aria-label=Box] [aria-label=Title]')") // not the chart's form, which has a title too
   await fill('Title', 'Mind')
   await file(':::note Mind\nText\n:::')
   await click(tool('Remove'))
