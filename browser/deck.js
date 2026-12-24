@@ -3,6 +3,7 @@
 import { example, extensions } from 'virtual:browser-deck'
 import { createStore, cacheName, keptFiles, DECK_KEY } from './store.js'
 import { files } from './node/fs.js'
+import { holdFiles } from './worker.js'
 import { builtinExtensionsRoot, deckRoot } from './paths.js'
 import { loadRegistry } from '../src/extensions/discover.js'
 import { expandDeck } from '../src/build/include.js'
@@ -11,7 +12,9 @@ export const store = createStore({ example })
 export const deck = store.read()
 export const deckPath = `${deckRoot}/${deck.file}`
 export const base = new URL('./', document.baseURI).href
-export const openCache = () => caches.open(cacheName(deck.id))
+// Kept open while the page is there (files-worker.js says why).
+let opened = null
+export const openCache = () => opened ??= caches.open(cacheName(deck.id))
 
 const TEXT = /\.(md|csv|tsv|txt|json|toml|ya?ml|bib|bibtex|csl|svg|jsx?|css)$/i
 export const addFile = async (path, response) => files.set(`${deckRoot}/${path}`, TEXT.test(path) ? await response.text() : null)
@@ -22,6 +25,7 @@ export async function loadFiles() {
   if (globalThis.caches && await caches.has(cacheName(deck.id))) {
     for (const [path, response] of await keptFiles(await openCache(), { base })) await addFile(path, response)
   }
+  if (globalThis.caches) window.addEventListener('pagehide', () => { if (opened) holdFiles(cacheName(deck.id)) })
   files.set(deckPath, deck.source)
 }
 

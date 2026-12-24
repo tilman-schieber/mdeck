@@ -2,6 +2,7 @@
 // same calls, answered from this browser's own storage.
 import { store, deck, base, openCache, addFile, loadFiles, registry, onDeckChange } from './deck.js'
 import { keepPicture, fileUrl } from './store.js'
+import { underWorker } from './worker.js'
 import { serializeRegistry } from '../src/extensions/discover.js'
 export { presentHere } from './present.js'
 export { DeckMenu } from './DeckMenu.jsx'
@@ -20,7 +21,7 @@ export class ConflictError extends Error {
 // Pictures need the service worker. Where there is none (some private
 // windows), the editor works without them.
 const worker = navigator.serviceWorker
-  ? navigator.serviceWorker.register('./files-worker.js').then(() => navigator.serviceWorker.ready).then(() => true, () => false)
+  ? navigator.serviceWorker.register('./files-worker.js').then(() => navigator.serviceWorker.ready).then(underWorker).then(() => true, () => false)
   : Promise.resolve(false)
 
 let loaded

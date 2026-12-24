@@ -8,7 +8,10 @@ const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf'
 
 export async function connectWebDriver(server, capabilities = {}) {
   const call = async (method, path, body) => {
-    const response = await fetch(`${server}${path}`, { method, ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) } : {}) })
+    // A browser that stops answering ends the check, and says at which step.
+    const signal = AbortSignal.timeout(60000)
+    const response = await fetch(`${server}${path}`, { method, signal, ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) } : {}) })
+      .catch(error => { throw new Error(`${method} ${path} ${JSON.stringify(body ?? {}).slice(0, 200)}: ${error.message}`) })
     const { value } = await response.json()
     if (!response.ok) throw new Error(`${path}: ${value?.message ?? response.status}`)
     return value
@@ -17,8 +20,9 @@ export async function connectWebDriver(server, capabilities = {}) {
   const session = (method, path, body) => call(method, `/session/${sessionId}${path}`, body)
   await session('POST', '/timeouts', { script: 45000 })
   let fresh = true
+  // Windows, not tabs: a tab in the background is not drawn, as Chrome's pages here all are.
   const open = async url => {
-    const handle = fresh ? await session('GET', '/window') : (await session('POST', '/window/new', { type: 'tab' })).handle
+    const handle = fresh ? await session('GET', '/window') : (await session('POST', '/window/new', { type: 'window' })).handle
     fresh = false
     const here = () => session('POST', '/window', { handle })
     const actions = async list => { await here(); await session('POST', '/actions', { actions: list }) }

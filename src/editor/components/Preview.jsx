@@ -8,15 +8,20 @@ const PREVIEW_URL = './?editor=1&embedded=1'
 // source. Navigation inside the preview reports back so the outline follows.
 export function Preview({ source, selection, config = null, overrides = null, reloadKey = 0, width, height, onState, onRendered, bar = null, cover = null, total = 0 }) {
   const frame = useRef(null)
-  const [ready, setReady] = useState(false)
+  // Counts what the frame reported, so that each report gets the source: the
+  // page may load before the runtime in it listens. 0 while it loads.
+  const [ready, setReady] = useState(0)
+  const reportReady = () => setReady(count => count + 1)
   const reported = useRef(null)
-  const post = message => frame.current?.contentWindow?.postMessage(message, location.origin)
+  // In braces: returning the call would make it a tail call, and Safari then
+  // names the frame itself as the message's source, which the runtime ignores.
+  const post = message => { frame.current?.contentWindow?.postMessage(message, location.origin) }
 
   useEffect(() => {
     const onMessage = event => {
       if (event.source !== frame.current?.contentWindow || event.origin !== location.origin) return
       const data = event.data ?? {}
-      if (data.deckEditorReady) setReady(true)
+      if (data.deckEditorReady) reportReady()
       if (data.deckRendered) onRendered(data.deckRendered)
       if (data.deckStateChanged) {
         reported.current = data.deckStateChanged.index
@@ -38,19 +43,19 @@ export function Preview({ source, selection, config = null, overrides = null, re
 
   // Layout code is code inside the preview's module graph: after they
   // change on disk the frame reloads and reports ready again.
-  useEffect(() => { if (reloadKey && frame.current) { setReady(false); frame.current.contentWindow?.location.reload() } }, [reloadKey])
+  useEffect(() => { if (reloadKey && frame.current) { setReady(0); frame.current.contentWindow?.location.reload() } }, [reloadKey])
 
   useEffect(() => {
     if (ready && reported.current !== selection.index) post({ deckControl: { command: 'setState', value: { index: selection.index, slideId: selection.slideId, step: -1 } } })
   }, [ready, selection.index])
 
   const control = command => post({ deckControl: { command } })
-  return <section class="preview" data-ready={String(ready)}>
+  return <section class="preview" data-ready={String(ready > 0)}>
     {bar && <div class="preview-bar">{bar}</div>}
     <div class="preview-frame">
       {/* The runtime's listener exists once the frame has loaded; its own ready
           message may arrive before this component listens, so both count. */}
-      <iframe ref={frame} title="Slide preview" src={PREVIEW_URL} onLoad={() => setReady(true)} style={{ aspectRatio: `${width} / ${height}` }} />
+      <iframe ref={frame} title="Slide preview" src={PREVIEW_URL} onLoad={reportReady} style={{ aspectRatio: `${width} / ${height}` }} />
       {cover}
     </div>
     <div class="preview-tools">

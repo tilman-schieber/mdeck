@@ -6,7 +6,8 @@
 // MDECK_WEBDRIVER_OPTIONS holds its capabilities as JSON.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
@@ -18,10 +19,11 @@ import { deckZip, files as deckFiles } from './browser-editor-deck.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pictures = process.argv[2] && resolve(process.argv[2])
 if (pictures) mkdirSync(pictures, { recursive: true })
-await build({ configFile: resolve(root, 'browser/vite.config.js'), logLevel: 'warn' })
+const dist = mkdtempSync(resolve(tmpdir(), 'mdeck-browser-editor-'))
+await build({ configFile: resolve(root, 'browser/vite.config.js'), logLevel: 'error', build: { outDir: dist } })
 
 // Plain files only: no request but GET, and nothing outside /try/.
-const files = serveDirectory(resolve(root, 'browser/dist'))
+const files = serveDirectory(dist)
 const refused = []
 const server = createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost')
@@ -33,7 +35,7 @@ await new Promise(done => server.listen(0, '127.0.0.1', done))
 const address = `http://127.0.0.1:${server.address().port}/try/`
 
 async function chrome() {
-  const browser = await launchChrome({ dir: resolve(root, 'browser/dist'), timeout: 45000 })
+  const browser = await launchChrome({ dir: dist, timeout: 45000 })
   const open = async url => {
     const page = await browser.open(url)
     const screenshot = page.screenshot
@@ -195,4 +197,5 @@ try {
   await browser.close()
   server.closeAllConnections()
   server.close()
+  rmSync(dist, { recursive: true, force: true })
 }

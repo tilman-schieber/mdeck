@@ -29,7 +29,8 @@ export function LayoutPicker({ deck, layouts, onPick, onClose }) {
 // the preview is (Preview.jsx).
 function LayoutPicture({ source, width, height }) {
   const frame = useRef(null)
-  const show = () => frame.current?.contentWindow?.postMessage({ deckSource: { source, selection: { index: 0, slideId: null } } }, location.origin)
+  // In braces for Safari, as in Preview.jsx.
+  const show = () => { frame.current?.contentWindow?.postMessage({ deckSource: { source, selection: { index: 0, slideId: null } } }, location.origin) }
   useEffect(() => {
     const ready = event => { if (event.source === frame.current?.contentWindow && event.origin === location.origin && event.data?.deckEditorReady) show() }
     window.addEventListener('message', ready)

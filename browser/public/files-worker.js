@@ -7,6 +7,14 @@ const OWN = /^(?:$|index\.html$|editor\.html$|files-worker\.js$|_mdeck\/)/
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+// A page loaded past the worker (a forced reload) asks to be answered again.
+// A private window in Safari empties a cache that nothing has open, also while
+// a page reloads, so the worker keeps the opened deck's open too (worker.js).
+let held = null
+self.addEventListener('message', event => {
+  if (event.data === 'claim') event.waitUntil(self.clients.claim())
+  if (event.data?.hold) event.waitUntil(caches.open(event.data.hold).then(cache => { held = cache; event.ports[0]?.postMessage('held') }))
+})
 self.addEventListener('fetch', event => {
   const { request } = event
   const url = new URL(request.url)

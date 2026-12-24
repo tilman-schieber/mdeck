@@ -3,6 +3,7 @@
 import { useRef, useState } from 'preact/hooks'
 import { store, deck, base, openCache } from './deck.js'
 import { cacheName, keptFiles, putFile } from './store.js'
+import { holdFiles } from './worker.js'
 import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from './deckFiles.js'
 import { drawnInk, forgetInk } from './ink.js'
 import { inkFileFor } from '../src/core/ink.js'
@@ -28,6 +29,7 @@ async function replaceDeck(next, trusted) {
   try {
     const cache = await caches.open(cacheName(id))
     for (const [path, data] of Object.entries(next.files)) await putFile(cache, path, data, { base })
+    await holdFiles(cacheName(id))
     store.open({ ...next, trusted, id })
   } catch (error) {
     await caches.delete(cacheName(id))

@@ -1,11 +1,12 @@
 // Starts the deck's page (src/runtime/main.jsx) once the kept deck is read.
 import { store, loadFiles, onDeckChange } from './deck.js'
 import { formatReferences } from './references.js'
+import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
 
 start()
 async function start() {
-  await loadFiles()
+  await Promise.all([loadFiles(), navigator.serviceWorker?.getRegistration().then(underWorker).catch(() => {})])
   await Promise.all([formatReferences(store.read().source), prepareCode()])
   await import('./host.js')
   await import('../src/runtime/main.jsx')
