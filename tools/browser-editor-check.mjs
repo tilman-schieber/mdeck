@@ -16,7 +16,7 @@ import { launchChrome, serveDirectory } from '../src/build/chrome.js'
 import { readZip } from '../browser/deckFiles.js'
 import { connectWebDriver } from './webdriver.mjs'
 import { bundlePackage } from '../src/extensions/packages.js'
-import { deckZip, files as deckFiles } from './browser-editor-deck.mjs'
+import { deckZip, files as deckFiles, pptx, smallSums } from './browser-editor-deck.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pictures = process.argv[2] && resolve(process.argv[2])
@@ -55,7 +55,8 @@ async function chrome() {
       pressRight: () => page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }),
       reload: () => page.send('Page.reload'),
       resize: (width, height) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
-      screenshot: () => screenshot({ width: 1440, height: 860, scale: 2 }),
+      // A tab behind another one is not drawn.
+      screenshot: async () => { await page.send('Page.bringToFront'); return screenshot({ width: 1440, height: 860, scale: 2 }) },
     })
   }
   return { name: 'Chrome', open, close: browser.close }
@@ -64,11 +65,12 @@ const browser = process.env.MDECK_WEBDRIVER
   ? await connectWebDriver(process.env.MDECK_WEBDRIVER, JSON.parse(process.env.MDECK_WEBDRIVER_OPTIONS ?? '{}'))
   : await chrome()
 try {
-  const until = async (page, expression) => {
+  const until = async (page, expression, attempts = 200) => {
     // A page that reloads meanwhile is asked again.
     for (let reloads = 0; reloads < 3; reloads++) {
-      try { if (await page.waitFor(expression, { attempts: 200, interval: 50 })) return; break } catch (error) { if (!/context was destroyed|navigation/i.test(error.message)) throw error }
+      try { if (await page.waitFor(expression, { attempts, interval: 50 })) return; break } catch (error) { if (!/context was destroyed|navigation/i.test(error.message)) throw error }
     }
+    await picture(page, 'failed.png')
     await picture(page, 'failed.png')
     throw new Error(`Condition did not become true: ${expression}`)
   }
@@ -236,6 +238,108 @@ try {
   assert.equal(await page.evaluate('caches.keys().then(names => names.length)'), before3 - 1, 'its files are gone too')
   await page.evaluate(`${button('Cancel')}.click()`)
 
+  // Handing out: what a page can make itself, saved as files.
+  const openMenu = async (menu, ready) => { await page.evaluate(`${button(menu)}.click()`); await until(page, ready) }
+  const made = async label => {
+    await page.evaluate("window.__zip = null; HTMLAnchorElement.prototype.click = function () { window.__zip = { name: this.download, href: this.href } }")
+    await page.evaluate(`${button(label)}.click()`)
+    await until(page, "!!window.__zip || !!document.querySelector('.share-form [role=alert]')", 900)
+    assert.equal(await page.evaluate("document.querySelector('.share-form [role=alert]')?.textContent ?? null"), null, label)
+    const { name, data } = await page.evaluate("(async () => { const reader = new FileReader(); reader.readAsDataURL(await (await fetch(window.__zip.href)).blob()); await new Promise(done => { reader.onload = done }); return { name: window.__zip.name, data: reader.result.split(',')[1] } })()")
+    await until(page, "!document.querySelector('.share-form fieldset').disabled")
+    return { name, bytes: new Uint8Array(Buffer.from(data, 'base64')) }
+  }
+  await openMenu('Share', "!!document.querySelector('.share-form')")
+  await picture(page, 'share-files.png')
+  const pdf = await made('Make the PDF')
+  assert.equal(pdf.name, 'ubung.pdf')
+  const pdfText = Buffer.from(pdf.bytes).toString('latin1')
+  assert.match(pdfText, /^%PDF-1\.7[^]*\/Count 7 [^]*%%EOF\n$/)
+  assert.ok(pdf.bytes.length > 100000, 'the pages have their pictures')
+  if (pictures) writeFileSync(resolve(pictures, 'made.pdf'), pdf.bytes)
+  const pngs = await made('A PNG of each slide')
+  assert.deepEqual(Object.keys(readZip(pngs.bytes)), [1, 2, 3, 4, 5, 6, 7].map(n => `ubung-0${n}.png`))
+  const sheet = await made('All slides in one PNG')
+  assert.equal(sheet.name, 'ubung-sheet.png')
+  // The themed drawing is a square of the theme's accent colour: neither white nor missing.
+  assert.ok(sheet.bytes.length > 20000)
+  if (pictures) writeFileSync(resolve(pictures, 'made-sheet.png'), sheet.bytes)
+  const sent = await made('Make the file')
+  assert.match(Buffer.from(sent.bytes).toString('utf8'), /<link rel="alternate" type="application\/pdf" href="data:application\/pdf;base64,JVBERi/)
+  const site = readZip((await made('Folder as a zip')).bytes)
+  assert.deepEqual(Object.keys(site).sort(), ['bilder/schön.png', 'index.html', 'part/dot.png'].sort())
+  for (const [path, data] of Object.entries(site)) { mkdirSync(dirname(resolve(dist, 'site', path)), { recursive: true }); writeFileSync(resolve(dist, 'site', path), data) }
+  await page.evaluate(`${button('Close')}.click()`)
+  const hosted = await browser.open(`${address}site/`)
+  await until(hosted, `${active}?.textContent.includes('Opened from a zip') && ${active}.querySelector('img[src*=bilder]')?.naturalWidth === 1`)
+  await hosted.close()
+
+  // Every slide looked at, as `mdeck check --render` does.
+  await openMenu('Talk', `!!${button('Look at every slide')}`)
+  await page.evaluate(`${button('Look at every slide')}.click()`)
+  // Firefox draws the picture of one pixel large, and this finds it.
+  await until(page, "/Everything fits|slide 1 .*taller than its place/.test(document.querySelector('.talk-form').textContent)")
+  await page.evaluate(`${button('Close')}.click()`)
+
+  // The files beside the slides: a table changed, a component written, one put in, one deleted.
+  const type = (selector, text) => page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  const labelled = label => `document.querySelector('[aria-label=${JSON.stringify(label)}]')`
+  await openMenu('Files', "document.querySelectorAll('.files-list li').length > 5")
+  await picture(page, 'files.png')
+  await page.evaluate(`${labelled('Edit data/yields.csv')}.click()`)
+  await until(page, `${labelled('Row 1, wheat')}?.value === '7.1'`)
+  await type('[aria-label="Row 1, wheat"]', '9.4')
+  await picture(page, 'table.png')
+  await page.evaluate(`${button('Save')}.click()`)
+  await until(page, "/Saved data/.test(document.querySelector('.files-form').textContent)")
+  await page.evaluate(`${labelled('Edit components/Counter.jsx')}.click()`)
+  await until(page, "document.querySelector('.files-text')?.value.includes('useShared')")
+  await type('.files-text', deckFiles['components/Counter.jsx'].replace("import './counter.css'", "import './counter.css'\nimport { sum } from 'small-sums'").replace('settings.start', 'sum(settings.start, 3)'))
+  await page.evaluate(`${button('Save')}.click()`)
+  await until(page, `!!${button('Get them from npm')}`)
+  // npm, as its registry answers.
+  await page.evaluate(`(() => { const real = window.fetch, packed = ${JSON.stringify(smallSums.tarball.toString('base64'))}; window.fetch = (url, ...rest) => url === 'https://registry.npmjs.org/small-sums' ? Promise.resolve(Response.json(${JSON.stringify(smallSums.list)})) : String(url).endsWith('small-sums-1.2.0.tgz') ? Promise.resolve(new Response(Uint8Array.from(atob(packed), c => c.charCodeAt(0)))) : real(url, ...rest) })()`)
+  await page.evaluate(`${button('Get them from npm')}.click()`)
+  await until(page, "/Got small-sums 1.2.0/.test(document.querySelector('.files-form').textContent)")
+  await page.evaluate("(() => { const files = new DataTransfer(); files.items.add(new File(['hello'], 'hello.txt')); const input = document.querySelector('.files-form').parentElement.previousElementSibling; input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()")
+  await until(page, `!!${labelled('Delete hello.txt')}`)
+  await page.evaluate(`${labelled('Delete hello.txt')}.click()`)
+  await until(page, `!!${button('Delete hello.txt')}`)
+  await page.evaluate(`${button('Delete hello.txt')}.click()`)
+  await until(page, `/Deleted hello/.test(document.querySelector('.files-form').textContent) && !${labelled('Delete hello.txt')}`)
+  await deck.reload()
+  await shows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 7 times'")
+  await shows('data', "slide.textContent.includes('9.4')")
+
+  // A second language, translated here, and back.
+  await page.evaluate("window.__before = true")
+  await type('.files-language [name=own]', 'en')
+  await type('.files-language [name=other]', 'de')
+  await page.evaluate(`${button('Copy the slides to translate them')}.click()`)
+  await until(page, "!window.__before && document.querySelector('.editor-topbar h1')?.title.includes('slides.de.md')")
+  await until(page, `!!${slide}`)
+  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = area.value.replace('Opened from a zip', 'Aus einem Zip'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
+  await deck.reload()
+  await shows('start', "slide.textContent.includes('Aus einem Zip')")
+  await page.evaluate("window.__before = true")
+  await openMenu('Files', `!!${button('Edit English slides.en.md')}`)
+  await picture(page, 'languages.png')
+  await page.evaluate(`${button('Edit English slides.en.md')}.click()`)
+  await until(page, `!window.__before && ${slide}?.textContent.includes('Opened from a zip')`)
+  const both = Object.keys((await downloaded()).files)
+  for (const path of ['slides.de.md', 'slides.en.md', 'mdeck-packages.json', 'package.json', 'slides.en.drawings.json']) assert.ok(both.includes(`Übung/${path}`), path)
+
+  // A PowerPoint file becomes a deck; what stayed behind is said first.
+  await page.evaluate("window.__before = true")
+  await openMenu('Decks', "!!document.querySelector('.modal .deck-choices')")
+  await page.evaluate(`(() => { const files = new DataTransfer(); files.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pptx.toString('base64'))}), c => c.charCodeAt(0))], 'Our Plan.pptx')); const input = document.querySelector('input[accept^=".pptx"]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await until(page, `!!${button('Open the deck')} || !window.__before`)
+  if (await page.evaluate(`!!${button('Open the deck')}`)) { await picture(page, 'powerpoint.png'); await page.evaluate(`${button('Open the deck')}.click()`) }
+  await until(page, `!window.__before && document.querySelector('.editor-topbar h1')?.textContent === 'our-plan' && ${slide}?.textContent.includes('Our Plan')`)
+  await decks(() => page.evaluate(`${listed('Übung')}.click()`))
+  await until(page, `${slide}?.textContent.includes('Opened from a zip')`)
+
   // The design page: a copy of a theme, changed, used in the deck; a theme installed from the repository.
   const design = await browser.open(`${address}design.html`)
   await design.resize(1440, 860)
@@ -381,7 +485,7 @@ try {
     await sentShows('data', "slide.querySelectorAll('.dataview--bar svg path').length === 2")
     await sentShows('cite', "slide.querySelector('cite')?.textContent.includes('Doe, 2020')")
     await sentShows('drawing', "slide.querySelector('rect[id^=themed]')")
-    await sentShows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 4 times'")
+    await sentShows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 7 times'")
     await sentShows('layout', "slide.querySelector('.own-banner')?.textContent.includes('Own layout')")
 
     await reader.close()
@@ -403,7 +507,7 @@ try {
     // The print page: every slide, for the browser's own dialog.
     await page.evaluate(`(() => { window.__open = window.open; window.open = (...given) => (window.__tab = window.__open(...given)); })()`)
     // A real click: only that lets a page open a tab.
-    await page.click(button('PDF…'))
+    await page.click(button('Print…'))
     await until(page, "(() => { const page = window.__tab?.document; if (page && !window.__tab.__print) { window.__tab.__print = true; window.__tab.print = () => { window.__printed = true } } return window.__printed || document.querySelector('.share-form [role=alert]') })() && true")
     assert.equal(await page.evaluate("document.querySelector('.share-form [role=alert]')?.textContent ?? null"), null)
     assert.equal(await page.evaluate("window.__tab.document.querySelector('deck-stage').length"), 7)

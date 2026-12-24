@@ -1,11 +1,14 @@
 // The decks kept in this browser: opens one of them, one from this computer or
-// an example, starts a new one, and downloads the open one.
+// an example, brings a PowerPoint file, starts a new one, and downloads the open one.
 import { useRef, useState } from 'preact/hooks'
+import './menus.css'
 import { store, deck, base, openCache, installedLook, registry } from './deck.js'
 import { cacheName, keptFiles, putFile } from './store.js'
 import { holdFiles } from './worker.js'
 import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from './deckFiles.js'
-import { drawnInk, forgetInk } from './ink.js'
+import { drawnInk } from './ink.js'
+import { leave } from './leave.js'
+import { FilesMenu } from './FilesMenu.jsx'
 import { PollsMenu } from './PollsMenu.jsx'
 import { ShareMenu } from './ShareMenu.jsx'
 import { TalkMenu } from './TalkMenu.jsx'
@@ -28,18 +31,6 @@ async function download() {
   store.markKept(now.hash)
 }
 
-// Drawings not saved in the deck's file yet belong to the open deck; they
-// are put there before another one takes its place.
-async function leave() {
-  const now = store.read()
-  const ink = drawnInk(now)
-  if (ink) await putFile(await openCache(), inkFileFor(now.file), new TextEncoder().encode(JSON.stringify(ink)), { base })
-}
-function arrive() {
-  forgetInk()
-  location.reload()
-}
-
 const full = error => error?.name === 'QuotaExceededError' ? new Error('There is no more room for decks in this browser. Delete one that you have downloaded.') : error
 
 // The new deck's files are in place before the page changes to it.
@@ -57,11 +48,11 @@ async function openDeck(next, trusted) {
     await globalThis.caches?.delete(cacheName(id))
     throw full(error)
   }
-  arrive()
+  location.reload()
 }
 async function takeUp(id) {
   try { await leave(); store.takeUp(id) } catch (error) { throw full(error) }
-  arrive()
+  location.reload()
 }
 async function drop(id) {
   store.drop(id)
@@ -96,10 +87,20 @@ export function DeckMenu({ flush }) {
     if (found.length === 1) await take(files, found[0], name)
     else setStep({ name: 'pick', files, found, from: name })
   })
+  const bring = async file => {
+    const { pptxTalk } = await import('../src/import/pptxTalk.js')
+    const name = file.name.replace(/\.[^.]+$/, '').trim()
+    const { text, slides, pictures, left } = await pptxTalk(name, await bytesOf(file))
+    const next = { source: text, file: `${fileNameFor(name)}.md`, folder: fileNameFor(name), files: Object.fromEntries(pictures.map(({ path, data }) => [path, data])) }
+    // The page is loaded anew with the deck, so what stayed behind is said first.
+    if (left.length) setStep({ name: 'brought', next, slides, left })
+    else await open(next, false)
+  }
   const chosen = guarded(async list => {
     if (!list.length) return
     setStep({ name: 'busy' })
     const [first] = list
+    if (list.length === 1 && /\.(pptx?|ppsx|potx)$/i.test(first.name)) return await bring(first)
     if (list.length === 1 && !first.webkitRelativePath && /\.zip$/i.test(first.name)) return read(readZip(await bytesOf(first)), first.name)
     const paths = list.map(file => [cleanPath(file.webkitRelativePath || file.name), file]).filter(([path]) => path)
     await read(Object.fromEntries(await Promise.all(paths.map(async ([path, file]) => [path, await bytesOf(file)]))), first.name)
@@ -132,10 +133,11 @@ export function DeckMenu({ flush }) {
   return <>
     <button class="btn is-small" onClick={async () => { await flush(); setStep({ name: 'choose' }) }} title="Your decks, a new one, or one from this computer">Decks</button>
     <button class="btn is-small" onClick={save} title="Download the deck with its pictures as a zip file">Download</button>
+    <FilesMenu flush={flush} />
     <ShareMenu flush={flush} />
     <TalkMenu flush={flush} />
     <PollsMenu flush={flush} />
-    <input ref={zip} type="file" accept=".zip,.md,application/zip,text/markdown" hidden onChange={picked} />
+    <input ref={zip} type="file" accept=".pptx,.zip,.md,application/zip,text/markdown,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
     {step && <div class="modal-scrim">
       <div class="modal" role="dialog" aria-modal="true" aria-label="Decks">
@@ -146,12 +148,13 @@ export function DeckMenu({ flush }) {
           <p class="hint-text">Decks stay in this browser. Nothing is uploaded. Download the ones you want to keep.</p>
           <div class="deck-choices">
             <button class="btn is-primary" onClick={() => setStep({ name: 'new' })}>New deck…</button>
-            <button class="btn" onClick={() => zip.current.click()}>Zip or slides file…</button>
+            <button class="btn" onClick={() => zip.current.click()}>PowerPoint, zip or slides file…</button>
             <button class="btn" onClick={() => folder.current.click()}>Folder…</button>
           </div>
           {shelf.length > 0 && <><p class="section-title">Your other decks</p><ul class="deck-list">{shelf.map(row)}</ul></>}
           <p class="section-title">Start from an example</p>
           <ul class="deck-list">{EXAMPLES.map(item => <li key={item.id}><button class="btn" title={item.description} onClick={() => example(item)}><span>{item.title}</span></button></li>)}</ul>
+          <p class="hint-text deck-help"><a href="https://gh.tschieber.de/mdeck/" target="_blank" rel="noopener">Guides</a> · <a href="./_mdeck/write-slides.md" download="SKILL.md" title="Instructions with which an AI assistant writes slides for mdeck">Slide-writing skill for AI assistants</a></p>
         </>}
         {step.name === 'new' && <form class="new-deck" onSubmit={create}>
           <label class="hint-text">Title<input type="text" name="title" maxlength="200" autofocus placeholder="Our spring garden" /></label>
@@ -168,6 +171,11 @@ export function DeckMenu({ flush }) {
         {step.name === 'pick' && <>
           <p class="hint-text">Which file has the slides?</p>
           <div class="deck-choices">{step.found.map(path => <button key={path} class="btn" onClick={() => take(step.files, path, step.from)}>{path}</button>)}</div>
+        </>}
+        {step.name === 'brought' && <>
+          <p class="hint-text">{step.slides === 1 ? 'One slide is' : `${step.slides} slides are`} ready, with a theme of mdeck in place of the design. This stayed behind:</p>
+          <ul class="deck-left">{step.left.map(line => <li key={line}>{line}</li>)}</ul>
+          <div class="deck-choices"><button class="btn is-primary" onClick={() => open(step.next, false)}>Open the deck</button></div>
         </>}
         {step.name === 'check' && <>
           {step.next.outside && <p class="hint-text">The slides name files outside their folder ({step.next.folder}). Those will be missing.</p>}

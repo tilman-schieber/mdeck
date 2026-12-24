@@ -1,0 +1,14 @@
+/* The dialogs only the browser editor has; the rest is in src/editor/editor.css. */
+.modal fieldset { border: 0; margin: 0; padding: 0; }
+.modal select.share-look { width: auto; }
+.files-form h2:not(:first-child) { margin-top: 20px; }
+.deck-list li > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.files-list { max-height: 34vh; }
+.files-list .btn:first-child { flex: none; }
+.modal textarea.files-text { min-height: 45vh; }
+.files-table { max-height: 50vh; }
+.files-table td:last-child { min-width: 0; width: 1%; }
+.files-language { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.files-language input[type=text] { width: 6em; }
+.deck-left { margin: 8px 0; padding-inline-start: 18px; max-height: 40vh; overflow: auto; color: #d6d6d6; }
+.deck-help { margin: 14px 0; }

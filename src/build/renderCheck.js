@@ -4,49 +4,18 @@
 // saves pictures of slides, so a person or an assistant can look at them.
 // Both build the deck as it is (with the extensions installed here), show
 // every slide with all its steps revealed, as in a PDF, and need Chrome
-// (MDECK_CHROME). The measuring is the theme check's (themeCheck.js).
+// (MDECK_CHROME). The measuring is the theme check's (measureSlide.js).
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, resolve } from 'node:path'
 import { launchChrome } from './chrome.js'
 import { frameworkRoot } from '../paths.js'
-import { parseSlides, shownSlides } from '../core/parseSlides.js'
-import { MEASURE, RECORDER, settle } from './themeCheck.js'
-import { expandDeck } from './include.js'
+import { MEASURE, slideProblems } from './measureSlide.js'
+import { deckLabels, slideLabels } from './slideLabels.js'
+import { RECORDER, settle } from './themeCheck.js'
 
-// Each slide's number, line and heading, for messages.
-// The labels of the deck as shown, its includes in place (include.js); a
-// slide from an included file names that file and its line there.
-export function deckLabels(slidesPath) {
-  const abs = resolve(slidesPath)
-  const { source, origins } = expandDeck(abs)
-  const labels = slideLabels(source)
-  if (!origins) return labels
-  const byFile = new Map()
-  const lineIn = (file, id) => {
-    if (!byFile.has(file)) byFile.set(file, slideLabels(readFileSync(file, 'utf8')))
-    return byFile.get(file).find(label => label.id === id)?.line ?? 1
-  }
-  return labels.map(label => {
-    const origin = origins[label.id]
-    if (!origin) return label
-    return { ...label, line: lineIn(origin.file, origin.id), ...(origin.file !== abs ? { file: origin.file } : {}) }
-  })
-}
-
-export function slideLabels(source) {
-  // Numbered as the deck shows them: hidden slides are not.
-  return shownSlides(parseSlides(source)).slides.map((slide, index) => {
-    // The slide's first written line, past its settings and blank lines.
-    const body = slide.bodySource ?? slide.source ?? { start: 0, end: 0 }
-    let start = body.start
-    while (/\s/.test(source[start] ?? '') && start < body.end) start++
-    const line = source.slice(0, start).split('\n').length
-    const heading = /^#{1,2}\s+(.+)$/m.exec(slide.content ?? '')?.[1]?.replace(/[*_`]/g, '').trim() ?? null
-    return { number: index + 1, id: slide.id, line, heading }
-  })
-}
+export { deckLabels, slideLabels }
 
 // Builds the deck into a temporary folder and opens it in Chrome for
 // `use({ page, count })`, at `appearance` ('' for the deck's own), with every
@@ -85,13 +54,7 @@ export function renderCheck(slidesPath) {
     for (let index = 0; index < count; index++) {
       await show(index)
       const label = labels[index] ?? { number: index + 1, line: 1, heading: null }
-      const where = `slide ${label.number}${label.heading ? ` (“${label.heading}”)` : ''}`
-      // Content that does not fit cuts off line after line; the first says which.
-      const problems = await page.evaluate(MEASURE)
-      const cut = problems.filter(problem => problem.endsWith(' is cut off at the edge'))
-      const shown = problems.filter(problem => !cut.includes(problem))
-      if (cut.length) shown.push(cut.length === 1 ? cut[0] : `${cut[0].replace(/ is cut off at the edge$/, '')} and ${cut.length - 1} more ${cut.length === 2 ? 'line is' : 'lines are'} cut off at the edge`)
-      for (const problem of shown) diagnostics.push({ severity: 'warning', code: 'render', message: `${where}: ${problem}`, line: label.line, ...(label.file ? { file: label.file } : {}) })
+      for (const message of slideProblems(await page.evaluate(MEASURE), label)) diagnostics.push({ severity: 'warning', code: 'render', message, line: label.line, ...(label.file ? { file: label.file } : {}) })
     }
     // The deck's own warning about content that does not fit is said above, per slide.
     for (const line of (await page.evaluate('window.__report')).filter(line => !/has more content than fits/.test(line))) diagnostics.push({ severity: line.startsWith('error') ? 'error' : 'warning', code: 'render', message: `the page reported ${line}`, line: 1 })

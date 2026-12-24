@@ -1,13 +1,14 @@
 // The deck's own code (components, layouts, dataviews), run in the page. It
 // runs only when the person who opened the deck allowed it (DeckMenu.jsx),
 // and each file only once a slide needs it. A file may import mdeck's
-// modules, Preact and files of the deck; packages from npm are not here.
+// modules, Preact, files of the deck, and packages from npm once those were
+// fetched for it (npm.js).
 import { h } from 'preact'
 import { deck, base, embedded } from './deck.js'
 import { deckRoot } from './paths.js'
 import { files, existsSync } from './node/fs.js'
 import { resolve, dirname } from './node/path.js'
-import { fileUrl } from './store.js'
+import { fileUrl, PACKAGES } from './store.js'
 
 let transform = null
 let host = {}
@@ -61,9 +62,32 @@ function load(file) {
   return module.exports
 }
 
+// The deck's packages from npm, kept in one file (npm.js).
+let packages = null
+const ofPackages = () => packages ??= JSON.parse(files.get(`${deckRoot}/${PACKAGES}`) ?? '{"roots":{},"files":{}}')
+function loadPackaged(id) {
+  if (modules.has(id)) return modules.get(id).exports
+  const { code, imports, json, css } = ofPackages().files[id]
+  const module = { exports: json ? JSON.parse(json) : {} }
+  modules.set(id, module)
+  if (css) document.head.append(Object.assign(document.createElement('style'), { textContent: css }))
+  if (code) {
+    try { new Function('require', 'module', 'exports', 'global', code)(name => imports[name] === 'none' ? {} : imports[name] ? loadPackaged(imports[name]) : given(name, id), module, module.exports, globalThis) } catch (error) { modules.delete(id); throw error }
+  }
+  return module.exports
+}
+function given(name, from) {
+  if (Object.hasOwn(host, name)) return host[name]
+  throw new Error(`"${name}", which ${from.split('/').slice(0, from.startsWith('@') ? 2 : 1).join('/')} asks for, does not run in a browser`)
+}
+
 function importFrom(from, name) {
   if (Object.hasOwn(host, name)) return host[name]
-  if (!/^\.{0,2}\//.test(name)) throw new Error(`"${name}" is a package that is not available in the browser version`)
+  if (!/^\.{0,2}\//.test(name)) {
+    const root = ofPackages().roots[name.split('?')[0]]
+    if (!root) throw new Error(`"${name}" is a package from npm. Get it under Files.`)
+    return loadPackaged(root)
+  }
   const [ref, query] = name.split('?')
   const file = find(from, ref)
   if (!file) throw new Error(`"${name}" was not found`)
