@@ -51,6 +51,8 @@
     "edit": "node bin/mdeck.js edit",
     "build": "node bin/mdeck.js build",
     "preview": "node bin/mdeck.js preview",
+    "test:browser-editor": "node tools/browser-editor-check.mjs",
+    "browser-editor": "vite build --config browser/vite.config.js && vite preview --config browser/vite.config.js --open /editor.html",
     "playground": "vite --config playground/vite.config.js",
     "playground:build": "vite build --config playground/vite.config.js",
     "readme-images": "node tools/readme-images.mjs",

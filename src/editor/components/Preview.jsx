@@ -2,7 +2,7 @@ import { h } from 'preact'
 import { Icon } from '../../components/Icon.jsx'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
-const PREVIEW_URL = '/?editor=1&embedded=1'
+const PREVIEW_URL = './?editor=1&embedded=1'
 
 // Hosts the deck runtime in editor mode and keeps it fed with the current
 // source. Navigation inside the preview reports back so the outline follows.

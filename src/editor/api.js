@@ -1,4 +1,10 @@
 // Talks to the editing API served by src/build/editorPlugin.js.
+
+// What the page around this API offers. The browser-only editor
+// (browser/api.js) has no design page, and presents over the editor.
+export const canDesign = true
+export const presentHere = null
+
 export class ConflictError extends Error {
   constructor({ source, hash }) {
     super('The file changed on disk')

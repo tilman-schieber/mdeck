@@ -36,6 +36,7 @@ docs/
   site/              Documentation website and beginner guides
   reference/         Technical Markdown references
 examples/            Complete example deck projects
+browser/             Prototype: the editor without a server, as plain files
 playground/          Scratch deck and standalone development app
 tests/               Automated regression tests (node --test)
 tools/               Real-browser regression check (runs in CI)
@@ -50,6 +51,8 @@ npm run test:browser     # real-Chrome check, also run in CI (set MDECK_CHROME i
 npm run test:themes      # every theme, light and dark, on every layout: fit, cut-off text, contrast (CI)
 npm run test:server      # `mdeck run --server` through a local server, with Chrome as the iPad
 npm run test:docs        # builds the documentation site and checks its live preview (CI)
+npm run test:browser-editor  # the browser-only editor prototype, in real Chrome
+npm run browser-editor   # build and open that prototype
 npm run playground       # scratch deck with hot reload
 npm run docs:build       # build the documentation site into docs/site/dist
 node bin/mdeck.js ...    # run the CLI from the checkout

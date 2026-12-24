@@ -9,6 +9,7 @@ import { Diagnostics } from './Diagnostics.jsx'
 import { PalettePicker } from './PalettePicker.jsx'
 import { LookThumbnail } from './LookThumbnail.jsx'
 import { designUrl, DESIGN_TAB } from '../designLink.js'
+import { canDesign } from '../api.js'
 import { normalMode } from '../../runtime/hotspots.js'
 import { paramValue, paramDefault } from '../../extensions/params.js'
 
@@ -66,12 +67,12 @@ export function DeckSettings({ state, edit }) {
         </button>)}
       </div>
     </Field>
-    <Field label="Make it your own" hint="opens the design page; a built-in one is copied into this deck's extensions folder first">
+    {canDesign && <Field label="Make it your own" hint="opens the design page; a built-in one is copied into this deck's extensions folder first">
       <div class="row" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
         {theme && <DesignLink kind="theme" item={theme} />}
         {palette && <DesignLink kind="palette" item={palette} />}
       </div>
-    </Field>
+    </Field>}
     {theme && Object.keys(theme.params).length > 0 && <>
       <p class="section-title">Theme settings</p>
       {Object.entries(theme.params).map(([key, def]) => {

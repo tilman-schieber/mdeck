@@ -12,13 +12,13 @@ import { LayoutPicker } from './LayoutPicker.jsx'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { placePictures } from '../model.js'
-import { savePictureFile } from '../api.js'
+import { savePictureFile, canDesign, presentHere } from '../api.js'
 import { Resizer, readInspectorWidth, storeInspectorWidth } from './Resizer.jsx'
 import { designUrl, DESIGN_TAB, launchPageUrl } from '../designLink.js'
 import markUrl from '../../../assets/logo/mark.svg'
 
 export function App() {
-  const { state, stateRef, dispatch, edit, resolve, loadError, reload, retry, previewKey } = useDeckDocument()
+  const { state, stateRef, dispatch, edit, resolve, loadError, reload, retry, flush, previewKey } = useDeckDocument()
   const [picker, setPicker] = useState(false)
   const [inspectorWidth, setInspectorWidth] = useState(readInspectorWidth)
   const resize = width => { setInspectorWidth(width); storeInspectorWidth(width) }
@@ -61,7 +61,7 @@ export function App() {
   const slide = deck.slides[selectedIndex]
   // The presenter view of the `mdeck run` that opened this editor, where its
   // audience window and the phones are; this server's own has neither.
-  const presenterUrl = home ? new URL('?view=presenter', home).href : '/?view=presenter'
+  const presenterUrl = home ? new URL('?view=presenter', home).href : './?view=presenter'
   const selection = { index: selectedIndex, slideId: slide?.id ?? null }
 
   return <div class="editor">
@@ -74,9 +74,10 @@ export function App() {
       <button class="btn is-small" onClick={actions.undo} disabled={!state.history.past.length} title="Undo (⌘Z)">Undo</button>
       <button class="btn is-small" onClick={actions.redo} disabled={!state.history.future.length} title="Redo (⇧⌘Z or ⌘Y)">Redo</button>
       {home && <a class="btn is-small" href={home}>Launch page</a>}
-      <a class="btn is-small" href={designUrl()} target={DESIGN_TAB} title="Make and change themes, palettes and layouts, on a sample deck">Design themes</a>
-      <a class="btn is-small" href={presenterUrl} target="_blank" rel="noopener" title={home ? 'Open the presenter view of mdeck run, with its audience window and phones' : 'Open the presenter view on this server; for the audience window and polls, present from mdeck run'}>Present</a>
-      <a class="btn is-small" href="/" target="_blank" rel="noopener">Open deck</a>
+      {canDesign && <a class="btn is-small" href={designUrl()} target={DESIGN_TAB} title="Make and change themes, palettes and layouts, on a sample deck">Design themes</a>}
+      {presentHere && <button class="btn is-small" onClick={async () => { await flush(); presentHere(slide?.id) }} title="Show the talk full screen, from this slide; Escape comes back">Present</button>}
+      <a class="btn is-small" href={presenterUrl} target="_blank" rel="noopener" title={home ? 'Open the presenter view of mdeck run, with its audience window and phones' : 'Open the presenter view on this server; for the audience window and polls, present from mdeck run'}>{presentHere ? 'Presenter view' : 'Present'}</a>
+      <a class="btn is-small" href="./" target="_blank" rel="noopener">Open deck</a>
     </header>
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
     {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
