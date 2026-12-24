@@ -184,6 +184,9 @@ test('update installs a newer version in place, and keeps files changed by hand 
   buildRepository(repo, site)
   const file = resolve(userRoot, 'palettes/solar-light/extension.toml')
   writeFileSync(file, readFileSync(file, 'utf8') + '\n')
+  // The design page offers it too, beside what is not installed yet.
+  const { stdout: offered } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', `import { offeredPackages } from ${JSON.stringify(new URL('../src/extensions/installed.js', import.meta.url).href)}; console.log(JSON.stringify((await offeredPackages()).entries.filter(entry => entry.installed).map(({ id, version, installed }) => [id, version, installed])))`], { env: online })
+  assert.deepEqual(JSON.parse(offered), [['solar-light', '1.1.0', '1.0.0']])
   const refused = await mdeck('palettes', 'update')
   assert.equal(refused.code, 1)
   assert.match(refused.stderr, /was changed since it was installed \(extension\.toml\)/)

@@ -71,11 +71,26 @@ export async function keepChanges() {
     if (files.has(file)) await putFile(await openCache(), path, new TextEncoder().encode(files.get(file)), { base })
     else await (await openCache()).delete(fileUrl(path, base))
   }
-  if (!paths.length) return
-  const tell = channel()
+  if (paths.length) tell(paths)
+}
+function tell(paths) {
+  const out = channel()
   // Firefox can deliver this before other tabs see the new localStorage.
-  tell.postMessage({ id: deck.id, files: paths, installed: localStorage.getItem(INSTALLED) })
-  tell.close()
+  out.postMessage({ id: deck.id, files: paths, installed: localStorage.getItem(INSTALLED) })
+  out.close()
+}
+
+// Puts files of any kind beside the slides, under { path: bytes }; null deletes one.
+export async function putFiles(entries) {
+  if (!globalThis.caches) throw new Error('This browser does not let the page keep files. A private window may be the reason.')
+  const cache = await openCache()
+  for (const [path, data] of Object.entries(entries)) {
+    if (data === null) { await cache.delete(fileUrl(path, base)); files.delete(`${deckRoot}/${path.normalize('NFC')}`); continue }
+    await putFile(cache, path, data, { base })
+    await addFile(path.normalize('NFC'), new Response(data))
+  }
+  found = null
+  tell(Object.keys(entries).map(path => `${deckRoot}/${path}`))
 }
 
 // Calls back with the changed files once this page has them.
@@ -132,7 +147,7 @@ export function onDeckChange({ changed = () => {}, replaced = () => {} }) {
   const listener = ({ key }) => {
     if (key !== DECK_KEY && key !== null) return
     const now = store.read()
-    if (now.id === deck.id) changed(now)
+    if (now.id === deck.id && now.file === deck.file && now.trusted === deck.trusted) changed(now)
     else replaced()
   }
   window.addEventListener('storage', listener)

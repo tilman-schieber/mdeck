@@ -4,7 +4,7 @@ import { deck, deckPath, embedded, expanded, installedLook, openCache, readAgain
 import { deckRoot } from './paths.js'
 import { existsSync, files } from './node/fs.js'
 import { resolve } from './node/path.js'
-import { fileUrl } from './store.js'
+import { fileUrl, PACKAGES } from './store.js'
 import { format } from './references.js'
 import { compile, prepareCode } from './code.jsx'
 import { drawnInk, savedInk } from './ink.js'
@@ -61,7 +61,8 @@ async function codeFiles(trusted) {
   const hasCode = trusted && all.some(file => file.endsWith('.jsx'))
   for (const file of all) {
     const path = inDeck(file)
-    if (typeof files.get(file) === 'string' && (path.startsWith('extensions/') ? /\.(toml|jsx?|css|json|svg)$/ : hasCode ? /\.(jsx?|css)$|^components\// : /^components\/[^/]*\.jsx$/).test(path)) texts[path] = files.get(file)
+    if (path === PACKAGES && !hasCode) continue
+    if (typeof files.get(file) === 'string' && (path === PACKAGES ? /^/ : path.startsWith('extensions/') ? /\.(toml|jsx?|css|json|svg)$/ : hasCode ? /\.(jsx?|css)$|^components\// : /^components\/[^/]*\.jsx$/).test(path)) texts[path] = files.get(file)
   }
   if (hasCode) {
     await prepareCode()

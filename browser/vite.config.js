@@ -75,7 +75,9 @@ function browserDeck({ reader }) {
       return `export const example = ${JSON.stringify(readFileSync(deck, 'utf8'))}\nexport const extensions = ${JSON.stringify(extensionFiles())}\nexport const version = ${JSON.stringify(version)}`
     },
     generateBundle() {
-      if (!reader) for (const example of EXAMPLES) this.emitFile({ type: 'asset', fileName: `_mdeck/examples/${example.id}.zip`, source: exampleZip(example) })
+      if (reader) return
+      this.emitFile({ type: 'asset', fileName: '_mdeck/write-slides.md', source: readFileSync(resolve(frameworkRoot, 'skills/write-slides/SKILL.md')) })
+      for (const example of EXAMPLES) this.emitFile({ type: 'asset', fileName: `_mdeck/examples/${example.id}.zip`, source: exampleZip(example) })
     },
     transformIndexHtml: {
       order: 'pre',

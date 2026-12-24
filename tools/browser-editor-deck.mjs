@@ -1,6 +1,7 @@
 // A deck that uses everything a deck folder can hold, as a zip, for
 // tools/browser-editor-check.mjs.
 import { zipSync, strToU8 } from 'fflate'
+import { registryEntry } from './tarball.mjs'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
@@ -88,3 +89,21 @@ export function deckZip() {
   const entries = Object.entries(files).map(([path, data]) => [`Übung/${path}`.normalize('NFD'), typeof data === 'string' ? strToU8(data) : new Uint8Array(data)])
   return Buffer.from(zipSync({ ...Object.fromEntries(entries), '__MACOSX/Übung/._slides.md': strToU8('x'), 'Übung/.DS_Store': strToU8('x') }))
 }
+
+// A small PowerPoint file, with a picture of a kind that stays behind.
+const links = list => `<Relationships>${Object.entries(list).map(([id, [type, target]]) => `<Relationship Id="${id}" Type="http://x/${type}" Target="${target}"/>`).join('')}</Relationships>`
+const text = (kind, words) => `<p:sp><p:nvSpPr><p:cNvPr id="1" name="x"/><p:cNvSpPr/><p:nvPr><p:ph type="${kind}"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:p><a:r><a:t>${words}</a:t></a:r></a:p></p:txBody></p:sp>`
+const image = id => `<p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${id}"/></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="200"/><a:ext cx="500" cy="400"/></a:xfrm></p:spPr></p:pic>`
+export const pptx = Buffer.from(zipSync(Object.fromEntries(Object.entries({
+  '_rels/.rels': links({ r1: ['officeDocument', 'ppt/presentation.xml'] }),
+  'ppt/presentation.xml': '<p:presentation><p:sldIdLst><p:sldId id="256" r:id="s1"/></p:sldIdLst><p:sldSz cx="1000" cy="750"/></p:presentation>',
+  'ppt/_rels/presentation.xml.rels': links({ s1: ['slide', 'slides/slide1.xml'] }),
+  'ppt/slides/slide1.xml': `<p:sld><p:cSld><p:spTree>${text('title', 'Our Plan')}${image('a')}${image('b')}</p:spTree></p:cSld></p:sld>`,
+  'ppt/slides/_rels/slide1.xml.rels': links({ a: ['image', '../media/one.png'], b: ['image', '../media/two.emf'] }),
+  'ppt/media/one.png': PNG,
+}).map(([path, data]) => [path, typeof data === 'string' ? strToU8(data) : new Uint8Array(data)]))))
+
+export const smallSums = (({ list, tarballs }) => ({ list, tarball: Object.values(tarballs)[0] }))(registryEntry('small-sums', { '1.2.0': {
+  'package.json': JSON.stringify({ name: 'small-sums', version: '1.2.0', exports: { import: './lib/index.js' } }),
+  'lib/index.js': "export { add as sum } from './add.js'\n", 'lib/add.js': 'export const add = (a, b) => a + b\n',
+} }))

@@ -48,7 +48,7 @@ export function ExtensionsPanel({ registry, view = {}, owner = "This deck's", se
   </aside>
 }
 
-// Themes or palettes not available yet: from the theme repository, and
+// Themes or palettes not available yet or in a newer version, and
 // built-in ones that were removed. Loaded on request, since it needs the
 // network. Installing makes one available to every deck; a theme brings its
 // default palette along.
@@ -70,7 +70,7 @@ function OnlinePackages({ kind, onInstall }) {
     {state.error && <p class="online-error">{state.error}</p>}
   </div></>
   const { catalogue } = state
-  const entries = catalogue.entries.filter(entry => entry.kind === kind && !entry.available)
+  const entries = catalogue.entries.filter(entry => entry.kind === kind && (!entry.available || entry.installed))
   return <>{head}
     {state.error && <p class="panel-hint online-error">{state.error}</p>}
     {catalogue.offline && <p class="panel-hint">The theme repository could not be reached; showing what comes with mdeck.</p>}
@@ -78,8 +78,8 @@ function OnlinePackages({ kind, onInstall }) {
     <ol class="outline-list">{entries.map(entry => <li key={entry.id} class="outline-item has-thumb online-pack">
       {entry.preview && <div class="thumb"><img src={entry.preview} alt="" loading="lazy" /></div>}
       <span><span class="title" style={{ display: 'block' }}>{entry.title} <span class="muted">{entry.version}</span></span>
-        <span class="online-meta">{entry.removed ? 'comes with mdeck, removed' : entry.author}{kind === 'theme' ? ` · with ${entry.palette}` : entry.theme ? ` · for ${entry.theme}` : ''}</span></span>
-      <button class="btn is-small" disabled={busy === entry.id} onClick={() => install(entry)}>{busy === entry.id ? 'Installing…' : 'Install'}</button>
+        <span class="online-meta">{entry.installed ? `here: ${entry.installed}` : entry.removed ? 'comes with mdeck, removed' : entry.author}{kind === 'theme' ? ` · with ${entry.palette}` : entry.theme ? ` · for ${entry.theme}` : ''}</span></span>
+      <button class="btn is-small" disabled={busy === entry.id} onClick={() => install(entry)}>{busy === entry.id ? 'Installing…' : entry.installed ? 'Update' : 'Install'}</button>
     </li>)}</ol>
   </>
 }

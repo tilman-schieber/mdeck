@@ -97,7 +97,7 @@ export function ShareMenu({ flush }) {
           <div class="polls-actions"><button class="btn" onClick={file}>Make the file</button></div>
           <h2>PDF</h2>
           <div class="polls-actions">
-            <button class="btn" onClick={pdf} title="One page per slide; the text can be searched and copied">PDF</button>
+            <button class="btn" onClick={pdf} title="One page per slide; the text can be searched and copied">Make the PDF</button>
             <button class="btn" onClick={printed} title="Through the browser's print dialog, which can also save a PDF with sharp text at any size">Print…</button>
           </div>
           <h2>Pictures</h2>

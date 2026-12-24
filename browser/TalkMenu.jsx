@@ -12,6 +12,8 @@ import { resultsReport, reportAnswersCsv, reportJson, reportSummaryCsv } from '.
 import { emptyInk, inkFileFor, serializeInk } from '../src/core/ink.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 
+const shownItems = items => items.map(d => ({ ...d, message: d.file ? `${d.file}: ${d.message}` : d.message }))
+
 export function TalkMenu({ flush }) {
   const [talk, setTalk] = useState(null)
   const load = async () => {
@@ -27,6 +29,14 @@ export function TalkMenu({ flush }) {
       drawn: Object.values(ink.slides).filter(strokes => strokes.length).length,
       title: parsed.deckConfig?.meta?.title ?? deck.folder,
     })
+  }
+  const measure = async () => {
+    const say = patch => setTalk(current => current && { ...current, ...patch })
+    say({ measuring: 'Opening the slides…', measured: null, failed: null })
+    try {
+      const { shownProblems } = await import('./share.js')
+      say({ measured: await shownProblems(), measuring: null })
+    } catch (error) { console.warn(error); say({ measuring: null, failed: error.message }) }
   }
   const name = nameFrom(deck) || 'talk'
   // A byte order mark, so that Excel reads the words as UTF-8.
@@ -52,7 +62,10 @@ export function TalkMenu({ flush }) {
         </div>
         {talk.loading ? <p class="hint-text">Checking…</p> : <>
           <h2>Check</h2>
-          {talk.problems.length ? <Diagnostics items={talk.problems.map(d => ({ ...d, message: d.file ? `${d.file}: ${d.message}` : d.message }))} /> : <p class="hint-text talk-ok">No mistakes found.</p>}
+          {talk.problems.length ? <Diagnostics items={shownItems(talk.problems)} /> : <p class="hint-text talk-ok">No mistakes found.</p>}
+          <div class="polls-actions"><button class="btn is-small" onClick={measure} disabled={!!talk.measuring} title="Shows every slide, out of sight, and looks for content that does not fit, is cut off or hard to read">Look at every slide</button><span class="hint-text" role="status">{talk.measuring}{talk.measured?.length === 0 && 'Everything fits and can be read.'}</span></div>
+          {talk.failed && <p class="online-error" role="alert">{talk.failed}</p>}
+          {talk.measured?.length > 0 && <Diagnostics items={shownItems(talk.measured)} />}
           <h2>Answers from the talk</h2>
           {talk.report.length ? <>
             <ul class="talk-answers">{talk.report.map(({ room, slide, question, summary }) => <li key={room}>
