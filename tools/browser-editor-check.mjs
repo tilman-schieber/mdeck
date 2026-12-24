@@ -195,15 +195,28 @@ try {
   assert.deepEqual(Buffer.from(second.files['Übung/bilder/schön.png']), deckFiles['bilder/schön.png'])
 
   // From `mdeck server --editor`: a poll written there gets answers from a phone.
-  const live = await startLiveServer({ port: 0, editor: dist })
+  const live = await startLiveServer({ port: 0, key: 'right code', editor: dist })
   try {
     const writer = await browser.open(`${live.url}/edit/`)
     await until(writer, `location.pathname === '/edit/editor.html' && !!${slide}?.textContent.includes('The city garden')`)
     await writer.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = '# Lunch\\n\\n<poll room=\"lunch\" options=\"Thai|Pizza\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
     await until(writer, `${slide}?.textContent.includes('Pizza') && document.querySelector('.editor-status').classList.contains('is-saved')`)
+    const connect = async key => {
+      await writer.evaluate(`(() => { const input = document.querySelector('.polls-form [name=key]'); input.value = ${JSON.stringify(key)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+      await until(writer, `document.querySelector('.polls-form [name=key]').value === ${JSON.stringify(key)}`)
+      await writer.evaluate(`${button('Connect')}.click()`)
+    }
+    await writer.evaluate(`${button('Polls')}.click()`)
+    await until(writer, `document.querySelector('.polls-form [name=address]')?.value === ${JSON.stringify(live.url)}`)
+    await picture(writer, 'server-code.png')
+    await connect('wrong code')
+    await until(writer, "document.querySelector('.polls-form [role=alert]')?.textContent.includes('does not accept')")
+    await writer.evaluate('window.__before = true')
+    await connect('right code')
+    await until(writer, `!window.__before && ${slide}?.textContent.includes('Pizza')`)
     const speaker = await browser.open(`${live.url}/edit/?view=presenter`)
-    await until(speaker, "!!localStorage['mdeck-browser-live'] && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
-    const { code } = JSON.parse(await speaker.evaluate("localStorage['mdeck-browser-live']"))
+    await until(speaker, "!!localStorage['mdeck-browser-join'] && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
+    const [, code] = (await speaker.evaluate("localStorage['mdeck-browser-join']")).split(' ')
     const phone = await browser.open(`${live.url}/${code}`)
     await until(phone, `!!${button('Pizza')}`)
     await phone.evaluate(`${button('Pizza')}.click()`)

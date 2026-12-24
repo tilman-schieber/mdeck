@@ -6,6 +6,7 @@ import { cacheName, keptFiles, putFile } from './store.js'
 import { holdFiles } from './worker.js'
 import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from './deckFiles.js'
 import { drawnInk, forgetInk } from './ink.js'
+import { PollsMenu } from './PollsMenu.jsx'
 import { inkFileFor } from '../src/core/ink.js'
 
 const bytesOf = async blob => new Uint8Array(await blob.arrayBuffer())
@@ -73,6 +74,7 @@ export function DeckMenu({ flush }) {
   return <>
     <button class="btn is-small" onClick={async () => { await flush(); setStep({ name: 'choose' }) }} title="Open a deck from this computer">Open…</button>
     <button class="btn is-small" onClick={save} title="Download the deck with its pictures as a zip file">Download</button>
+    <PollsMenu flush={flush} />
     <input ref={zip} type="file" accept=".zip,.md,application/zip,text/markdown" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
     {step && <div class="modal-scrim">
@@ -96,7 +98,7 @@ export function DeckMenu({ flush }) {
           {step.next.outside && <p class="hint-text">The slides name files outside their folder ({step.next.folder}). Those will be missing.</p>}
           {step.next.code
             ? <>
-              <p class="hint-text">This deck brings its own program code. Let it run only if you trust where the deck comes from.</p>
+              <p class="hint-text">This deck brings its own program code. Let it run only if you trust where the deck comes from: it can read what this browser keeps for this page, also a server code.</p>
               <div class="deck-choices">
                 <button class="btn" onClick={() => open(step.next, false)}>Open without its code</button>
                 <button class="btn" onClick={() => open(step.next, true)}>Open and run its code</button>

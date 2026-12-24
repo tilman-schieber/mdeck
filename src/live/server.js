@@ -67,12 +67,12 @@ export function startLiveServer({ port = 8787, host = '127.0.0.1', key = null, d
   const guard = createKeyGuard()
   const tunnels = createTunnels({ key, guard })
   const rooms = createRooms()
-  const editing = editor ? editorRoutes({ dir: editor, key, rooms }) : null
+  const editing = editor ? editorRoutes({ dir: editor }) : null
   // /info only reports whether the sender may; it neither counts wrong keys nor is refused for them.
   const canReset = (request, room) => {
     const counted = !!request.headers.authorization && new URL(request.url, 'http://localhost').pathname !== '/info'
     if (counted && guard.blocked(request)) return false
-    const allowed = keyMatches(request, key) || tunnels.allows(request, room) || !!editing?.allows(request, room)
+    const allowed = keyMatches(request, key) || tunnels.allows(request, room)
     if (counted && !allowed) guard.failed(request)
     return allowed
   }
@@ -80,7 +80,7 @@ export function startLiveServer({ port = 8787, host = '127.0.0.1', key = null, d
   const pages = infoRoutes({ rooms, tunnels, key, editor: !!editing })
   // Published decks need a folder to keep them in and the key to publish with.
   const published = decks ? deckRoutes({ dir: decks, key, guard }) : () => false
-  const server = createServer((request, response) => { if (!tunnels.handleRequest(request, response) && !pages(request, response) && !published(request, response) && !editing?.handle(request, response)) handler(request, response) })
+  const server = createServer((request, response) => { if (!tunnels.handleRequest(request, response) && !pages(request, response) && !published(request, response) && !editing?.(request, response)) handler(request, response) })
   server.on('upgrade', (request, socket, head) => { if (!tunnels.handleUpgrade(request, socket, head)) socket.destroy() })
   return new Promise((done, fail) => {
     server.once('error', fail)

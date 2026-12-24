@@ -33,12 +33,12 @@ keep. One deck is open at a time.
 
 ## Served by `mdeck server --editor`
 
-Any static host will do for writing and presenting. An MDeck server adds live
-polls (`src/live/editor.js`): the page asks it for a session, a seven-digit
-join code and a token that may steer that code's rooms only. Nobody needs the
-server's key, and the server stores nothing. Anyone who can open the page can
-run polls there; put a login in front of `/edit/` to limit that. A deck with a
-`server:` of its own uses that server.
+Any static host will do. **Polls** asks for the address of an MDeck server and
+its server code (`MDECK_SERVER_KEY`), as decks elsewhere need it too. When an
+MDeck server hands out the editor, the address is filled in. The code is kept
+in this browser, not in the deck. Without it, phones can join but do not
+follow. The server stores no decks. A deck with a `server:` of its own uses
+that server.
 
 Service workers need `https://`, except on `localhost`.
 
@@ -46,10 +46,9 @@ Service workers need `https://`, except on `localhost`.
 
 A deck can bring components, layouts and dataviews. They run only after the
 person who opens it says so, and then with everything this site's address can
-reach in that browser: the kept deck, and what else is stored for the address.
-On an MDeck server that includes the pairing of talks presented through it
-(`mdeck run --server`), so before this is offered to others it should have an
-address of its own. Scripts written into the slides never run.
+reach in that browser: the kept deck and the server code. On an MDeck server
+that includes the pairing of talks presented through it (`mdeck run --server`),
+so there the editor should have an address of its own. Scripts written into the slides never run.
 
 ## Not here
 

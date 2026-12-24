@@ -25,16 +25,17 @@ let settings = { server: null, code: '000000', reactions: null }
 // deck; the dev server passes it in as __MDECK_SERVER__ and it wins.
 const givenServer = typeof __MDECK_SERVER__ === 'string' ? __MDECK_SERVER__ : null
 
-// The browser-only editor's page (browser/live.js) gives a session before the
-// deck starts: { server, code, token } for a deck without a `server`, or {}.
+// The browser-only editor's page (browser/live.js) says before the deck starts
+// where polls go for a deck that names no server: { server, code }, or {}.
 // The deck is only in that browser, so no other device can follow its slides.
 let given = null
 export function giveSession(session) { given = session }
 
 export function configureLive(deckConfig = {}) {
   const server = givenServer ?? deckConfig.server ?? given?.server
-  const own = !!given?.token && server === given.server
-  settings = { token: own ? given.token : null, server: typeof server === 'string' ? server.replace(/\/+$/, '') : null, code: own ? given.code : sessionCode(deckConfig), reactions: reactionsOf(deckConfig) }
+  const named = deckConfig.session?.code != null || deckConfig.session?.id != null
+  const code = given?.code && deckConfig.server == null && !named ? given.code : sessionCode(deckConfig)
+  settings = { server: typeof server === 'string' ? server.replace(/\/+$/, '') : null, code, reactions: reactionsOf(deckConfig) }
   infoRequest = null
   takeKeyFromAddress()
 }
@@ -73,6 +74,9 @@ function useActive(room) {
   return activeRooms == null || activeRooms.has(String(room))
 }
 
+/** Where this browser keeps a standalone server's key. */
+export const serverKeyName = server => `mdeck-server-key:${server}`
+
 // The presenter unlocks a standalone server once with ?serverkey=… in the
 // address. The code is kept in this browser, where the presenter view's other
 // windows find it, and taken out of the address bar at once, so it never shows
@@ -83,7 +87,7 @@ function takeKeyFromAddress() {
   const given = url.searchParams.get('serverkey')
   if (!given) return
   givenKey = given
-  try { localStorage.setItem(`mdeck-server-key:${serverBase()}`, given) } catch {}
+  try { localStorage.setItem(serverKeyName(serverBase()), given) } catch {}
   url.searchParams.delete('serverkey')
   try { history.replaceState(history.state, '', url) } catch {}
 }
@@ -95,12 +99,11 @@ function ownServer() {
   try { return new URL(settings.server).origin === window.location.origin } catch { return false }
 }
 function presenterKey() {
-  if (settings.token) return settings.token
   // A relayed page always uses its own pairing, even if this origin once
   // stored a master key for a different presentation.
   if (/^\/t\/[^/]+\/$/.test(devPath('')) || proxyControls || (import.meta.env?.DEV && ownServer())) return pairToken()
   let key = givenKey
-  try { key = localStorage.getItem(`mdeck-server-key:${serverBase()}`) ?? givenKey } catch {}
+  try { key = localStorage.getItem(serverKeyName(serverBase())) ?? givenKey } catch {}
   return key ?? (ownServer() ? pairToken() : null)
 }
 const withKey = (headers = {}) => { const key = presenterKey(); return key ? { ...headers, Authorization: `Bearer ${key}` } : headers }

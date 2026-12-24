@@ -141,7 +141,7 @@ export const COMMAND_HELP = {
       --decks <folder>       keep decks published with mdeck publish there and show them at /d/<name>
                              (needs MDECK_SERVER_KEY)
       --editor <folder>      prototype: hand out the built browser editor at /edit/; decks stay in
-                             each browser, polls run through this server (browser/README.md)
+                             each browser; for polls, type MDECK_SERVER_KEY in there (browser/README.md)
       --check [address]      test a running server from here instead of starting one: reachable,
                              version, CORS, live updates and WebSocket upgrades through your web
                              server; with its key in MDECK_SERVER_KEY, also presenting through it

@@ -1,42 +1,47 @@
-// Live polls where an MDeck server hands out this page (src/live/editor.js):
-// the deck gets a join code there, and a token that may steer its polls. A
-// deck with a `server:` of its own uses that one instead.
+// Live polls through an MDeck server (`mdeck server`): its address and its
+// server code, the key its owner set, are typed in once (PollsMenu.jsx) and
+// kept in this browser. A page that such a server hands out itself
+// (src/live/editor.js) knows the address already.
 import { deck } from './deck.js'
+import { serverKeyName } from '../src/live/client.js'
 
-const KEY = 'mdeck-browser-live'
-const isServed = () => !!document.querySelector('meta[name="mdeck-live"]')
+const SERVER = 'mdeck-browser-server', JOIN = 'mdeck-browser-join'
+const read = name => { try { return localStorage.getItem(name) } catch { return null } }
 
-const kept = () => {
-  try {
-    const session = JSON.parse(localStorage.getItem(KEY))
-    return session?.id === deck.id && session.code && session.token ? session : null
-  } catch { return null }
-}
+/** The server polls go through when the deck names none, or null. */
+export const pollServer = () => read(SERVER) ?? (document.querySelector('meta[name="mdeck-live"]') ? location.origin : null)
+export const hasKey = server => !!read(serverKeyName(server))
+export const forgetKey = server => localStorage.removeItem(serverKeyName(server))
 
-// Asks the server for a session unless the kept one still holds: a server
-// without a key forgets its sessions when it restarts.
-async function find() {
-  const session = kept()
-  if (session) {
-    const response = await fetch(`/info?session=${session.code}`, { headers: { Authorization: `Bearer ${session.token}` }, cache: 'no-store' })
-    if (!response.ok || (await response.json()).canReset) return session
-  }
-  const response = await fetch('./session', { method: 'POST' })
-  if (!response.ok) return session
-  const next = { id: deck.id, ...await response.json() }
-  localStorage.setItem(KEY, JSON.stringify(next))
+// Each opened deck gets a join code of its own: everybody starts from the same
+// example, and a code taken from its title would bring their polls together.
+function joinCode() {
+  const [id, code] = (read(JOIN) ?? '').split(' ')
+  if (id === deck.id && code) return code
+  const next = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000)
+  try { localStorage.setItem(JOIN, `${deck.id} ${next}`) } catch {}
   return next
 }
 
-/** { server, code, token }, or {} where polls have no server. */
-export async function liveSession() {
-  if (!isServed()) return {}
-  try {
-    // One at a time: the presenter's page and its frames open together and need the same code.
-    const session = await (navigator.locks ? navigator.locks.request(KEY, find) : find())
-    return session ? { server: location.origin, code: session.code, token: session.token } : {}
-  } catch (error) {
-    console.warn(`Polls are off: ${error.message}`)
-    return {}
-  }
+/** What the deck's page tells src/live/client.js: { server, code }, or {}. */
+export function liveSession() {
+  const server = pollServer()
+  return server ? { server, code: joinCode() } : {}
 }
+
+/** Keeps a server and its code once the server has accepted them. */
+export async function connect(address, key) {
+  const typed = address.trim()
+  let server
+  try { server = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`).origin } catch { throw new Error('That is not a server address. It looks like https://slides.example.org') }
+  let info
+  try {
+    const response = await fetch(`${server}/info`, { headers: { Authorization: `Bearer ${key.trim()}` }, cache: 'no-store' })
+    if (!response.ok) throw new Error()
+    info = await response.json()
+  } catch { throw new Error(`No MDeck server answers at ${server}`) }
+  if (!info.canReset) throw new Error('The server does not accept this code')
+  localStorage.setItem(serverKeyName(server), key.trim())
+  return server
+}
+export const keepServer = server => localStorage.setItem(SERVER, server)
