@@ -2,10 +2,10 @@
 // loaded for a deck that has some.
 import { deckPath, expanded } from './deck.js'
 import { deckRoot } from './paths.js'
-import { readdirSync, readFileSync } from './node/fs.js'
+import { existsSync, readdirSync, readFileSync } from './node/fs.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 import { languageOfFile, languageFiles } from '../src/core/languages.js'
-import { basename } from './node/path.js'
+import { basename, resolve } from './node/path.js'
 
 export let current = { default: null, languages: {}, sample: null }
 
@@ -14,6 +14,12 @@ const inDesign = () => window.parent !== window && /\/design\.html$/.test(window
 const ofSample = async () => (await import('../src/build/bibliography.js')).sampleBibliography()
 
 export const useReferences = references => { current = references }
+
+// Whether the deck names a file for its references that this page has not read.
+export function namesNewFile(source) {
+  const { bibliography, csl } = parseSlides(source).deckConfig ?? {}
+  return [bibliography, /\.csl$/i.test(csl) ? csl : null].flat().filter(Boolean).some(file => !existsSync(resolve(deckRoot, String(file))))
+}
 
 export async function format(path, source) {
   const text = expanded(path, source)

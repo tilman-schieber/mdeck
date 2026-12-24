@@ -1,0 +1,201 @@
+// Editing on the slide (src/editor/canvas): where things are in a slide's
+// Markdown, and that a change leaves everything else as it was written.
+import test, { after } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { createServer } from 'vite'
+import { marked } from 'marked'
+import preact from '../src/build/preact.js'
+import { slidesPlugin } from '../src/build/slidesPlugin.js'
+import { parseSlides } from '../src/core/parseSlides.js'
+import * as objects from '../src/editor/objects.js'
+
+// With the Markdown extensions of the slides, which need Vite.
+const server = await createServer({ configFile: false, plugins: [preact(), slidesPlugin('examples/custom-layouts/slides.md')], server: { middlewareMode: true, hmr: { server: createHttpServer() } }, optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: mkdtempSync(resolve(tmpdir(), 'mdeck-vite-cache-')), appType: 'custom' })
+after(() => server.close())
+await server.ssrLoadModule('/src/runtime/markedSetup.js')
+const [{ EMPTY, readBlocks, withMarks }, inline, edits, model] = await Promise.all(['canvas/source.js', 'canvas/inline.js', 'canvas/edits.js', 'model.js'].map(file => server.ssrLoadModule(`/src/editor/${file}`)))
+const { readInline, writeInline, toggleMark, setLink, plainText } = inline
+const opaque = new Set(['poll', 'data', 'scale', 'qrcode', 'videoplayer', 'svg', 'table'])
+const read = text => readBlocks(text, { opaque })
+const kinds = text => read(text).blocks.map(block => block.kind)
+const at = (content, words) => {
+  const doc = read(content)
+  const leaf = doc.leaves.find(leaf => leaf.text.includes(words))
+  return { doc, leaf, block: doc.blocks[leaf.block] }
+}
+const change = (content, words, edit) => { const { doc, leaf, block } = at(content, words); return edit(content, doc, block, leaf)?.content }
+
+const examples = ['project-update', 'showcase', 'custom-layouts', 'python'].flatMap(name => {
+  const folder = new URL(`../examples/${name}/`, import.meta.url)
+  return readdirSync(folder).filter(file => file.endsWith('.md') && file !== 'README.md').map(file => [`${name}/${file}`, readFileSync(new URL(file, folder), 'utf8')])
+})
+const regions = examples.flatMap(([name, source]) => parseSlides(source).slides.flatMap(slide => Object.entries(slide.regions).map(([region, { content }]) => [`${name} ${slide.id} ${region}`, content.replace(/\r\n?/g, '\n')])))
+
+test('every text of the examples is found where it is and is written as it was', () => {
+  assert.ok(regions.length > 30)
+  for (const [name, content] of regions) {
+    for (const leaf of read(content).leaves) {
+      assert.equal(content.slice(leaf.start, leaf.end), leaf.text, name)
+      if (leaf.kind !== 'pictures') assert.equal(writeInline(readInline(leaf.text), leaf.kind), leaf.text.trim(), name)
+    }
+  }
+})
+
+test('the marks around texts change nothing of what is drawn', () => {
+  for (const [name, content] of regions) {
+    const drawn = marked.parse(withMarks(content, read(content), 'body')).replace(/<\/?mdeck-t[^>]*>/g, '').replace(/ data-mdeck-i="[^"]*"/g, '')
+    assert.equal(drawn, marked.parse(content).replace(/<codeblock lang="">/g, '<codeblock lang="text">'), name)
+  }
+})
+
+test('blocks: lists, boxes, columns, components, code, footnotes', () => {
+  assert.deepEqual(kinds('# A\n\n- one\n  - two\n- three\n\nText[^1]\n\n[^1]: Note'), ['heading', 'list', 'item', 'item', 'item', 'paragraph', 'footnote'])
+  assert.deepEqual(kinds(':::tip\nText\n:::\n\n:::columns\nA\n+++\n- B\n:::'), ['callout', 'paragraph', 'columns', 'paragraph', 'list', 'item'])
+  assert.deepEqual(kinds('<poll room="a">\n\n- Yes\n- No\n\n</poll>\n\n```js\n# no\n```\n\n$$\nx\n$$'), ['component', 'code', 'blockKatex'])
+})
+
+test('what is typed shows as it is typed, whatever Markdown would make of it', () => {
+  for (const text of ['2 * 3 * 4', 'a*b*c', '<b>', '&amp;', '# no heading', '- no list', '1. no list', 'snake_case_name', 'C:\\*dir', 'a | b', '~~x~~', '> x', ':::note']) {
+    const written = writeInline([...text].map(char => ({ char, marks: [] })))
+    assert.equal(plainText(readInline(written)), text, written)
+    assert.deepEqual(kinds(written), ['paragraph'], written)
+  }
+  assert.equal(writeInline([...'a | b'].map(char => ({ char, marks: [] })), 'cell'), 'a \\| b')
+})
+
+test('bold, emphasis and links go around the words alone', () => {
+  const cells = readInline('Bring good boots')
+  assert.equal(writeInline(toggleMark(cells, 5, 11, { type: 'strong', key: '**' })), 'Bring **good** boots')
+  const bold = readInline('Bring **good** boots')
+  assert.equal(writeInline(toggleMark(bold, 6, 10, { type: 'strong', key: '**' })), 'Bring good boots')
+  assert.equal(writeInline(setLink(cells, 6, 10, 'https://example.org')), 'Bring [good](https://example.org) boots')
+  assert.equal(writeInline(setLink(readInline('A [b](x) c'), 2, 3, '')), 'A b c')
+  assert.equal(writeInline(readInline('Cool [@smith2020, p. 3] and $x^2$[^1]')), 'Cool [@smith2020, p. 3] and $x^2$[^1]')
+})
+
+test('blocks move, are copied and removed, and the rest stays', () => {
+  const list = '# T\n\n- one\n- two\n  - under two\n- three\n\nEnd'
+  assert.equal(change(list, 'two', (c, d, b) => edits.moveBlock(c, d, b, -1)), '# T\n\n- two\n  - under two\n- one\n- three\n\nEnd')
+  assert.equal(change(list, 'three', (c, d, b) => edits.moveBlock(c, d, b, -1)), '# T\n\n- one\n- three\n- two\n  - under two\n\nEnd')
+  assert.equal(change(list, 'End', (c, d, b) => edits.moveBlock(c, d, b, -1)), '# T\n\nEnd\n\n- one\n- two\n  - under two\n- three')
+  assert.equal(change(list, 'one', (c, d, b) => edits.removeBlock(c, d, b)), '# T\n\n- two\n  - under two\n- three\n\nEnd')
+  assert.equal(change(list, 'one', (c, d, b) => edits.duplicateBlock(c, d, b)), list.replace('- one\n', '- one\n- one\n'))
+  assert.equal(change('- only', 'only', (c, d, b) => edits.removeBlock(c, d, b)), '')
+})
+
+test('Enter splits a text, Backspace joins it, Tab makes a point of a point', () => {
+  assert.equal(change('- one two\n- x', 'one', (c, d, b, l) => edits.splitBlock(c, d, l, 'one', 'two')), '- one\n- two\n- x')
+  assert.equal(change('1. a\n2. b', 'b', (c, d, b, l) => edits.splitBlock(c, d, l, 'b', '')), `1. a\n2. b\n3. ${EMPTY}`)
+  assert.equal(change('# Title', 'Title', (c, d, b, l) => edits.splitBlock(c, d, l, 'Ti', 'tle')), '# Ti\n\ntle')
+  assert.equal(change('One\n\nTwo', 'Two', (c, d, b, l) => edits.joinBlock(c, d, l, 'Two', 3)), 'OneTwo')
+  assert.equal(change('- a\n- b', 'b', (c, d, b) => edits.indentItem(c, d, b)), '- a\n  - b')
+  assert.equal(change('- a\n  - b', 'b', (c, d, b) => edits.outdentItem(c, d, b)), '- a\n- b')
+  assert.equal(edits.withoutEmpty(`# T\n\n- a\n- ${EMPTY}\n\n${EMPTY}`, read), '# T\n\n- a')
+})
+
+test('a text becomes another kind', () => {
+  assert.equal(change('Text', 'Text', (c, d, b, l) => edits.setKind(c, d, l, 'h2')), '## Text')
+  assert.equal(change('- a\n- b', 'a', (c, d, b, l) => edits.setKind(c, d, l, 'ol')), '1. a\n2. b')
+  assert.equal(change('- a\n\nb', 'b', (c, d, b, l) => edits.setKind(c, d, l, 'ul')), '- a\n- b')
+  assert.equal(change('- a\n- b', 'b', (c, d, b, l) => edits.setKind(c, d, l, 'p')), '- a\n\nb')
+})
+
+test('things appear one by one, and boxes come apart', () => {
+  const list = 'Intro\n\n- a\n- b\n\nEnd'
+  const steps = change(list, 'b', (c, d, b) => edits.toggleSteps(c, d, b))
+  assert.equal(steps, 'Intro\n\n:::steps\n- a\n- b\n:::\n\nEnd')
+  assert.equal(change(steps, 'a', (c, d, b) => edits.toggleSteps(c, d, b)), list)
+  const columns = ':::columns\nA\n+++\n:::tip\nB\n:::\n:::\n\nEnd'
+  assert.equal(edits.unwrap(columns, read(columns).blocks[0]).content, 'A\n\n:::tip\nB\n:::\n\nEnd')
+})
+
+test('tables: an empty cell can be typed into, rows and columns come and go', () => {
+  const table = '| A | B |\n|---|:-:|\n| 1 |  |'
+  const doc = read(table)
+  const empty = doc.leaves.at(-1)
+  assert.deepEqual([empty.text, empty.row, empty.column], ['', 1, 1])
+  assert.equal(edits.replaceText(table, empty, 'x').content, '| A | B |\n|---|:-:|\n| 1 | x |')
+  assert.equal(edits.changeTable(table, doc.blocks[0], 'add-row', 1).content, '| A | B |\n| --- | :-: |\n| 1 |  |\n|  |  |')
+  assert.equal(edits.changeTable(table, doc.blocks[0], 'remove-column', 0).content, '| B |\n| :-: |\n|  |')
+  assert.equal(edits.alignOf(table, doc.blocks[0], 1), 'center')
+})
+
+test('footnotes are written, found and taken away', () => {
+  const one = edits.setFootnote('Text[^1]', '1', 'Note')
+  assert.equal(one, 'Text[^1]\n\n[^1]: Note')
+  assert.equal(edits.footnoteText(one, '1'), 'Note')
+  assert.equal(edits.setFootnote(one, '2', 'More'), `${one}\n[^2]: More`)
+  assert.equal(edits.setFootnote(one, '1', null), 'Text[^1]')
+  assert.equal(edits.freeFootnote([one, 'x[^2]']), '3')
+  assert.equal(at(one, 'Text').leaf.text, 'Text[^1]')
+})
+
+test('a change on the slide reaches the deck, unless the text is another by now', () => {
+  const deck = parseSlides('---\ntheme: neue\n---\n\n---\n# One\n\nText\n\n:::notes\nKeep\n:::\n\n---\n# Two\n')
+  const next = model.applyCanvasEdit(deck, { index: 0, changes: [{ region: 'body', content: '# One\n\nNew', expected: '# One\n\nText' }] })
+  assert.equal(next, deck.source.replace('Text', 'New'))
+  assert.equal(model.applyCanvasEdit(deck, { index: 0, changes: [{ region: 'body', content: 'x', expected: 'other' }] }), deck.source)
+  assert.equal(model.applyCanvasEdit(deck, { index: 9, changes: [] }), deck.source)
+  assert.equal(parseSlides(model.applyCanvasEdit(deck, { index: 1, changes: [], meta: { eyebrow: 'Hi' } })).slides[1].meta.eyebrow, 'Hi')
+  const picked = { slide: 0, region: 'body', start: 7, end: 11, text: 'Text' }
+  assert.equal(model.replacePicked(deck, picked, 'New'), next)
+  assert.equal(model.replacePicked(deck, { ...picked, text: 'Tex?' }, 'New'), null)
+})
+
+test('another layout keeps everything on the slide', () => {
+  const layouts = { split: { regions: { body: {}, left: {}, right: {} } }, generic: { regions: { body: {} } } }
+  const deck = parseSlides('---\n# T\n\n- a\n- b\n\nText\n\n<poll room="p" options="A|B" />\n')
+  const split = parseSlides(model.changeLayout(deck, deck.slides[0].id, 'split', layouts.split))
+  const { body, left, right } = split.slides[0].regions
+  assert.deepEqual([body, left, right].map(region => region.content.trim()), ['# T', '- a\n- b', 'Text\n\n<poll room="p" options="A|B" />'])
+  const back = parseSlides(model.changeLayout(split, split.slides[0].id, 'generic', layouts.generic)).slides[0]
+  assert.deepEqual(Object.keys(back.regions), ['body'])
+  assert.equal(back.content.trim(), deck.slides[0].content.trim())
+  const empty = parseSlides('---\n# T\n')
+  assert.deepEqual(Object.keys(parseSlides(model.changeLayout(empty, empty.slides[0].id, 'split', layouts.split)).slides[0].regions).sort(), ['body', 'left', 'right'])
+})
+
+test('forms read and write tags, and leave the rest of them alone', () => {
+  const tag = '<poll room="a" question="Is options=1 > 2?" options="A|B" multiple />'
+  assert.equal(objects.setAttribute(tag, 'room', 'b'), tag.replace('"a"', '"b"'))
+  assert.equal(objects.setAttribute(tag, 'options', null), tag.replace(' options="A|B"', ''))
+  assert.equal(objects.setAttribute(tag, 'qr', true), tag.replace(' />', ' qr />'))
+  assert.equal(objects.setAttribute(tag, 'multiple', null), tag.replace(' multiple', ''))
+  const quoted = objects.setAttribute(tag, 'question', 'Say "hi" & <b>')
+  assert.equal(objects.readTag(quoted).attrs.question, 'Say "hi" & <b>')
+
+  const poll = objects.setPollAnswers(tag, [{ text: 'A', right: false }, { text: ' C ', right: true }, { text: '', right: false }])
+  assert.deepEqual(objects.pollAnswers(poll), [{ text: 'A', right: false }, { text: 'C', right: true }])
+  assert.equal(objects.readTag(poll).attrs.question, 'Is options=1 > 2?')
+
+  const data = objects.setDataCells('<data src="x.csv" show="bar" />', [['a', 'b'], ['x, y', '1'], ['', '']])
+  assert.equal(data, '<data show="bar">\na, b\n"x, y", 1\n</data>')
+  assert.deepEqual(objects.dataCells(data), [['a', 'b'], ['x, y', '1']])
+  assert.equal(objects.dataCells('<data src="x.csv" />'), null)
+})
+
+test('forms read and write code, formulas, boxes, columns and pictures', () => {
+  const code = '```python live copy\nprint("```")\n```'
+  assert.deepEqual(objects.readCode('```python live copy\nprint(1)\n\n```'), { language: 'python', flags: ['live', 'copy'], code: 'print(1)\n' })
+  assert.equal(objects.writeCode({ language: 'python', flags: ['live', 'copy'], code: 'print("```")' }), code.replace(/^```/, '````').replace(/```$/, '````'))
+  assert.equal(objects.writeFormula(objects.readFormula('$$\nx\n$$')), '$$\nx\n$$')
+  assert.equal(objects.writeBox('::: tip Old\nText\n:::', { type: 'note', title: 'New' }), ':::note New\nText\n:::')
+  const columns = objects.addColumn(':::columns\nA\n+++\nB\n:::')
+  assert.equal(objects.columnCount(columns), 3)
+  assert.equal(objects.columnCount(objects.removeColumn(columns)), 2)
+  const pictures = '![a \\[b\\]](./a.png) ![](<./b c.png> "Title")'
+  assert.deepEqual(objects.picturesIn(pictures), [{ alt: 'a [b]', src: './a.png' }, { alt: '', src: './b c.png' }])
+  assert.equal(objects.setPicture(pictures, 0, null), '![](<./b c.png> "Title")')
+  assert.equal(objects.setPicture(pictures, 1, { alt: 'x' }), '![a \\[b\\]](./a.png) ![x](<./b c.png> "Title")')
+})
+
+test('everything the Insert menu puts on a slide is one thing there', () => {
+  for (const [name, make] of Object.entries(objects.NEW)) {
+    const { blocks } = readBlocks(make(room => room), { opaque: new Set([...opaque, 'numeric', 'wordcloud', 'question', 'pinpoint', 'bibliography']) })
+    assert.equal(blocks.filter(block => block.group === '').length, 1, name)
+  }
+})

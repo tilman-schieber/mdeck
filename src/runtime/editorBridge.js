@@ -57,8 +57,9 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
   }
 
   // The newest request again, with its preview settings, e.g. after the
-  // references were reformatted.
-  const refresh = () => latest ? render(latest.source, latest.options) : null
+  // references were reformatted. The slide on screen stays, which may be
+  // another one than when the request came.
+  const refresh = () => latest ? render(latest.source, { ...latest.options, selection: null }) : null
 
   return { render, refresh, handleMessage, current: () => current }
 }

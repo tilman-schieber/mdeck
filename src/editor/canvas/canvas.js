@@ -422,6 +422,10 @@ export function createCanvas({ post, mount }) {
     table: change => {
       const { row = 0, column = 0 } = session?.leaf ?? leavesIn(selected).at(-1) ?? {}
       run((c, d, b) => { const result = edits.changeTable(c, b, change, /row/.test(change) ? row : column); return result && { ...result, caret: undefined } }, { edit: false, kind: 'table' })
+      // On into the first cell of the new row or column.
+      const { region } = selected
+      const added = /^add/.test(change) && docOf(region).leaves.find(leaf => leaf.kind === 'cell' && docOf(region).blocks[leaf.block] === blockOf(selected) && leaf.row === (change === 'add-row' ? row + 1 : 0) && leaf.column === (change === 'add-row' ? 0 : column + 1))
+      if (added) openText({ region, leaf: added })
     },
     mark(type, key) {
       const range = rich.selection(session.host)
@@ -731,7 +735,8 @@ export function createCanvas({ post, mount }) {
   document.addEventListener('keydown', event => {
     if (ours(event) || event.isComposing) return
     const mod = event.metaKey || event.ctrlKey
-    const name = event.key.toLowerCase()
+    // WebKit on Linux has no name for Shift+Tab.
+    const name = event.code === 'Tab' ? 'tab' : event.key.toLowerCase()
     const take = action => { event.preventDefault(); event.stopPropagation(); action() }
     if (mod && (name === 'z' || name === 'y')) {
       // Undo is the deck's, also in a text: it takes the last change back.

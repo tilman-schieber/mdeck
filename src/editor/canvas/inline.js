@@ -184,7 +184,7 @@ const seen = cells => cells.filter(cell => cell.atom || !/\s/.test(cell.char)).m
 
 // Text at the start of a block that Markdown would read as another block, or
 // as the end of the slide.
-const escapeStart = text => text.replace(/^(\s*)(?=(?:#{1,6}|[-+*])(?:\s|$)|>|:::|\+\+\+|-{3}|={3}|~{3}|_{3})/, '$1\\').replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2')
+const escapeStart = text => text.replace(/^(\s*):(?=::)/, '$1&#58;').replace(/^(\s*)(?=(?:#{1,6}|[-+*])(?:\s|$)|>|\+\+\+|-{3}|={3}|~{3}|_{3})/, '$1\\').replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2')
 
 /** The Markdown of cells; `kind` is what they stand in (see readBlocks). */
 export function writeInline(cells, kind = 'text') {

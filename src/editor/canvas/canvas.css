@@ -9,3 +9,5 @@ mdeck-t[data-mdeck-editing] { display: inline-block; vertical-align: baseline; }
 [data-mdeck-editing][data-mdeck-empty]::before { content: attr(data-mdeck-empty); opacity: 0.4; pointer-events: none; position: absolute; font-weight: inherit; white-space: nowrap; }
 [data-mdeck-editing][data-mdeck-empty] { min-height: 1.2em; }
 mdeck-t:empty { display: inline-block; min-width: 0.6em; }
+/* Also what a theme lets presses through, such as a large chapter number. */
+deck-stage[data-canvas] [data-meta] { pointer-events: auto !important; }

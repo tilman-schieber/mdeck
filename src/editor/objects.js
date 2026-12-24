@@ -73,9 +73,11 @@ export function setDataCells(text, cells) {
 
 /** A fenced code block: { language, flags, code }. */
 export function readCode(text) {
-  const [, , info, code] = /^\s*(`{3,}|~{3,})([^\n]*)\n?([\s\S]*?)(?:\n?\s*(?:`{3,}|~{3,})\s*)?$/.exec(text) ?? [null, '', '', text]
+  const [first, ...lines] = text.trim().split('\n')
+  const info = first.replace(/^(?:`{3,}|~{3,})/, '')
+  if (/^\s*(?:`{3,}|~{3,})\s*$/.test(lines.at(-1) ?? '')) lines.pop()
   const [language = '', ...flags] = info.trim().split(/\s+/).filter(Boolean)
-  return { language, flags, code }
+  return { language, flags, code: lines.join('\n') }
 }
 export function writeCode({ language, flags, code }) {
   let fence = '```'

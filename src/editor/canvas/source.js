@@ -133,8 +133,8 @@ export function readBlocks(source, { opaque = new Set() } = {}) {
       }
       if (open || token.type === 'space') continue
 
-      // The words of a footnote stand at the slide's bottom, wherever they are written.
-      if (token.type === 'paragraph' && FOOTNOTE.test(token.text) && !owner) addBlock('footnote', start, end, `${group}/notes`)
+      // The words of a footnote (a single one reads as a link's address) stand at the slide's bottom, wherever they are written.
+      if (!owner && (token.type === 'def' || (token.type === 'paragraph' && FOOTNOTE.test(token.text)))) addBlock('footnote', start, end, `${group}/notes`)
       else if (TEXT_KINDS.has(token.type)) readText(token, at, map, block(token.type === 'heading' ? 'heading' : 'paragraph', { depth: token.depth }))
       else if (token.type === 'list') {
         const listGroup = `${group}/${groups++}`
