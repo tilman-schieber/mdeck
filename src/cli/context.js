@@ -27,6 +27,9 @@ export function commandContext(command, parsed) {
     } catch (error) { err(error.message); process.exit(1) }
   }
 
+  // Whether a slides file is named, or slides.md is in this folder.
+  const hasInput = () => positionals().length > 0 || existsSync('slides.md')
+
   // The slides file: the first argument that is not an option, or slides.md in
   // the current folder.
   function requireInput(cmd) {
@@ -49,7 +52,7 @@ export function commandContext(command, parsed) {
   }
 
   return {
-    command, options, positionals, hasFlag, slideOption, requireInput, registryFor, onPort,
+    command, options, positionals, hasFlag, slideOption, hasInput, requireInput, registryFor, onPort,
     outputOption: () => options['--output'] ?? null,
     serverOption: () => options['--server'],
     portOption: () => options['--port'] ?? null,

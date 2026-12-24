@@ -8,6 +8,7 @@ import { resolve, basename, dirname, relative } from 'node:path'
 import { loadRegistry, removedBuiltIns, serializeRegistry, userExtensionsDir } from '../extensions/discover.js'
 import { findEntry, installedPackages, keyOf, loadCatalogue, PackageError } from '../extensions/packages.js'
 import { installHere, removeHere, target } from '../extensions/installed.js'
+import { savePicture } from './pictures.js'
 import { createRequire } from 'node:module'
 import { ManifestError, KINDS, ID_RE, MANIFEST_FILENAME, parseManifestText, validateManifest } from '../extensions/manifest.js'
 
@@ -102,10 +103,8 @@ export function send(response, status, body) {
   response.end(text)
 }
 
-export function readJson(request) {
+export function readBody(request) {
   return new Promise((resolvePromise, reject) => {
-    const type = request.headers['content-type'] ?? ''
-    if (!/^application\/json\b/i.test(type)) return reject(Object.assign(new Error('Send JSON with Content-Type: application/json'), { status: 415 }))
     const chunks = []
     let size = 0
     request.on('data', chunk => {
@@ -113,11 +112,16 @@ export function readJson(request) {
       if (size > BODY_LIMIT) { reject(Object.assign(new Error('Request body too large'), { status: 413 })); request.destroy(); return }
       chunks.push(chunk)
     })
-    request.on('end', () => {
-      try { resolvePromise(JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch { reject(Object.assign(new Error('Request body is not valid JSON'), { status: 400 })) }
-    })
+    request.on('end', () => resolvePromise(Buffer.concat(chunks)))
     request.on('error', reject)
   })
+}
+
+export async function readJson(request) {
+  const type = request.headers['content-type'] ?? ''
+  if (!/^application\/json\b/i.test(type)) throw Object.assign(new Error('Send JSON with Content-Type: application/json'), { status: 415 })
+  const body = await readBody(request)
+  try { return JSON.parse(body.toString('utf8')) } catch { throw Object.assign(new Error('Request body is not valid JSON'), { status: 400 }) }
 }
 
 // ─── Deck-local extensions ────────────────────────────────────────────────
@@ -186,7 +190,7 @@ export function createExtensionStore(deckDir, { registryFor }) {
   }
 }
 
-export function editorMiddleware(deckFile, { registryFor, extensions = createExtensionStore(dirname(deckFile.path), { registryFor }) }) {
+export function editorMiddleware(deckFile, { registryFor, extensions = createExtensionStore(dirname(deckFile.path), { registryFor }), pictureAdded = async () => {} }) {
   return async (request, response, next) => {
     const pathname = new URL(request.url, 'http://localhost').pathname
     if (!isAllowedRequest(request)) return send(response, 403, { error: 'Requests are only accepted from this editor on this computer' })
@@ -247,6 +251,14 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
         if (result.missing) return send(response, 404, { error: 'The slide file is no longer where it was' })
         return send(response, 409, { error: 'conflict', source: result.source, hash: result.hash })
       }
+      // A picture for a slide, as the request's body: kept in img/ beside the deck.
+      if (pathname === '/picture' && request.method === 'POST') {
+        if (deckFile.designOnly) return send(response, 403, { error: 'There is no deck to add a picture to' })
+        const type = String(request.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
+        const { file, path, added } = savePicture(dirname(deckFile.path), { name: new URL(request.url, 'http://localhost').searchParams.get('name'), type, data: await readBody(request) })
+        if (added) await pictureAdded(file)
+        return send(response, 200, { path })
+      }
       if (['/deck', '/source'].includes(pathname)) { response.setHeader('Allow', pathname === '/deck' ? 'GET' : 'POST'); return send(response, 405, { error: 'Method not allowed' }) }
       return next()
     } catch (error) {
@@ -255,6 +267,17 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
       return send(response, error.status ?? 500, { error: error.message })
     }
   }
+}
+
+// Vite serves a new file beside the deck once its watcher has seen it; until
+// then the preview would show a missing picture. Gives up after two seconds.
+function watched(watcher, file) {
+  return new Promise(done => {
+    const finish = () => { clearTimeout(timer); watcher.off('add', added); setImmediate(done) }
+    const added = path => { if (resolve(path) === file) finish() }
+    const timer = setTimeout(finish, 2000)
+    watcher.on('add', added)
+  })
 }
 
 // A deck that is only text and is never written: what the design page shows
@@ -272,7 +295,7 @@ export function editorPlugin(slidesPath, { source = null } = {}) {
   return {
     name: 'vite-plugin-mdeck-editor',
     configureServer(server) {
-      server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs) }))
+      server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs), pictureAdded: file => watched(server.watcher, file) }))
       if (source !== null) return
       server.watcher.add(abs)
       let timer

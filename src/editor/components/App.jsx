@@ -10,6 +10,9 @@ import { Inspector } from './Inspector.jsx'
 import { DeckSettings } from './DeckSettings.jsx'
 import { LayoutPicker } from './LayoutPicker.jsx'
 import { ConflictBanner } from './ConflictBanner.jsx'
+import { PictureDrop } from './Pictures.jsx'
+import { placePictures } from '../model.js'
+import { savePictureFile } from '../api.js'
 import { Resizer, readInspectorWidth, storeInspectorWidth } from './Resizer.jsx'
 import { designUrl, DESIGN_TAB, launchPageUrl } from '../designLink.js'
 import markUrl from '../../../assets/logo/mark.svg'
@@ -20,6 +23,20 @@ export function App() {
   const [inspectorWidth, setInspectorWidth] = useState(readInspectorWidth)
   const resize = width => { setInspectorWidth(width); storeInspectorWidth(width) }
   const [home] = useState(launchPageUrl)
+  const [pictureError, setPictureError] = useState(null)
+  // Saves the pictures beside the deck, then puts them on the slide they were
+  // given to, also when another one is selected by then.
+  const addPictures = async (files, place = {}) => {
+    const { deck, selectedIndex, manifests } = stateRef.current
+    const slide = deck.slides[selectedIndex]
+    if (!slide) return
+    setPictureError(null)
+    try {
+      const paths = []
+      for (const file of files) paths.push((await savePictureFile(file)).path)
+      edit(d => d.slides.some(s => s.id === slide.id) ? placePictures(d, slide.id, paths, manifests.layouts[slide.meta.layout ?? 'generic'], place) : d.source)
+    } catch (error) { setPictureError(error.message) }
+  }
 
   const select = index => dispatch({ type: 'select', index })
   const actions = {
@@ -62,10 +79,11 @@ export function App() {
       <a class="btn is-small" href="/" target="_blank" rel="noopener">Open deck</a>
     </header>
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
+    {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
     <div class="editor-main" style={{ gridTemplateColumns: `240px minmax(0, 1fr) ${inspectorWidth}px` }}>
       <Outline deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex}
         onSelect={select} onAdd={actions.add} onDuplicate={actions.duplicate} onRemove={actions.remove} onMove={actions.move} onReorder={actions.reorder} onToggleHidden={actions.toggleHidden} />
-      <Preview source={state.source} selection={selection} reloadKey={previewKey} total={deck.slides.length} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
+      <Preview source={state.source} selection={selection} reloadKey={previewKey} cover={<PictureDrop onFiles={addPictures} />} total={deck.slides.length} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={info => dispatch({ type: 'previewRendered', ...info })} />
       <aside class="editor-panel">
@@ -74,7 +92,7 @@ export function App() {
           <button class={tab === 'slide' ? 'is-active' : ''} onClick={() => dispatch({ type: 'setTab', tab: 'slide' })}>Slide</button>
           <button class={tab === 'deck' ? 'is-active' : ''} onClick={() => dispatch({ type: 'setTab', tab: 'deck' })}>Deck</button>
         </div>
-        {tab === 'deck' ? <DeckSettings state={state} edit={edit} /> : <Inspector state={state} dispatch={dispatch} edit={edit} />}
+        {tab === 'deck' ? <DeckSettings state={state} edit={edit} /> : <Inspector state={state} dispatch={dispatch} edit={edit} addPictures={addPictures} />}
       </aside>
     </div>
     {picker && <LayoutPicker layouts={state.manifests.layouts} onPick={actions.pick} onClose={() => setPicker(false)} />}

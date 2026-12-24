@@ -9,6 +9,7 @@ For how the commands, the views and the servers fit together, see [Views, comman
 | Command | Use it to… |
 |---|---|
 | `mdeck skill --install claude` | Teach your AI assistant to write mdeck slides ([details](claude-skill.html)) |
+| `mdeck` | Open the start page: make a talk, open one from this folder, or copy an example |
 | `mdeck new` | Make a presentation with guided questions |
 | `mdeck run my-talk.md` | Open the launch page: present, edit, check and send from one place; slides reload when you save |
 | `mdeck rehearse my-talk.md` | Rehearse the talk: each slide is timed, and the times can be saved into the deck ([details](presenting.html#rehearse)) |

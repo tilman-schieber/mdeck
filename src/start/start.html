@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>mdeck</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/start.css" />
+  </head>
+  <body>
+    <main>
+      <header><img src="/mark.svg" alt="" width="36" height="36" /><h1>What would you like to present?</h1></header>
+      <p id="error" role="alert" hidden></p>
+      <section>
+        <h2>New talk</h2>
+        <form id="new">
+          <label>Title <input name="title" required maxlength="200" autofocus placeholder="Our spring garden" /></label>
+          <label>Your name <input name="author" maxlength="200" autocomplete="name" placeholder="Optional" /></label>
+          <button class="primary">Create and edit</button>
+        </form>
+      </section>
+      <section id="open" hidden>
+        <h2>Open a talk</h2>
+        <ul id="talks"></ul>
+      </section>
+      <section>
+        <h2>Start from an example</h2>
+        <ul id="examples"></ul>
+      </section>
+      <footer>Talks are kept in <code id="folder"></code>. Examples are copied there, so you can change everything.</footer>
+    </main>
+    <script type="module" src="/start.js"></script>
+  </body>
+</html>

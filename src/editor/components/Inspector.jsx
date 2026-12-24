@@ -7,7 +7,7 @@ import { MetaFields } from './MetaFields.jsx'
 import { RawSlideEditor } from './RawSlideEditor.jsx'
 import { Diagnostics } from './Diagnostics.jsx'
 
-export function Inspector({ state, dispatch, edit }) {
+export function Inspector({ state, dispatch, edit, addPictures }) {
   const { deck, manifests, selectedIndex, inspectorMode, diagnostics } = state
   const slide = deck.slides[selectedIndex]
   if (!slide) return <div class="form"><p class="empty">Select a slide to edit it.</p></div>
@@ -27,8 +27,8 @@ export function Inspector({ state, dispatch, edit }) {
         ? <RawSlideEditor deck={deck} slide={slide} slideEdit={slideEdit} />
         : <>
           <LayoutSelect slide={slide} manifests={manifests} slideEdit={slideEdit} />
-          <RegionEditor slide={slide} manifest={manifest} slideEdit={slideEdit} />
-          <PropsForm slide={slide} manifest={manifest} slideEdit={slideEdit} />
+          <RegionEditor slide={slide} manifest={manifest} slideEdit={slideEdit} addPictures={addPictures} />
+          <PropsForm slide={slide} manifest={manifest} slideEdit={slideEdit} addPictures={addPictures} />
           <MetaFields slide={slide} slideEdit={slideEdit} />
         </>}
     </div>

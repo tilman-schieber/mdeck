@@ -9,6 +9,7 @@ export const HELP = `
   ${c.bold}mdeck${c.reset} — markdown slide deck
 
   ${c.dim}Make and present${c.reset}
+${cmd('', '', 'Start page: make a talk, open one, or copy an example')}
 ${cmd('new', '', 'Make a presentation with guided questions')}
 ${cmd('run', '[slides.md]', 'Launch page: present, edit, check and send')}
 ${cmd('rehearse', '[slides.md]', 'Present and save how long each slide takes')}

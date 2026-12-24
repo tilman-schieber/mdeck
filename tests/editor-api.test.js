@@ -58,6 +58,16 @@ test('POST /source writes on a matching base and rejects stale writes with the c
   assert.equal(readFileSync(deck, 'utf8'), original)
 })
 
+test('POST /picture saves a picture beside the deck, and the server serves it at once', async () => {
+  const png = readFileSync(new URL('../assets/logo/avatar.png', import.meta.url))
+  const picture = (headers, name = 'My photo.png') => fetch(`${base}/__mdeck/picture?name=${encodeURIComponent(name)}`, { method: 'POST', headers, body: png })
+  const response = await picture({ 'Content-Type': 'image/png' })
+  assert.deepEqual([response.status, await response.json()], [200, { path: './img/my-photo.png' }])
+  assert.ok(readFileSync(resolve(dir, 'img/my-photo.png')).equals(png))
+  assert.equal((await picture({ 'Content-Type': 'text/html' })).status, 415)
+  assert.equal((await picture({ 'Content-Type': 'image/png', Origin: 'http://evil.test' })).status, 403)
+})
+
 test('bad requests are refused without touching the file', async () => {
   assert.equal((await post({ source: 'x', base: 'y' }, { Origin: 'http://evil.test' })).status, 403)
   assert.equal((await api('/deck', { headers: { Origin: 'http://evil.test' } })).status, 403)

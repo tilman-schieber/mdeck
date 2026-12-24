@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve, relative, extname, isAbsolute } from 'node:path'
-import { spawn } from 'node:child_process'
+import { openBrowser } from '../../src/build/openBrowser.js'
 import { buildDocs } from './build.js'
 import { pageFor } from './pages.js'
 
@@ -43,12 +43,7 @@ export async function startDocs({ page = 'index', port = 4174, open = true } = {
       }
     }
     const url = `http://127.0.0.1:${server.address().port}/${page === 'index' ? '' : `${page}.html`}`
-    if (open) {
-      const [command, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]
-      const opener = spawn(command, args, { stdio: 'ignore' })
-      opener.on('error', () => console.log(`Open ${url} in your browser.`))
-      opener.unref()
-    }
+    if (open) openBrowser(url)
     return { server, url, outDir, async close() { await new Promise(resolve => server.close(resolve)); await rm(outDir, { recursive: true, force: true }) } }
   } catch (error) {
     server?.close()

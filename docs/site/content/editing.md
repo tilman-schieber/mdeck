@@ -6,11 +6,27 @@ Your assistant and any text editor write the same slide file. If you prefer clic
 mdeck edit my-talk.md
 ```
 
+Without a file name, in a folder without a `slides.md`, it opens the start page, where you make a talk or pick one.
+
 This opens a page on your own computer with three parts:
 
 - **Slides**, on the left: the list of slides. Select one, add a new one from a list of layouts, duplicate it, remove it, or move it up and down, with the arrow buttons or by dragging it to its new place in the list. The eye beside a slide hides it in the talk: it stays in the deck, greyed out here, and the deck, presenter view, reader and PDF skip it (`hidden: true` in its settings).
 - **Preview**, in the middle: your presentation, always showing the selected slide. Use the buttons underneath to step through points and slides.
 - **Details**, on the right: what the selected slide contains. Every layout has one or more text areas for its content, and some have settings such as a picture or the width of two columns. Speaker notes and the slide's name are here too. The **Markdown** tab shows the same slide as plain text, if you prefer that.
+
+## Write text without Markdown
+
+The buttons above each text area work on the selected text or the line you are on: a heading, **bold** (⌘B, or Ctrl+B), a list, a numbered list or a link. Click one again to take a heading, bold or a list away. The marks you see in the text, such as `#` and `-`, are what the slide file keeps.
+
+Bullets typed as "•", or pasted from PowerPoint or Word, become a list.
+
+## Add pictures
+
+Drag a picture from your computer onto the slide in the preview, and it goes where the layout shows its picture, or below the text if the layout has no place for one. To choose the place yourself, drop or paste it into a text area, or click **Picture** above it. Layouts with a picture also have **Choose a picture** in their settings.
+
+mdeck copies the picture into an `img` folder beside your slide file and never changes the original. PNG, JPEG, GIF, WebP, AVIF and SVG work; save an iPhone's HEIC photo as JPEG first.
+
+## Change the whole presentation
 
 The **Deck** tab in the right panel changes the whole presentation: the theme (chosen from pictures of your first slide in each one), the colors, light or dark, your name and title, and the slide shape.
 
@@ -50,6 +66,7 @@ Slide layouts are small programs; ask your assistant for one, or see [Make your 
 | Keys | What happens |
 |---|---|
 | ⌘Z, ⇧⌘Z or ⌘Y | Undo, redo |
+| ⌘B | Bold, in a slide's text |
 | ↑ ↓, ← →, PgUp PgDn | Select the previous or next slide (outside text fields) |
 | ⌘↩ | Add a slide after the selected one |
 | ⌘⌫ | Remove the selected slide |

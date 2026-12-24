@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'fs/promises'
 import { resolve, dirname, basename } from 'path'
 import readline from 'readline/promises'
 import { manifestsOf } from '../../extensions/discover.js'
+import { DEFAULT_LAYOUTS, newDeckText, orderLayouts } from '../newDeck.js'
 import { c, ok, err, tip } from '../ui.js'
 
 const ASPECT_RATIOS = [
@@ -53,17 +54,16 @@ export default async function newDeck({ registryFor }) {
     const pIdx = parseInt(pRaw, 10)
     const palette = pIdx > 0 ? (palettes[pIdx - 1] || '') : ''
 
-    const LAYOUT_LIBRARY = Object.values(manifestsOf(registry, 'layout')).map(manifest => ({ key: manifest.id, label: manifest.title, starter: manifest.starter }))
+    const LAYOUTS = orderLayouts(Object.values(manifestsOf(registry, 'layout')))
     console.log('\n  Slide layouts (comma-separated numbers):')
-    LAYOUT_LIBRARY.forEach((opt, i) => console.log(`    ${i + 1}) ${opt.label}`))
-    const defaultLayouts = '1,2,3,4'
-    const picks = parseSelection((await rl.question(`  Pick layouts [${defaultLayouts}]: `)).trim() || defaultLayouts, LAYOUT_LIBRARY.length)
-    const chosen = (picks.length ? picks : parseSelection(defaultLayouts, LAYOUT_LIBRARY.length))
-      .map(i => LAYOUT_LIBRARY[i - 1])
+    LAYOUTS.forEach((layout, i) => console.log(`    ${i + 1}) ${layout.title}`))
+    const defaultLayouts = DEFAULT_LAYOUTS.map(id => LAYOUTS.findIndex(layout => layout.id === id) + 1).filter(Boolean).join(',')
+    const picks = parseSelection((await rl.question(`  Pick layouts [${defaultLayouts}]: `)).trim() || defaultLayouts, LAYOUTS.length)
+    const chosen = (picks.length ? picks : parseSelection(defaultLayouts, LAYOUTS.length)).map(i => LAYOUTS[i - 1])
 
     const title = (await rl.question('  Presentation title [My Talk]: ')).trim() || 'My Talk'
-    const author = (await rl.question('  Author [Your Name]: ')).trim() || 'Your Name'
-    const org = (await rl.question('  Organization [FHNW]: ')).trim() || 'FHNW'
+    const author = (await rl.question('  Author (Enter to leave out): ')).trim()
+    const org = (await rl.question('  Organization (Enter to leave out): ')).trim()
 
     console.log('\n  Aspect ratio (uses 1920px width baseline):')
     ASPECT_RATIOS.forEach((opt, i) => console.log(`    ${i + 1}) ${opt.label}`))
@@ -83,29 +83,8 @@ export default async function newDeck({ registryFor }) {
     }
     const height = Math.round((width * ratioH) / ratioW)
 
-    const lines = [
-      '---',
-      `theme: ${theme}`,
-      ...(palette ? [`palette: ${palette}`] : []),
-      'meta:',
-      `  title: "${title.replace(/"/g, '\\"')}"`,
-      `  author: "${author.replace(/"/g, '\\"')}"`,
-      `  organization: "${org.replace(/"/g, '\\"')}"`,
-      `  date: "${new Date().toISOString().slice(0, 10)}"`,
-      '  # logo: ./img/logo.png',
-      `width: ${width}`,
-      `height: ${height}`,
-      '---',
-      '',
-    ]
-
-    chosen.forEach((opt, i) => {
-      lines.push('---\n' + opt.starter)
-      lines.push('')
-    })
-
     await mkdir(dirname(outPath), { recursive: true })
-    await writeFile(outPath, lines.join('\n'), 'utf-8')
+    await writeFile(outPath, newDeckText({ theme, palette, title, author, organization: org, layouts: chosen, width, height }), 'utf-8')
 
     const assetDir = resolve(dirname(outPath), 'img')
     await mkdir(assetDir, { recursive: true })

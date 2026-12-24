@@ -6,7 +6,7 @@ const PREVIEW_URL = '/?editor=1&embedded=1'
 
 // Hosts the deck runtime in editor mode and keeps it fed with the current
 // source. Navigation inside the preview reports back so the outline follows.
-export function Preview({ source, selection, config = null, overrides = null, reloadKey = 0, width, height, onState, onRendered, bar = null, total = 0 }) {
+export function Preview({ source, selection, config = null, overrides = null, reloadKey = 0, width, height, onState, onRendered, bar = null, cover = null, total = 0 }) {
   const frame = useRef(null)
   const [ready, setReady] = useState(false)
   const reported = useRef(null)
@@ -51,6 +51,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
       {/* The runtime's listener exists once the frame has loaded; its own ready
           message may arrive before this component listens, so both count. */}
       <iframe ref={frame} title="Slide preview" src={PREVIEW_URL} onLoad={() => setReady(true)} style={{ aspectRatio: `${width} / ${height}` }} />
+      {cover}
     </div>
     <div class="preview-tools">
       <button class="btn is-small" onClick={() => control('prev')}><Icon name="prev" size={14} />Previous</button>

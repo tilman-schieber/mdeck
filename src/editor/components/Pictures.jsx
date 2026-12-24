@@ -1,0 +1,42 @@
+import { h } from 'preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
+
+// The pictures in a drop or a paste.
+export const pictureFiles = transfer => [...(transfer?.files ?? [])].filter(file => file.type.startsWith('image/'))
+
+const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml'
+
+// A button that asks for picture files.
+export function PictureButton({ onFiles, multiple = false, class: className = '', children }) {
+  const input = useRef(null)
+  return <>
+    <button type="button" class={`btn ${className}`} onClick={() => input.current.click()}>{children}</button>
+    <input ref={input} type="file" accept={ACCEPT} multiple={multiple} hidden
+      onChange={event => { const files = [...event.currentTarget.files]; event.currentTarget.value = ''; if (files.length) onFiles(files) }} />
+  </>
+}
+
+// While files are dragged over the window, covers the preview, whose frame
+// would otherwise open the file itself. A file dropped beside every target is
+// ignored rather than opened in place of the editor.
+export function PictureDrop({ onFiles }) {
+  const [dragging, setDragging] = useState(false)
+  const done = useRef(null)
+  useEffect(() => {
+    const over = event => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      if (!event.defaultPrevented) { event.preventDefault(); event.dataTransfer.dropEffect = event.target.closest?.('.picture-drop') ? 'copy' : 'none' }
+      setDragging(true)
+      // The browser repeats dragover while the drag lasts, and does not say when it ends outside.
+      clearTimeout(done.current)
+      done.current = setTimeout(() => setDragging(false), 400)
+    }
+    const drop = event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); setDragging(false) }
+    window.addEventListener('dragenter', over)
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop)
+    return () => { clearTimeout(done.current); window.removeEventListener('dragenter', over); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
+  }, [])
+  if (!dragging) return null
+  return <div class="picture-drop" onDrop={event => { event.preventDefault(); const files = pictureFiles(event.dataTransfer); if (files.length) onFiles(files) }}>Drop the picture on this slide</div>
+}

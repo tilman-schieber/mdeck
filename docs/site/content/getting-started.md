@@ -46,13 +46,21 @@ That is the everyday workflow: ask, look at the preview, adjust. When you are fi
 
 ## Prefer to start without an assistant?
 
-Run:
+Open a terminal in the folder where you keep your talks and run:
+
+```sh
+mdeck
+```
+
+The start page opens in your browser. Type a title and click **Create and edit**, and your talk opens in the [visual editor](editing.html), where you fill in the slides without writing Markdown. Each new talk gets a folder of its own. You can also open a talk from the folder, or start from a finished example and change it. If the folder has a file called `slides.md`, `mdeck` opens that talk instead.
+
+If you prefer questions in the terminal, run:
 
 ```sh
 mdeck new
 ```
 
-mdeck asks for a file name, a theme, colors, and some starting slide layouts. Press Enter to accept a suggested answer. Replace the example words in the new file with your own. The starter may mention a logo image. Add that image, or remove the `logo:` line if you do not want a logo.
+It asks for a file name, a theme, colors, and some starting slide layouts. Press Enter to accept a suggested answer. Replace the example words in the new file with your own. The starter may mention a logo image. Add that image, or remove the `logo:` line if you do not want a logo.
 
 Or make the file yourself: save a new plain-text file called `my-talk.md` (not `my-talk.md.txt`), paste this in, and run `mdeck run my-talk.md`:
 
