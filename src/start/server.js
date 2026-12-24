@@ -5,10 +5,14 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { isAllowedRequest, send, readJson } from '../build/editorPlugin.js'
+import { isAllowedRequest, send, readBody, readJson } from '../build/editorPlugin.js'
 import { loadRegistry } from '../extensions/discover.js'
 import { assetsRoot } from '../paths.js'
+import { importTalk } from '../import/importTalk.js'
 import { EXAMPLES, copyExample, createTalk, talksIn } from './talks.js'
+
+// Talks full of photographs are large; the page says so for larger ones.
+const IMPORT_LIMIT = 512 * 1024 * 1024
 
 const FILES = {
   '/': ['text/html; charset=utf-8', new URL('./start.html', import.meta.url)],
@@ -34,17 +38,29 @@ export function startHandler(folder, start) {
     }
     throw Object.assign(new Error('Unknown action'), { status: 400 })
   }
+  // Runs `make` for the one talk this page opens, and starts it.
+  async function open(response, isNew, make) {
+    if (chosen) return send(response, 409, { error: 'A talk is already opening' })
+    chosen = true
+    try {
+      const { file, ...rest } = await make()
+      return send(response, 200, { url: await start(file, { isNew }), ...rest })
+    } catch (error) { chosen = false; throw error }
+  }
   return async (request, response) => {
     if (!isAllowedRequest(request)) return send(response, 403, { error: 'The start page only answers on this computer' })
-    const { pathname } = new URL(request.url, 'http://localhost')
+    const { pathname, searchParams } = new URL(request.url, 'http://localhost')
     try {
       if (pathname === '/talks' && request.method === 'GET') return send(response, 200, { folder, talks: talksIn(folder), examples: EXAMPLES.map(({ id, title, description }) => ({ id, title, description })) })
       if (pathname === '/start' && request.method === 'POST') {
         const body = await readJson(request)
-        if (chosen) return send(response, 409, { error: 'A talk is already opening' })
-        chosen = true
-        try { return send(response, 200, { url: await start(choose(body), { isNew: body.action === 'new' }) }) }
-        catch (error) { chosen = false; throw error }
+        return await open(response, body?.action === 'new', () => ({ file: choose(body) }))
+      }
+      // A PowerPoint file's bytes; its type keeps other pages' forms from sending one.
+      if (pathname === '/import' && request.method === 'POST') {
+        if (request.headers['content-type'] !== 'application/octet-stream') return send(response, 415, { error: 'Send the file as application/octet-stream' })
+        const data = await readBody(request, IMPORT_LIMIT)
+        return await open(response, true, () => importTalk(folder, { name: searchParams.get('name'), data }))
       }
       if (request.method === 'GET' && Object.hasOwn(FILES, pathname)) {
         const [type, file] = FILES[pathname]

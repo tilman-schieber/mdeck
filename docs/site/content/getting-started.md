@@ -44,6 +44,16 @@ The preview reloads each time the file changes. Small things, such as a word or 
 
 That is the everyday workflow: ask, look at the preview, adjust. When you are finished, press `Ctrl+C` in the terminal to stop it.
 
+## Bring a PowerPoint file
+
+Run `mdeck` in the folder where you keep your talks and choose your `.pptx` file on the start page, or drop it there. In the terminal, `mdeck import talk.pptx` does the same. Your file stays as it is; the new talk gets a folder of its own, with its pictures in `img/`.
+
+- **Comes along:** headings, text and lists, bold and italic words, links, tables, bar and line charts, pictures with their descriptions, columns, speaker notes and hidden slides.
+- **Stays behind:** the design. Colors, fonts and positions come from mdeck's theme, which you can change, and animations are left out.
+- **Needs a look:** drawings made of shapes keep only their words, in one line, and SmartArt becomes a list. Other charts become tables. Videos, sounds, background pictures and pictures in the Windows formats WMF and EMF are left out, and a cropped picture shows all of it again. mdeck lists the slides where this happened.
+
+Slides that were full in PowerPoint may be too full here. `mdeck check --render my-talk/my-talk.md` finds them. Old `.ppt` files and files with a password need to be saved as `.pptx` without a password first; Keynote and Google Slides can save as `.pptx` too.
+
 ## Prefer to start without an assistant?
 
 Open a terminal in the folder where you keep your talks and run:

@@ -9,8 +9,9 @@ export const HELP = `
   ${c.bold}mdeck${c.reset} — markdown slide deck
 
   ${c.dim}Make and present${c.reset}
-${cmd('', '', 'Start page: make a talk, open one, or copy an example')}
+${cmd('', '', 'Start page: make, open or import a talk, or copy an example')}
 ${cmd('new', '', 'Make a presentation with guided questions')}
+${cmd('import', '<talk.pptx>', 'Make a talk from a PowerPoint file')}
 ${cmd('run', '[slides.md]', 'Launch page: present, edit, check and send')}
 ${cmd('rehearse', '[slides.md]', 'Present and save how long each slide takes')}
 ${cmd('edit', '[slides.md]', 'Edit slides in the browser')}
@@ -46,6 +47,10 @@ const OUTPUT_OPTIONS = `
       --no-results           leave out <slides>.results.json, the answers kept in the talk`
 
 export const COMMAND_HELP = {
+  import: `
+    ${c.green}mdeck import${c.reset} <talk.pptx>
+      Makes a folder with the slides file and its pictures from a PowerPoint file: headings, text,
+      lists, tables, charts, pictures and speaker notes, without the design. Says what stayed behind.`,
   run: `
     ${c.green}mdeck run${c.reset} [slides.md]
       --network              reach the slides from phones and tablets on this network

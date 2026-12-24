@@ -171,6 +171,8 @@ test('schema and model helpers', () => {
   const slide = loaded.deck.slides[0]
   assert.equal(slideTitle(slide, 0, loaded.manifests.layouts.split), 'One')
   assert.equal(slideTitle({ content: '', meta: {} }, 3, null), 'Slide 4')
+  assert.equal(slideTitle({ content: '# Learning *C* \\# for \\$5 &lt;b> \\#\n', meta: {} }, 0, null), 'Learning C # for $5 <b> #')
+  assert.equal(slideTitle({ content: '# Closed ##\n', meta: {} }, 0, null), 'Closed')
   const regions = regionsFor(slide, loaded.manifests.layouts.split)
   assert.deepEqual(regions.map(r => [r.name, r.present]), [['body', true], ['left', false], ['right', false]])
   assert.equal(propSource({ image: 'x.png' }, 'image'), 'legacy')

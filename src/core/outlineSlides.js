@@ -1,6 +1,7 @@
 // Slides from an outline as people have one: notes with a line per slide and
 // points under it, a list copied from Word, or Markdown with headings from an
 // assistant. Nothing is added, left out or reworded.
+import { headingText, slideText } from './slideMarkdown.js'
 import { fenceState } from './source.js'
 
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/
@@ -188,10 +189,10 @@ export function readOutline(text) {
 /** Each slide's Markdown. `title` becomes a slide of its own with the layout `titleLayout`. */
 export function outlineMarkdown({ title, slides }, { titleLayout = 'title' } = {}) {
   let number = 0
-  const withLayout = (settings, heading) => `:::meta\n${settings}\n:::\n# ${heading}\n`
+  const withLayout = (settings, heading) => `:::meta\n${settings}\n:::\n# ${headingText(heading)}\n`
   return [
     ...(title ? [withLayout(`layout: ${titleLayout}`, title)] : []),
     ...slides.map(slide => slide.chapter ? withLayout(`layout: chapter\nnumber: ${++number}`, slide.title)
-      : [slide.title && `# ${plain(slide.title)}`, slide.content].filter(Boolean).join('\n\n') + '\n'),
+      : slideText([slide.title && `# ${headingText(plain(slide.title))}`, slide.content].filter(Boolean).join('\n\n')) + '\n'),
   ]
 }

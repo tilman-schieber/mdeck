@@ -39,7 +39,7 @@ export function talksIn(folder) {
 }
 
 // A folder in `folder` that does not exist yet: name, name-2, name-3 …
-function freeFolder(folder, name) {
+export function freeFolder(folder, name) {
   for (let n = 1; ; n++) {
     const dir = resolve(folder, n === 1 ? name : `${name}-${n}`)
     if (!existsSync(dir)) return dir
