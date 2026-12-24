@@ -95,6 +95,6 @@ export function App() {
         {tab === 'deck' ? <DeckSettings state={state} edit={edit} /> : <Inspector state={state} dispatch={dispatch} edit={edit} addPictures={addPictures} />}
       </aside>
     </div>
-    {picker && <LayoutPicker layouts={state.manifests.layouts} onPick={actions.pick} onClose={() => setPicker(false)} />}
+    {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} onPick={actions.pick} onClose={() => setPicker(false)} />}
   </div>
 }
