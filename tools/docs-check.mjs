@@ -48,6 +48,7 @@ try {
   assert.deepEqual([dark.searchParams.get('theme'), dark.searchParams.get('appearance')], ['academic', 'dark'])
   assert.equal(await page.evaluate("document.querySelector('[data-preview] [data-set-appearance=dark]').getAttribute('aria-checked')"), 'true')
   const home = await browser.open('index.html')
+  assert.ok(await home.waitFor("!!document.querySelector('[data-preview] [data-theme]')"), 'the homepage opens')
   await home.evaluate("document.querySelector('[data-preview] iframe').scrollIntoView()")
   assert.ok(await home.waitFor("!!document.querySelector('[data-preview] iframe')?.contentDocument?.querySelector('deck-stage')?.length"), 'the homepage shows its example talk')
   await home.evaluate("document.querySelector('[data-preview] [data-theme=glass]').click()")
