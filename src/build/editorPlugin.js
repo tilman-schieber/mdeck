@@ -12,6 +12,7 @@ import { savePicture } from './pictures.js'
 import { createRequire } from 'node:module'
 import { ManifestError } from '../extensions/manifest.js'
 import { createExtensionStore } from '../extensions/store.js'
+import { aiMiddleware } from './aiPlugin.js'
 export { createExtensionStore }
 
 const VERSION = createRequire(import.meta.url)('../../package.json').version
@@ -221,6 +222,7 @@ export function editorPlugin(slidesPath, { source = null } = {}) {
   return {
     name: 'vite-plugin-mdeck-editor',
     configureServer(server) {
+      server.middlewares.use('/__mdeck/ai', aiMiddleware(abs, { designOnly: source !== null, partAdded: file => watched(server.watcher, file) }))
       server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs), pictureAdded: file => watched(server.watcher, file) }))
       if (source !== null) return
       server.watcher.add(abs)
