@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The homepage and the guides use the teal of the mdeck mark for buttons and links, instead of blue.
+
 ## 4.0.0-beta.1 — 2026-12-25
 
 A beta of mdeck 4.0. You can now make a whole talk without seeing Markdown or a terminal: write on the slides, bring a PowerPoint file or an outline, ask an AI, and keep everything in one file. The slides are still a Markdown file, and the command line still does everything.
