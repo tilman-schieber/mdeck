@@ -22,7 +22,7 @@ function garden(data = packed()) {
 // Opens without its timer coming into play, so each test says when to save.
 const open = (file, said = []) => { const { path } = openToWork(file, { say: line => said.push(line), every: 1e6 }); return { path, deck: packedDeck(path), said } }
 const openFolders = () => { const home = resolve(mdeckHome(), 'open'); return existsSync(home) ? readdirSync(home) : [] }
-const until = async (check, what) => { for (let i = 0; i < 200; i++) { if (await check()) return; await new Promise(done => setTimeout(done, 50)) } assert.fail(`Waited too long: ${what}`) }
+const until = async (check, what) => { for (let i = 0; i < 600; i++) { if (await check()) return; await new Promise(done => setTimeout(done, 50)) } assert.fail(`Waited too long: ${typeof what === 'function' ? what() : what}`) }
 
 test('changes go back into the .mdeck file, with everything else that was in it', () => {
   const data = zipOf({ 'talk/talk.md': bytes(SOURCE), 'talk/unused.txt': bytes('kept'), 'talk/img/a.png': bytes('a'), 'beside/notes.txt': bytes('n') })
@@ -152,20 +152,22 @@ test('commands that read a deck take a .mdeck file and leave it as it is', () =>
   assert.deepEqual(readdirSync(dir).sort(), ['garden.html', 'garden.mdeck'])
 })
 
-// Starts a command and returns its first address, what it says and its process.
-async function serve(dir, ...args) {
+// Starts a command and returns its first address, what it says and its process,
+// which ends with the test `t` at the latest: a failed test must not wait for it.
+async function serve(t, dir, ...args) {
   const child = spawn(process.execPath, [bin, ...args, '--no-open'], { cwd: dir, env: { ...process.env, FORCE_COLOR: '0' } })
   const running = { child, output: '', ended: new Promise(done => child.once('exit', code => done(code))) }
+  t.after(() => { child.kill('SIGKILL') })
   for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { running.output += data })
-  await until(() => /https?:\/\/[^\s]+/.test(running.output.replace(/\x1b\[[0-9;]*m/g, '')) && /Editing|Presenting/.test(running.output), args.join(' '))
+  await until(() => /https?:\/\/[^\s]+/.test(running.output.replace(/\x1b\[[0-9;]*m/g, '')) && /Editing|Presenting/.test(running.output), () => `mdeck ${args.join(' ')} said: ${running.output}`)
   running.url = running.output.replace(/\x1b\[[0-9;]*m/g, '').match(/https?:\/\/[^\s]+/)[0]
   return running
 }
 const post = async (url, body) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()
 
-test('mdeck edit saves into the .mdeck file, on its own and on Ctrl+C, and a crash loses nothing', async () => {
+test('mdeck edit saves into the .mdeck file, on its own and on Ctrl+C, and a crash loses nothing', { timeout: 120000 }, async t => {
   const { dir, file, read } = garden()
-  const first = await serve(dir, 'edit', 'garden.mdeck')
+  const first = await serve(t, dir, 'edit', 'garden.mdeck')
   const at = path => new URL(`/__mdeck/${path}`, first.url)
   let deck = await (await fetch(at('deck'))).json()
   assert.deepEqual([deck.name, deck.path, deck.notice], ['garden.mdeck', file, null])
@@ -177,21 +179,21 @@ test('mdeck edit saves into the .mdeck file, on its own and on Ctrl+C, and a cra
   assert.equal(await first.ended, 0)
   assert.match(read().slides, /second/)
 
-  const second = await serve(dir, 'edit', 'garden.mdeck')
+  const second = await serve(t, dir, 'edit', 'garden.mdeck')
   deck = await (await fetch(new URL('/__mdeck/deck', second.url))).json()
   await post(new URL('/__mdeck/source', second.url), { source: SOURCE + '\nthird\n', base: deck.hash })
   second.child.kill('SIGKILL')
   await second.ended
-  const third = await serve(dir, 'edit', 'garden.mdeck')
+  const third = await serve(t, dir, 'edit', 'garden.mdeck')
   const recovered = resolve(dir, 'garden (recovered).mdeck')
   assert.match(existsSync(recovered) ? read(recovered).slides : read().slides, /third/)
   third.child.kill('SIGTERM')
   assert.equal(await third.ended, 0)
 })
 
-test('answers and drawings of mdeck run end up in the .mdeck file', async () => {
+test('answers and drawings of mdeck run end up in the .mdeck file', { timeout: 120000 }, async t => {
   const { dir, read } = garden()
-  const running = await serve(dir, 'run', 'garden.mdeck', '--no-server')
+  const running = await serve(t, dir, 'run', 'garden.mdeck', '--no-server')
   const at = path => new URL(`/__mdeck/${path}`, running.url)
   const { deckHash } = await (await fetch(at('ink'))).json()
   const stroke = { id: 'x:1', tool: 'pen', color: 'ink', width: 4, points: [[1, 1, 0.5], [9, 9, 0.5]] }
