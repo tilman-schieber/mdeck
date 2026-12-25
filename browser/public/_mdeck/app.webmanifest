@@ -1,0 +1,16 @@
+{
+  "name": "mdeck",
+  "description": "Make slides, present them, and let the room take part.",
+  "id": "../editor.html",
+  "start_url": "../editor.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-full.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

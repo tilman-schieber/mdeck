@@ -24,6 +24,8 @@ import { startPresenter } from './presenter/PresenterView.jsx'
 import { startDeck } from './deckWindow.jsx'
 
 async function init() {
+  // Tells the editor that this page's code has come (Preview.jsx).
+  window.mdeckStarted = true
   // An iPad that opened the launch page's QR code pairs first.
   await claimPairing()
   const url = new URL(window.location.href)

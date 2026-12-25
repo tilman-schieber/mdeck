@@ -1,12 +1,27 @@
 // Answers for the files of the deck opened in the browser-only editor, which
-// are kept in this browser (store.js). The editor's own files, and what the
-// deck does not have, come from the network as usual.
+// are kept in this browser (store.js), and for the editor's own files, which
+// it keeps too, so that the editor starts and presents without a network.
+// What neither has comes from the network as usual.
 const CACHE = 'mdeck-browser-files:', OPEN = 'mdeck-browser-open'
 const SCOPE = self.registration.scope
 const OWN = /^(?:$|index\.html$|editor\.html$|design\.html$|files-worker\.js$|_mdeck\/)/
 
-self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+// The editor's files, all of one version; the build fills these in (vite.config.js).
+const APP = 'mdeck-browser-app:', VERSION = '', FILES = []
+// Styles and fonts of the themes in use, from the font services themes may name.
+const FONTS = 'mdeck-browser-fonts', FONT_SHEETS = /^https:\/\/fonts\.(googleapis\.com|bunny\.net)\/.*css/, FONT_FILES = /^https:\/\/fonts\.(gstatic\.com|bunny\.net)\//
+
+// A new version waits until no window of the one before is open: an editor and
+// the slides it opens later must be of the same version.
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const before = (await caches.keys()).some(name => name.startsWith(APP))
+  if (FILES.length) await (await caches.open(APP + VERSION)).addAll(FILES.map(file => new Request(new URL(file, SCOPE), { cache: 'no-cache' })))
+  if (!before) await self.skipWaiting()
+})()))
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const name of await caches.keys()) if (name.startsWith(APP) && name !== APP + VERSION) await caches.delete(name)
+  await self.clients.claim()
+})()))
 // A page loaded past the worker (a forced reload) asks to be answered again.
 // A private window in Safari empties a cache that nothing has open, also while
 // a page reloads, so the worker keeps the opened deck's open too (worker.js).
@@ -18,12 +33,33 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const { request } = event
   const url = new URL(request.url)
+  if (request.method === 'GET' && (FONT_SHEETS.test(url.href) || FONT_FILES.test(url.href))) return event.respondWith(font(event, url.href))
   if (request.method !== 'GET' || !(url.origin + url.pathname).startsWith(SCOPE)) return
   let path
   try { path = decodeURIComponent((url.origin + url.pathname).slice(SCOPE.length)) } catch { return }
-  if (OWN.test(path)) return
+  if (OWN.test(path)) return event.respondWith(own(request, path, url.search))
   event.respondWith(answer(request, path))
 })
+
+async function own(request, path, search) {
+  // The address by itself is the deck's page, as in `mdeck edit`; people want the editor.
+  if (!path && !search && request.destination === 'document') return Response.redirect(new URL('editor.html', SCOPE))
+  const kept = await caches.match(new URL(path || 'index.html', SCOPE).href, { cacheName: APP + VERSION })
+  return kept ?? fetch(request)
+}
+
+// A font file never changes at its address; a list of them may.
+async function font(event, address) {
+  const cache = await caches.open(FONTS)
+  const load = async () => {
+    const answer = await fetch(address, { mode: 'cors', credentials: 'omit' })
+    if (answer.ok) event.waitUntil(cache.put(address, answer.clone()))
+    return answer
+  }
+  const kept = await cache.match(address)
+  if (kept && FONT_FILES.test(address) && !FONT_SHEETS.test(address)) return kept
+  return load().catch(error => { if (kept) return kept; throw error })
+}
 
 // The spelling fileUrl in store.js gives.
 const address = path => new URL(path.normalize('NFC').split('/').map(encodeURIComponent).join('/'), SCOPE).href

@@ -51,7 +51,7 @@ export function releaseNotes(version, { changelog, written = null }) {
   const anchor = entry.heading.slice(3).toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-')
   const text = written?.trim() || shapeEntry(entry.body)
   const details = written ? 'Every change in detail' : 'Details'
-  return `${text}\n\nUpdate with \`npm install -g mdeck\`. ${details} in [CHANGELOG.md](${REPO}/blob/main/CHANGELOG.md#${anchor}).\n`
+  return `${text}\n\nUpdate with \`npm install -g mdeck${version.includes('-') ? '@next' : ''}\`. ${details} in [CHANGELOG.md](${REPO}/blob/main/CHANGELOG.md#${anchor}).\n`
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

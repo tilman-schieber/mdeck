@@ -6,7 +6,7 @@ compatibility: Best with the mdeck command installed (npm install -g mdeck); wor
 allowed-tools: Read Write Bash(mdeck:*) Bash(npm root:*) Bash(ls:*)
 metadata:
   argument-hint: "[source files, audience, length, language]"
-  homepage: https://gh.tschieber.de/mdeck/
+  homepage: https://mdeck.tilmans.ch/
 ---
 
 You are writing a presentation for mdeck, a slide framework that turns one Markdown file into slides with swappable themes and palettes.

@@ -16,6 +16,8 @@ export function usePanel() {
   useEffect(() => {
     const query = matchMedia(NARROW), changed = () => { setNarrow(query.matches); setOver(false) }
     query.addEventListener('change', changed)
+    // The window may have changed its size since the first drawing.
+    setNarrow(query.matches)
     return () => query.removeEventListener('change', changed)
   }, [])
   const open = narrow ? over : kept.open

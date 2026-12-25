@@ -25,7 +25,9 @@ function copyOf(section, doc) {
   for (const page of copy.querySelectorAll('iframe, object, embed')) {
     const box = doc.createElement('div')
     box.className = page.className
-    box.style.cssText = `${page.getAttribute('style') ?? ''};background:#1c1c1e;width:${page.offsetWidth || '100%'}`
+    // A film is dark; a component's own page gets a faint place on the slide.
+    const background = page.closest('.isolated-part') ? 'color-mix(in srgb, currentColor 12%, transparent)' : '#1c1c1e'
+    box.style.cssText = `${page.getAttribute('style') ?? ''};background:${background};width:${page.offsetWidth || '100%'}`
     page.replaceWith(box)
   }
   for (const edited of copy.querySelectorAll('[contenteditable]')) edited.removeAttribute('contenteditable')

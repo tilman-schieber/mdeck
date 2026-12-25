@@ -1,14 +1,11 @@
 # Edit slides in your browser
 
-Your assistant and any text editor write the same slide file. If you prefer clicking and typing, mdeck also has a visual editor, where you never see Markdown:
+In the visual editor you click and type, and never see Markdown. There are two ways to it:
 
-```sh
-mdeck edit my-talk.md
-```
+- **On the web:** [open the editor](https://app.mdeck.tilmans.ch/). Your talks stay in your browser; [Make a talk in your browser](web-editor.html) says how to keep them.
+- **From the command line:** `mdeck edit my-talk.md` opens the same editor on your own computer and saves into your slide file. Without a file name, in a folder without a `slides.md`, it opens the start page, where you make a talk or pick one.
 
-Without a file name, in a folder without a `slides.md`, it opens the start page, where you make a talk or pick one.
-
-This opens a page on your own computer:
+This is what you see:
 
 - **The slide** takes most of the window and looks as your audience will see it. Click a text and type; click anything else to change it. Your **notes** are below it.
 - **At the top** are the things to put on the slide: text, a picture, a chart, a table, a poll, and everything else under **More**. On the right are **Design**, for how the talk looks, **Ask AI**, and **Present**. The menu on the left has **About this talk**, the keyboard shortcuts and these guides.
@@ -73,7 +70,9 @@ The first time, choose the service that does the work:
 
 mdeck picks the model: a quick one for small corrections, a strong one for everything else. The list below the box shows which, and you can choose another. mdeck tries a model it does not know yet with one short question first.
 
-The service gets the text of your whole talk, also when you ask about one slide, so that what it writes fits the rest. It gets your notes only if you tick the box. Your key is in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read, never in your talk.
+The service gets the text of your whole talk, also when you ask about one slide, so that what it writes fits the rest. It gets your notes only if you tick the box. Your key is never in your talk. The editor on the web keeps it in your browser and asks the service directly; `mdeck edit` keeps it in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read.
+
+To reach Ollama from the editor on the web, start it with `OLLAMA_ORIGINS=https://app.mdeck.tilmans.ch`; in LM Studio, turn on CORS in the server settings.
 
 An interactive part is a small program. Until you accept it, it runs closed off from your files and the network, and **Its program code** shows what it does. Once accepted it is a file in the deck's `components` folder and runs like any [component](components.html).
 

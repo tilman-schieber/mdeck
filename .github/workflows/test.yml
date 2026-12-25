@@ -23,7 +23,7 @@ jobs:
       # Chromium needs more shared memory than Docker's 64 MB.
       options: --shm-size=1g
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends chromium fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+      - run: apt-get update && apt-get install -y --no-install-recommends unzip chromium fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
       - uses: actions/checkout@v5
       - run: npm ci
       - run: npm run test:browser
@@ -32,3 +32,10 @@ jobs:
       - run: npm run test:themes
       - run: npm run test:server
       - run: npm run test:docs
+      # In the current Chrome: Debian's Chromium 156 at times never fetches a new version of a service worker.
+      - run: |
+          cd "$RUNNER_TEMP"
+          MDECK_CHROME="$(npx --yes @puppeteer/browsers@3.3.3 install chrome@stable | tail -n 1 | cut -d' ' -f2-)"
+          cd "$GITHUB_WORKSPACE"
+          MDECK_CHROME="$MDECK_CHROME" npm run test:offline
+      - run: npm run test:browser-editor

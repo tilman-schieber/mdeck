@@ -6,6 +6,8 @@ import { prepareCode } from './code.jsx'
 import { liveSession } from './live.js'
 import { relayed } from '../src/core/devPath.js'
 
+// Tells the editor that this page's code has come (Preview.jsx).
+window.mdeckStarted = true
 start()
 async function start() {
   if (embedded) return startEmbedded()

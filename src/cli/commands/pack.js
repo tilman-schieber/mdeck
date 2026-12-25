@@ -14,5 +14,5 @@ export default async function pack({ requireInput, registryFor, outputOption }) 
   ok(`Made: ${c.cyan}${target}${c.reset} (${files.length} ${files.length === 1 ? 'file' : 'files'})`)
   for (const file of missing) console.warn(`  ${c.yellow}!${c.reset}  Left out, because it is outside the deck's folder: ${file}`)
   tip(`It is for editing, with speaker notes, hidden slides and kept answers in it. For readers, use mdeck send.`)
-  tip(`Open it with mdeck import, on the start page, or in the browser editor under Decks.\n`)
+  tip(`Open it with mdeck import, on the start page, or in the editor on the web under “New, open, your talks”.\n`)
 }

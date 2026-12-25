@@ -5,14 +5,30 @@
   </picture>
 </p>
 
-<p align="center"><b>Hand your slides, papers and notes to an AI assistant. Get a clean deck to present in the browser. Share it as one HTML file or a PDF.</b></p>
+<p align="center"><b>Make slides, present them, and let the room take part. In your browser, or as plain text files with your own tools.</b></p>
 
 <p align="center">
-  <a href="https://gh.tschieber.de/mdeck/">Docs</a> ·
+  <a href="https://app.mdeck.tilmans.ch/"><b>Open the editor</b></a> ·
+  <a href="https://mdeck.tilmans.ch/">Homepage</a> ·
+  <a href="https://mdeck.tilmans.ch/docs/">Docs</a> ·
+  <a href="https://mdeck.tilmans.ch/themes/">Themes</a> ·
   <a href="https://www.npmjs.com/package/mdeck">Package</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
+
+## Two ways to use it
+
+**[In your browser](https://app.mdeck.tilmans.ch/).** Nothing to install, no account. Click on a slide and type, bring a PowerPoint file, or ask an AI. Your talks stay in your browser, and one `.mdeck` file takes them anywhere. After the first visit it also starts and presents offline. [How it works](https://mdeck.tilmans.ch/docs/web-editor.html)
+
+**From the command line.** A talk is a Markdown file in a folder, for your text editor, Git, scripts, and AI assistants such as Claude Code. The same visual editor is included.
+
+```sh
+npm install -g mdeck
+mdeck
+```
+
+The slides are the same in both, so you can switch at any time.
 
 ## What you can do with it
 
@@ -20,54 +36,56 @@
 <tr>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/drawing.webp"><img src="docs/site/images/features/drawing.webp" alt="The presenter view on an iPad with circles, an arrow and a highlight drawn on a chart slide, and the projector behind it showing the same strokes"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/drawing.html">Draw on your slides, from an iPad if you like</a></b><br>
+<p><b><a href="https://mdeck.tilmans.ch/docs/drawing.html">Draw on your slides, from an iPad if you like</a></b><br>
 Circle a number, underline a phrase, point with a laser. Pair an iPad by scanning a code, and it becomes your presenter screen and drawing pad while the laptop drives the projector: every stroke shows on the big screen as you draw.</p>
 </td>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/polls.webp"><img src="docs/site/images/features/polls.webp" alt="A poll slide with live bars and a QR code, and a phone showing the same question with one answer picked"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/audience.html">Ask the room, and show the answers on the slide</a></b><br>
+<p><b><a href="https://mdeck.tilmans.ch/docs/audience.html">Ask the room, and show the answers on the slide</a></b><br>
 Polls, scales, word clouds, open questions and numbers to guess. People scan the code and answer on their phones, no app needed, and the bars grow as votes come in. Close the vote, discuss, reveal the right answer.</p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/hotspots.webp"><img src="docs/site/images/features/hotspots.webp" alt="The projector zoomed in on a table, and in front of it the presenter view showing the same slide with numbered keys on its code, table and formula"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/presenting.html#zoom-in-on-part-of-a-slide">Zoom into a chart, a table or a line of code</a></b><br>
+<p><b><a href="https://mdeck.tilmans.ch/docs/notes-and-presenting.html#zoom-in-on-part-of-a-slide">Zoom into a chart, a table or a line of code</a></b><br>
 Turn on hotspots, and the presenter view puts a number on each picture, table, formula and code block. Press it, and the slide glides in until that part fills the projector; press it again to see the whole slide. The audience never sees the numbers.</p>
 </td>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/languages.webp"><img src="docs/site/images/features/languages.webp" alt="The same slide with a Python example in English, German, Hindi and Farsi, the Farsi one running right to left"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/presenting.html#one-talk-in-several-languages">Give the talk in the room's language</a></b><br>
-Keep <code>talk.en.md</code> beside <code>talk.de.md</code>, and press <b>L</b> to switch languages in the middle of the talk: slides, notes and every screen change at once, and you stay on the same slide. Farsi, Arabic and Hebrew run right to left.</p>
+<p><b><a href="https://mdeck.tilmans.ch/docs/notes-and-presenting.html#one-talk-in-several-languages">Give the talk in the room's language</a></b><br>
+Keep the talk in several languages, and press <b>L</b> to switch in the middle of it: slides, notes and every screen change at once, and you stay on the same slide. Farsi, Arabic and Hebrew run right to left.</p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/citations.webp"><img src="docs/site/images/features/citations.webp" alt="A slide with author–year citations and the full references at its foot, over a slide that lists all references"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/more-content.html#cite-a-source">Cite your sources properly</a></b><br>
+<p><b><a href="https://mdeck.tilmans.ch/docs/more-content.html#cite-a-source">Cite your sources properly</a></b><br>
 Cite as in a paper, <code>[@knuth1984, p. 97]</code>, from the BibTeX, CSL-JSON or Hayagriva file you already keep. Each slide lists what it cites at its foot, in APA, Vancouver, Harvard or any CSL style.</p>
 </td>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/themes.webp"><img src="docs/site/images/features/themes.webp" alt="The same chart slide in six themes: neue, plain, work, academic, minimal and glass"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/appearance.html">Write the content once, change the look anytime</a></b><br>
-The file holds what you say; a theme and a palette decide how it looks. One line changes every slide, light or dark. Six themes come with mdeck, more are in the <a href="https://gh.tschieber.de/mdeck-themes/">theme repository</a>.</p>
+<p><b><a href="https://mdeck.tilmans.ch/docs/appearance.html">Write the content once, change the look anytime</a></b><br>
+Your slides hold what you say; a theme and a palette decide how it looks. One choice changes every slide, light or dark. Six themes come with mdeck, more are in the <a href="https://mdeck.tilmans.ch/themes/">theme gallery</a>.</p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/code.webp"><img src="docs/site/images/features/code.webp" alt="A slide with a short Python example and its output below it"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/more-content.html#show-a-code-example">Run code on the slide</a></b><br>
+<p><b><a href="https://mdeck.tilmans.ch/docs/more-content.html#show-a-code-example">Run code on the slide</a></b><br>
 Give a Python or JavaScript example a Run button, change it in front of the audience and run it again. Python runs in the browser, NumPy and pandas included.</p>
 </td>
 <td width="50%" valign="top">
 <a href="docs/site/images/features/reader.webp"><img src="docs/site/images/features/reader.webp" alt="The reader view of a talk on a laptop, with an outline of the slides, and on a phone in reading mode"></a>
-<p><b><a href="https://gh.tschieber.de/mdeck/sharing.html">Send one file that anyone can open</a></b><br>
-<code>mdeck send</code> makes a single HTML file: an outline, a reading mode for phones, light and dark, and the PDF inside. It opens in any browser, offline too, without your speaker notes.</p>
+<p><b><a href="https://mdeck.tilmans.ch/docs/sharing.html">Send one file that anyone can open</a></b><br>
+Make a single HTML file: an outline, a reading mode for phones, light and dark, and the PDF inside. It opens in any browser, offline too, without your speaker notes.</p>
 </td>
 </tr>
 </table>
 
-## Start from what you have
+## Hand your material to an assistant
+
+This works with the command line:
 
 ```text
 /write-slides Rebuild lecture-03.pptx and my notes in notes.md as a
@@ -84,9 +102,8 @@ asking: “split slide 4”, “use a dark look”, “you left out the table on
 
 ## A presentation is a text file
 
-mdeck slides are Markdown, which is close to the native language of AI
-assistants: they write it all day, so they write good slides without operating
-any slide software. And it stays plain text you can read, review and change
+mdeck slides are Markdown, which AI assistants write all day, so they write
+good slides without operating any slide software. And it stays plain text you can read, review and change
 yourself:
 
 ```markdown
@@ -130,12 +147,13 @@ repaints.
 
 <p align="center"><img src="docs/images/themes.gif" alt="The same slide cycling through six themes, built in and from the theme repository" width="800"></p>
 
-Try it yourself: the [docs home page](https://gh.tschieber.de/mdeck/)
-embeds a live deck with a theme switcher.
+Try it yourself: the [homepage](https://mdeck.tilmans.ch/) has a talk to click
+through with a theme switcher.
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 22 or newer:
+The [editor on the web](https://app.mdeck.tilmans.ch/) needs no installation. For
+the command line you need [Node.js](https://nodejs.org) 22 or newer:
 
 ```sh
 npm install -g mdeck
@@ -175,7 +193,7 @@ mdeck edit talk.mdeck        # a .mdeck file works in place of a slides file, an
 ## What you get
 
 - **Layouts:** title, chapter, big statement, image and text, split, full-bleed image, and plain content slides, with points that appear one at a time.
-- **Looks:** six built-in themes and six colour palettes, each light or dark, changeable without touching the slides. Install more from the [theme repository](https://gh.tschieber.de/mdeck-themes/) with `mdeck themes install`, or make your own as small `extension.toml` folders beside the deck.
+- **Looks:** six built-in themes and six colour palettes, each light or dark, changeable without touching the slides. Install more from the [theme repository](https://mdeck.tilmans.ch/themes/) with `mdeck themes install`, or make your own as small `extension.toml` folders beside the deck.
 - **One launch page:** `mdeck run` opens a page with a live preview, the presenter and audience views, the deck and reader views, the editor, the guides, one-click builds and PDF, the deck's check results, and for decks with a server its health and the presenter code.
 - **Presenting:** a presenter view with notes and timer, and an audience window that stays in sync. **B** blacks out the audience's screen, **O** shows all slides to pick one, and a paired phone becomes a remote with your notes. With `hotspots: auto`, the number keys zoom smoothly into a slide's pictures, code and tables, and the audience window zooms along.
 - **Drawing on slides:** pen with pressure, highlighter and a laser pointer, with a mouse, a finger or an iPad pencil (`D`). Drawings are saved in `<deck>.drawings.json` beside the deck and appear in every view, build and PDF. An iPad can present on its own, or pair with the laptop through a QR code on the launch page while the laptop's audience window follows it.
@@ -185,15 +203,14 @@ mdeck edit talk.mdeck        # a .mdeck file works in place of a slides file, an
 - **Data:** numbers as CSV in the slide or a file beside it, shown as a table, bar or line chart, scatter plot, key figures, heatmap or dumbbell chart in the palette's colours (`<data show="bar">`); add your own ways to show data as small folders beside the deck.
 - **Content:** pictures, video, tables, callouts, code with syntax highlighting and live execution, formulas, QR codes, and your own Preact components, kept with one deck or shared between decks.
 - **New designs on request:** ask your assistant for a palette, theme, layout or interactive component; it keeps them as small folders beside the deck.
-- **Editing in the browser:** `mdeck edit talk.md` opens an editor where you type on the slide itself, arrange slides as pictures, choose layouts, themes and colors by their looks, and drop pictures where they belong, and `mdeck design` shows themes and palettes on a sample deck for fine-tuning. It writes back into your text file.
+- **The visual editor:** `mdeck edit talk.md` opens the editor from the web on your own files, where you type on the slide itself, arrange slides as pictures, choose layouts, themes and colors by their looks, and drop pictures where they belong, and `mdeck design` shows themes and palettes on a sample deck for fine-tuning. It writes back into your text file.
 
 ## Read the docs
 
 The docs are written for people who have never used Markdown or a terminal.
-They start with working alongside an AI assistant and explain the file format
-so you can read and adjust what it writes:
+They start with the editor on the web, and cover the command line in full:
 
-- Online: <https://gh.tschieber.de/mdeck/>
+- Online: <https://mdeck.tilmans.ch/docs/>
 - Offline, from any folder once mdeck is installed: `mdeck docs`
 
 Technical references for layout, theme and tool authors live in
@@ -210,8 +227,6 @@ complete folder.
 | [Python](examples/python/slides.en.md) | Academic | A real lesson: live code to try out, points revealed step by step, notes on every slide, a poll to check understanding; in English, [German](examples/python/slides.de.md), [Hindi](examples/python/slides.hi.md) and [Farsi](examples/python/slides.fa.md), switched in the presenter view |
 | [Project update](examples/project-update/slides.md) | Work | A short talk for a team, to copy and change: key figures, a bar chart, two columns and a poll |
 | [Custom layouts](examples/custom-layouts/slides.md) | Neue | A deck-local comparison design and named regions |
-
-The docs home page embeds a short talk, and the screenshots above show Neue.
 
 ## Made at FHNW
 

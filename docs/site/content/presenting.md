@@ -188,7 +188,7 @@ Wrap a list in a steps block:
 :::
 ```
 
-Each press of the next key reveals one point. Once all points are visible, the next press moves to the following slide. Printed slides show all the points. A drawing can build up the same way; see [A drawing that builds up](media.html#a-drawing-that-builds-up).
+Each press of the next key reveals one point. Once all points are visible, the next press moves to the following slide. Printed slides show all the points. A drawing can build up the same way; see [A drawing that builds up](pictures-and-video.html#a-drawing-that-builds-up).
 
 ## Before the talk
 

@@ -1,10 +1,26 @@
 # Changelog
 
-## Unreleased
+## 4.0.0-beta.1 — 2026-12-25
 
+A beta of mdeck 4.0. You can now make a whole talk without seeing Markdown or a terminal: write on the slides, bring a PowerPoint file or an outline, ask an AI, and keep everything in one file. The slides are still a Markdown file, and the command line still does everything.
+
+Decks made with 3.x open as they are. A few things can look or work differently in them; they come first here.
+
+### What can change in an existing talk
+
+- **JavaScript in a runnable code block can no longer change the slide.** Code that runs on a slide (`js live`, `python live`) runs in a page of its own, closed off from the slides, your keys and your other decks. What it prints shows below the block as before. To change something on the slide, write a component.
+- **Word clouds are arranged differently.** They are laid out faster and pack more tightly, so the words can be larger (d3-cloud 2). The words and their answers stay the same.
+- Two spellings now have a meaning: numbers after `:::columns`, as in `:::columns 2 1`, set the widths of the columns and were ignored before, and `{width=60%}` right after a picture sets its width and used to show as text.
+- Decks run on Preact 11. In components written for a deck, numbers for lengths in a `style` are still pixels, and `defaultProps` still work.
+
+### New and improved
+
+- **The editor is on the web**, at <https://app.mdeck.tilmans.ch>: make a talk, present and share it, with nothing to install and no account. Your talks stay in your browser. After the first visit it also starts and presents without a connection, and it can be installed as an app.
+- mdeck gets a homepage, <https://mdeck.tilmans.ch>, with the guides and the theme gallery beside it. The addresses at gh.tschieber.de stay.
+- **Use in the editor** in the theme gallery opens the editor with that theme and palette.
+- The guides start with the editor on the web, and then cover the command line in full.
 - **Ask AI** in the editor, in `mdeck edit` and in the browser editor: describe what you want, and an AI writes new slides, corrects spelling, rearranges a slide, makes a new layout or an interactive part. Nothing changes until you accept it: every change is shown on the slide first, with before and after, and accepted or rejected one by one or all together. It works with a key for Anthropic, OpenAI, OpenRouter and other services that speak OpenAI's format, and with Ollama and LM Studio on your computer; mdeck picks a fitting model, or you do. `mdeck edit` keeps the keys in `~/.mdeck/ai-connections.json`, the browser editor in the browser.
 - A component that keeps its state with `useShared` can be tried out in the editor and in the reader; what is set there stays in that window. Drawings in components may write attributes as React has them, such as `textAnchor`.
-- Code that runs on a slide (`js live`, `python live`) runs in a page of its own, closed off from the slides, your keys and your other decks. JavaScript there can no longer change the slide.
 - In the browser editor a deck's own components, dataviews and layouts run in frames closed off from your other decks and your keys.
 - `mdeck` alone, or `mdeck run` and `mdeck edit` in a folder without a `slides.md`, opens a start page: make a talk, open one from the folder, or copy an example. Scripts and assistants still get the help or the error message.
 - Bring a PowerPoint file: on the start page or with `mdeck import talk.pptx`, its headings, text, lists, tables, charts, pictures and speaker notes become slides, and mdeck lists what it could not bring along.
@@ -14,12 +30,10 @@
 - Work on a `.mdeck` file directly: `mdeck run`, `edit`, `send`, `pdf` and the other commands take one in place of a slides file. Changes, drawings and answers are saved into it, and a file that something else has changed meanwhile is never overwritten.
 - Code is edited on the slide: click into a code block and type, with its colors, also in lists and quotes. The form beside the slide has the language and the buttons.
 - Click the footer or header of a slide to change the talk's author, date, organization or section, and to choose the slides they show on.
-- Fixed: a date in the deck settings without quotes, such as `date: 2026-05-12`, shows on the slides as written.
 - Drag to resize in the editor: the line between two sides or columns, the side of a picture, video or QR code, and the bottom of a chart. In the file these are `{width=60%}` after a picture, `width="60%"` on a video, `:::columns 2 1`, and `ratio` for the image and text layout too.
 - The editor also adds footnotes, citations and points that appear one by one, copies videos and reference files beside the deck, and has forms for the deck settings that were only in the file.
 - Make your own layouts in the editor, like slide masters: place the title, texts, pictures, fixed words, a logo and colored boxes anywhere on the slide by dragging, and every slide with that layout follows. The layouts need no code (`[[areas]]` in `extension.toml`).
 - In the editor, choosing another layout keeps everything on the slide, also when the layouts have different areas.
-- Fixed: the editor's preview no longer jumps back to the slide before when you go to another one right after a change.
 - Paste an outline, get slides: on the start page and under **New slide** in the editor. A line for each slide with its points below it, a list copied from Word, or Markdown headings all work.
 - The editor adds pictures: drop them on the slide or into the text, paste them, or choose a file. They are kept in `img/` beside the deck.
 - "•" bullets, typed or pasted from PowerPoint, become lists.
@@ -28,9 +42,15 @@
 - The design page offers newer versions of installed themes and palettes, as `mdeck themes update` does.
 - `mdeck new` starts with a title slide showing the talk's title, no longer fills in an author or organization, and its example words explain themselves.
 - New example: a [project update](examples/project-update/slides.md) with figures, a chart and a poll.
-- Word clouds are laid out faster and pack more tightly, so the words can be larger (d3-cloud 2). The words of an existing cloud are arranged differently than before.
-- Decks run on Preact 11. In components written for a deck, numbers for lengths in a `style` are still pixels, and `defaultProps` still work.
+
+### Fixed
+
+- Fixed: a date in the deck settings without quotes, such as `date: 2026-05-12`, shows on the slides as written.
+- Fixed: the editor's preview no longer jumps back to the slide before when you go to another one right after a change.
 - Fixed: installing mdeck no longer reports `npm audit` warnings; the package that brought them in, `@preact/preset-vite`, is gone.
+- Fixed: links in the guides and the README that led to a missing page.
+- Fixed: with the presenter view and the audience window open, a slide with a question no longer stops showing answers in one of them because the next slide has questions, too.
+- Fixed: in Safari, the preview in the editor no longer stays empty when the window changes its size while the editor loads.
 
 ## 3.18.5 — 2026-12-03
 

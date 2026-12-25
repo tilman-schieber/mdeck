@@ -1,8 +1,10 @@
-# Make your first presentation
+# Make a talk with an assistant
+
+This is the way with files and a terminal. To click and type instead, without installing anything, [make a talk in your browser](web-editor.html).
 
 You will give your AI assistant material you already have and open the deck it makes.
 
-First [install mdeck](install.html) and the skill for your assistant, if you have not yet. It takes a few minutes.
+First [install the command line](install.html) and the skill for your assistant, if you have not yet. It takes a few minutes.
 
 ## Hand over your material
 

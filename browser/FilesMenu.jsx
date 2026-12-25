@@ -58,7 +58,7 @@ export function FilesMenu({ flush, commands }) {
     const entries = {}
     for (const file of picked) entries[place ?? cleanPath(placeFor(file.name)) ?? placeFor('file')] = new Uint8Array(await file.arrayBuffer())
     const there = place ? [] : Object.keys(entries).filter(path => view.list.some(file => file.path === path) || path === view.now.file)
-    if (there.includes(view.now.file)) throw new Error(`${view.now.file} is the slides that are open. Open the other file under Decks.`)
+    if (there.includes(view.now.file)) throw new Error(`${view.now.file} is the slides that are open. Open the other file under “New, open, your talks”.`)
     if (there.length) return setView({ ...view, name: 'replace', entries, there })
     await put(entries, place ? `Replaced ${place}.` : `Added ${Object.keys(entries).join(', ')}.`)
   })
@@ -135,7 +135,7 @@ export function FilesMenu({ flush, commands }) {
             <button class="btn" onClick={() => choose(null)}>Add files…</button>
             <button class="btn" onClick={() => setView({ ...view, name: 'edit', fresh: true, path: '', text: '', table: null, error: null })}>New file…</button>
           </div>
-          {view.waits && <><p class="hint-text">This deck has program code that does not run yet. Let it run only if you trust where it comes from: it can read what this browser keeps for this page, also a server code.</p>
+          {view.waits && <><p class="hint-text">This deck has program code that does not run yet. It runs closed off from your other decks and your keys, but it decides what its slides show and do. Let it run only if you trust where it comes from.</p>
             <div class="polls-actions"><button class="btn is-small" onClick={async () => { await flush(); store.trust(); location.reload() }}>Run the deck's code</button></div></>}
           {view.packages.length > 0 && <><h2>Packages from npm</h2>
             <p class="hint-text">{view.packages.map(ref => `${ref}${view.lacking.includes(ref) ? ' (missing)' : ''}`).join(', ')}{view.lacking.length > 0 ? '. They run with the deck\'s code, so get them only if you trust them.' : ''}</p>
