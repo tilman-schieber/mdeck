@@ -16,6 +16,8 @@ import { palettesFor } from '../../src/extensions/tokens.js'
 import { createRequire } from 'node:module'
 
 const REPO = 'https://github.com/tilman-schieber/mdeck'
+// The site the guides are part of: the homepage, the guides in docs/, the theme gallery in themes/.
+const SITE = 'https://mdeck.tilmans.ch'
 const LINKS = [['Repository', REPO], ['Releases', `${REPO}/releases`], ['Package', 'https://www.npmjs.com/package/mdeck'], ['Issues', `${REPO}/issues`]]
 const version = createRequire(import.meta.url)('../../package.json').version
 const projectLinks = () => LINKS.map(([label, href]) => `<a href="${href}" rel="noopener">${label}</a>`).join('')
@@ -104,8 +106,8 @@ export function renderPage(page, markdown) {
     table(token) { return `<div class="table-scroll" tabindex="0" role="region" aria-label="Reference table">${Renderer.prototype.table.call(this, token)}</div>` },
     link({ href, title: linkTitle, tokens }) {
       const text = this.parser.parseInline(tokens)
-      const aliases = { 'layouts.md': 'custom-layouts.html', 'extensions.md': 'extensions.html', 'themes.md': 'theme-authoring.html', 'palettes.md': 'theme-authoring.html', 'dataviews.md': 'dataviews.html', 'authoring.md#data-tables-and-charts': 'data.html', '../../examples/custom-layouts/slides.md': 'downloads/comparison.md' }
-      href = href.replace(/^extensions\.md#/, 'extensions.html#')
+      const aliases = { 'layouts.md': 'custom-layouts.html', 'extensions.md': 'extensions.html', 'themes.md': 'theme-authoring.html', 'palettes.md': 'theme-authoring.html', 'dataviews.md': 'dataviews.html', 'authoring.md#data-tables-and-charts': 'data.html', '../../examples/custom-layouts/slides.md': 'downloads/comparison.md', 'authoring.md': `${REPO}/blob/main/docs/reference/authoring.md` }
+      href = href.replace(/^extensions\.md#/, 'extensions.html#').replace(/^layouts\.md#/, 'custom-layouts.html#')
       href = aliases[href] ?? href
       return `<a href="${escape(href)}"${linkTitle ? ` title="${escape(linkTitle)}"` : ''}>${text}</a>`
     },
@@ -117,11 +119,11 @@ export function renderPage(page, markdown) {
   const previous = pages[index - 1], next = pages[index + 1]
   const footerLinks = `${previous ? `<a href="${previous.slug}.html"><small>Previous guide</small>${escape(previous.title)}</a>` : '<span></span>'}${next ? `<a href="${next.slug}.html"><small>Next guide</small>${escape(next.title)}</a>` : ''}`
   const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="${escape(page.description)}"><title>${escape(page.title)} · mdeck guide</title><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/site.css?v=${escape(version)}"><script src="assets/site.js?v=${escape(version)}" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="${escape(page.description)}"><title>${escape(page.title)} · mdeck guide</title><link rel="canonical" href="${SITE}/docs/${page.slug === 'index' ? '' : `${page.slug}.html`}"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/site.css?v=${escape(version)}"><script src="assets/site.js?v=${escape(version)}" defer></script>${page.preview ? `<script src="assets/preview.js?v=${escape(version)}" defer></script>` : ''}</head>
 <body${page.slug === 'index' ? ' class="welcome"' : ''}>
 <a class="skip-link" href="#main">Skip to the guide</a>
 <header class="site-header"><a class="brand" href="index.html" aria-label="mdeck documentation home"><img src="assets/favicon.svg" alt="" width="26" height="26"><span>mdeck</span><span class="brand-guide">Guide</span></a>
-<div class="header-tools"><div class="search-box" role="search"><label for="search" class="sr-only">Search the guides</label><input id="search" type="search" placeholder="Search the guides" autocomplete="off" aria-controls="search-results" aria-expanded="false"><kbd aria-hidden="true">/</kbd><div id="search-results" hidden></div><span id="search-status" class="sr-only" aria-live="polite"></span></div>
+<div class="header-tools"><nav class="site-links" aria-label="Site"><a href="${SITE}/">Home</a><a href="${SITE}/themes/">Themes</a></nav><div class="search-box" role="search"><label for="search" class="sr-only">Search the guides</label><input id="search" type="search" placeholder="Search the guides" autocomplete="off" aria-controls="search-results" aria-expanded="false"><kbd aria-hidden="true">/</kbd><div id="search-results" hidden></div><span id="search-status" class="sr-only" aria-live="polite"></span></div>
 <a class="repo-link" href="${REPO}" rel="noopener"><img src="assets/github-logo.svg" alt="" width="20" height="20">GitHub</a></div></header>
 <div class="site-layout"><details class="nav-shell" open><summary>Browse the guides</summary><nav aria-label="Documentation">${navigation(page)}<a class="nav-help" href="commands.html">Open these docs: <code>mdeck docs</code></a><div class="nav-group nav-project"><p>mdeck ${escape(version)} on GitHub</p>${projectLinks()}</div></nav></details>
 <main id="main" tabindex="-1"><article><header class="article-header"><p class="breadcrumb">${escape(page.group)}</p><h1>${escape(title)}</h1>${page.group === 'Advanced customization' ? '<p class="advanced-notice">This section is for people comfortable with code. You can make and present slides without it.</p>' : ''}</header>${article}</article><nav class="page-navigation" aria-label="Previous and next guide">${footerLinks}</nav><footer class="article-footer"><span>mdeck ${escape(version)}</span><span class="footer-links">${projectLinks()}</span></footer></main>
@@ -139,7 +141,7 @@ export async function buildDocs({ outDir = resolve(docsRoot, 'dist'), examples =
     await writeFile(resolve(outDir, `${page.slug}.html`), html)
     search.push(entry)
   }
-  for (const file of ['site.css', 'site.js', 'favicon.svg', 'github-logo.svg']) await copyFile(resolve(docsRoot, 'assets', file), resolve(outDir, 'assets', file))
+  for (const file of ['site.css', 'site.js', 'preview.js', 'favicon.svg', 'github-logo.svg']) await copyFile(resolve(docsRoot, 'assets', file), resolve(outDir, 'assets', file))
   await cp(resolve(docsRoot, 'images'), resolve(outDir, 'images'), { recursive: true })
   await writeFile(resolve(outDir, 'search.json'), JSON.stringify(search))
   await copyFile(resolve(projectRoot, 'examples/custom-layouts/slides.md'), resolve(outDir, 'downloads/comparison.md'))

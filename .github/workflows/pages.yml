@@ -1,4 +1,6 @@
-# The documentation site, at https://gh.tschieber.de/mdeck/.
+# The documentation site, at https://gh.tschieber.de/mdeck/, and the homepage in
+# home/. https://mdeck.tilmans.ch shows the homepage at its root and the
+# documentation in docs/.
 name: pages
 
 on:
@@ -27,6 +29,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: npm ci
       - run: node bin/mdeck.js docs --build
+      - run: node homepage/build.js docs/site/dist/home
       - uses: actions/upload-pages-artifact@v4
         with: { path: docs/site/dist }
 

@@ -14,7 +14,7 @@ For how the commands, the views and the servers fit together, see [Views, comman
 | `mdeck import talk.mdeck` | Make a folder from a packed deck ([details](sharing.html#pass-a-deck-on-for-editing)) |
 | `mdeck new` | Make a presentation with guided questions |
 | `mdeck run my-talk.md` | Open the launch page: present, edit, check and send from one place; slides reload when you save |
-| `mdeck rehearse my-talk.md` | Rehearse the talk: each slide is timed, and the times can be saved into the deck ([details](presenting.html#rehearse)) |
+| `mdeck rehearse my-talk.md` | Rehearse the talk: each slide is timed, and the times can be saved into the deck ([details](notes-and-presenting.html#rehearse)) |
 | `mdeck edit my-talk.md` | Edit slides, colors and themes in the browser; saves to the file |
 | `mdeck themes search`, `install <theme>`, `remove`, `update`, `list` | Themes: install more (each with its palette), remove the ones you do not use; see [Install, remove or share a theme](theme-repository.html) |
 | `mdeck palettes search`, `install <palette>`, … | The same for palettes |

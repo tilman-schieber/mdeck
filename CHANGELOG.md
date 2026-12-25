@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- mdeck gets a homepage, <https://mdeck.tilmans.ch>, with the guides and the theme gallery beside it. The addresses at gh.tschieber.de stay.
 - `mdeck` alone, or `mdeck run` and `mdeck edit` in a folder without a `slides.md`, opens a start page: make a talk, open one from the folder, or copy an example. Scripts and assistants still get the help or the error message.
 - Bring a PowerPoint file: on the start page or with `mdeck import talk.pptx`, its headings, text, lists, tables, charts, pictures and speaker notes become slides, and mdeck lists what it could not bring along.
 - The editor has a new layout. The slide is much larger, with your notes below it; the slides are listed as pictures, and several can be selected to move, copy, hide or delete them, or to change their layout. What you can add stands in one bar at the top, themes, colors and layouts are under **Design**, and the settings on the right show only what you work on and can be closed. ⌘/ shows a slide's Markdown.
@@ -26,6 +27,7 @@
 - Word clouds are laid out faster and pack more tightly, so the words can be larger (d3-cloud 2). The words of an existing cloud are arranged differently than before.
 - Decks run on Preact 11. In components written for a deck, numbers for lengths in a `style` are still pixels, and `defaultProps` still work.
 - Fixed: installing mdeck no longer reports `npm audit` warnings; the package that brought them in, `@preact/preset-vite`, is gone.
+- Fixed: links in the guides and the README that led to a missing page.
 
 ## 3.18.5 — 2026-12-03
 

@@ -36,7 +36,7 @@ Polls, scales, word clouds, open questions and numbers to guess. People scan the
 
 ### Zoom into a chart, a table or a line of code
 
-Turn on hotspots, and the presenter view puts a number on each picture, table, formula and code block. Press it, or tap it on an iPad, and the slide glides in until that part fills the projector; press it again to see the whole slide. Phones following the talk zoom along, and the audience never sees the numbers. [Zoom in on part of a slide](presenting.html#zoom-in-on-part-of-a-slide)
+Turn on hotspots, and the presenter view puts a number on each picture, table, formula and code block. Press it, or tap it on an iPad, and the slide glides in until that part fills the projector; press it again to see the whole slide. Phones following the talk zoom along, and the audience never sees the numbers. [Zoom in on part of a slide](notes-and-presenting.html#zoom-in-on-part-of-a-slide)
 
 </section>
 
@@ -46,7 +46,7 @@ Turn on hotspots, and the presenter view puts a number on each picture, table, f
 
 ### Give the talk in the room's language
 
-Keep the talk once per language, `talk.en.md` beside `talk.de.md`, and press **L** to switch in the middle of it: the slides, your notes and every screen change at once, and you stay on the same slide and step. Farsi, Arabic and Hebrew run right to left, with code and formulas left to right. [One talk in several languages](presenting.html#one-talk-in-several-languages)
+Keep the talk once per language, `talk.en.md` beside `talk.de.md`, and press **L** to switch in the middle of it: the slides, your notes and every screen change at once, and you stay on the same slide and step. Farsi, Arabic and Hebrew run right to left, with code and formulas left to right. [One talk in several languages](notes-and-presenting.html#one-talk-in-several-languages)
 
 </section>
 

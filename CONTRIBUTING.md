@@ -36,6 +36,7 @@ assets/
 docs/
   site/              Documentation website and beginner guides
   reference/         Technical Markdown references
+homepage/            https://mdeck.tilmans.ch, which shows the guides in docs/ and the theme gallery in themes/
 examples/            Complete example deck projects
 browser/             Prototype: the editor without a server, as plain files
 playground/          Scratch deck and standalone development app
@@ -56,6 +57,7 @@ npm run test:canvas          # editing on the slide, in real Chrome
 npm run test:browser-editor  # the browser-only editor prototype, in real Chrome
 npm run browser-editor   # build and open that prototype
 npm run playground       # scratch deck with hot reload
+npm run homepage         # the homepage with the guides beside it (`-- --themes <folder>` adds a built gallery)
 npm run docs:build       # build the documentation site into docs/site/dist
 node bin/mdeck.js ...    # run the CLI from the checkout
 ```

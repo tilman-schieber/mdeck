@@ -47,6 +47,7 @@
     "test:themes": "node tools/theme-check.mjs",
     "docs": "node bin/mdeck.js docs",
     "docs:build": "node docs/site/build.js",
+    "homepage": "node homepage/build.js --open",
     "start": "node bin/mdeck.js run",
     "edit": "node bin/mdeck.js edit",
     "build": "node bin/mdeck.js build",

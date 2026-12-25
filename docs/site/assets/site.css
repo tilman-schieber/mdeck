@@ -31,6 +31,10 @@ button:disabled { cursor: default; }
 .brand img { width: 30px; height: 30px; border-radius: 7px; }
 .brand-guide { font-size: 15px; font-weight: 450; color: var(--secondary); letter-spacing: 0; margin-left: 12px; padding-left: 20px; border-left: 1px solid var(--rule); }
 .header-tools { display: flex; align-items: center; gap: 14px; }
+.site-links { display: flex; gap: 20px; margin-right: 6px; font-size: 15px; }
+.site-links a { color: var(--ink); text-decoration: none; }
+.site-links a:hover { color: var(--blue); text-decoration: underline; }
+@media (max-width: 760px) { .site-links { display: none; } }
 .repo-link { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
 .repo-link:hover { background: var(--mist); }
 .repo-link img { width: 20px; height: 20px; }
