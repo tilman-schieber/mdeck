@@ -8,15 +8,31 @@ mdeck edit my-talk.md
 
 Without a file name, in a folder without a `slides.md`, it opens the start page, where you make a talk or pick one.
 
-This opens a page on your own computer with three parts:
+This opens a page on your own computer:
 
-- **Slides**, on the left: the list of slides. Select one, add a new one by choosing a layout from pictures in your deck's look, duplicate it, remove it, or move it up and down, with the arrow buttons or by dragging it to its new place in the list. The eye beside a slide hides it in the talk: it stays in the deck, greyed out here, and the deck, presenter view, reader and PDF skip it (`hidden: true` in its settings).
-- **The slide**, in the middle, as your audience will see it. Click a text and type; click anything else to change it. Use the buttons underneath to step through points and slides.
-- **Details**, on the right: the form for what you clicked, the slide's layout and settings, such as a picture or the width of two columns, and your speaker notes. Under **More** are the slide's name, its time and other details. **Text as Markdown** and the **Markdown** tab show the same slide as plain text, if you ever want it.
+- **The slide** takes most of the window and looks as your audience will see it. Click a text and type; click anything else to change it. Your **notes** are below it.
+- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a poll, and everything else under **More**. On the right are **Design**, for how the talk looks, and **Present**. The menu on the left has **About this talk**, the keyboard shortcuts and these guides.
+- **Your slides** are on the left, each as a picture.
+- **Settings** open on the right for whatever you work on: the slide and its layout, or the thing you selected on it. Close them to see the slide larger; the button beside **Design** brings them back.
+
+In a narrow window the settings lie over the slide, and you open them when you need them.
+
+## Work with slides
+
+**New slide** shows every layout as a picture in your deck's look. Choose one, and the slide comes after the one you are on.
+
+In the list, drag a slide to move it. Click one and then another with Shift to select all between them, or use ⌘ (Ctrl on Windows) to pick single ones; you can then move, copy, hide or delete them together, or give them all another layout. Copy and paste work too.
+
+A right-click, or the **⋯** on a slide, shows what else you can do:
+
+- **Hide in the talk** keeps a slide in the deck, greyed out in the list, but the deck, presenter view, reader and PDF skip it (`hidden: true` in its settings).
+- **Start a section here** puts a name above the slides that follow. The slides show it where the theme has a place for it.
+
+The button above the list swaps the pictures for titles, which helps in a long talk.
 
 ## Start from an outline
 
-**Add**, then **Paste an outline**, turns notes into slides. Write a line for each slide and its points below it, indented or as a list:
+**New slide**, then **Paste an outline**, turns notes into slides. Write a line for each slide and its points below it, indented or as a list:
 
 ```text
 Our garden
@@ -38,17 +54,15 @@ Click a text and type. **Enter** starts the next point or paragraph, **Tab** put
 
 The bar above the text changes what it is (a heading, text, bullets, numbers) and makes words **bold**, *emphasized*, code or a link. **Add…** puts a formula, a footnote, a citation or a new line into the text; click a formula or a citation in it to change it.
 
-Code is typed on the slide too: click into it. **Enter** keeps the indentation, **Tab** and **⇧Tab** move lines in and out, and the form beside the slide has the language and the buttons to copy or run it.
+Code is typed on the slide too: click into it. **Enter** keeps the indentation, **Tab** and **⇧Tab** move lines in and out, and the settings on the right have the language and the buttons to copy or run it.
 
 The author, date and organization in the header and footer are written the same way. They belong to the whole talk, so a change shows on every slide that has them, and the bar above says where that is: on the title slide, on every slide, or nowhere. A click on an empty footer or header offers what can stand there.
 
 A click on something else selects it, and Escape selects what is around it. The same bar then moves it up or down, copies it or removes it. Drag the handle on its left to put it anywhere else on the slide, also into the other column. The double arrow, **One by one**, makes points appear step by step while you present; what appears later is paler here.
 
-New things come from the buttons above the slide and go below what you selected:
+New things come from the bar at the top and go below what you selected. **More** has headings, lists, columns, boxes such as tips and warnings, quotes, code, formulas, videos, QR codes and references, and everything you can ask your audience: scales, numbers, word clouds, open questions and a tap on a picture. [Ask your audience](audience.html) explains how people answer on their phones.
 
-- **Heading**, **Text**, **List** and **Picture**
-- **Insert**: tables, columns, boxes such as tips and warnings, quotes, code, formulas, videos, QR codes and references
-- Under **Insert** too, everything you can ask your audience: polls, scales, numbers, word clouds, open questions and a tap on a picture. [Ask your audience](audience.html) explains how people answer on their phones.
+A new chart or poll starts with an example. Its settings open on the right, where you put in your own numbers or answers.
 
 ### Change sizes
 
@@ -66,7 +80,7 @@ On a slide you place things in order; where they stand is up to its layout. That
 
 A layout is what PowerPoint calls a slide master: you place the title, the text and the pictures once, anywhere on the slide, and every slide with that layout follows.
 
-Select a slide and press **Make my own from it** below its layout, or press **Add** and then **New layout**. The layout page opens with an example slide and a box around each of its areas:
+Select a slide and press **Make my own from it** below its layout, or press **New layout** under **Design**. The layout page opens with an example slide and a box around each of its areas:
 
 - **Drag** an area to move it, and its edges or corners to resize it. It catches on the edges and the middle of other areas and of the slide; hold Alt to place it freely. The arrow keys move the selected area, with Shift in larger steps.
 - **Each slide's own**: add a title, a text, more texts and pictures. These are what a slide with this layout fills in.
@@ -82,7 +96,7 @@ Your layouts are kept in the deck's `extensions` folder and go along when you sh
 
 ## Change charts, questions and the rest
 
-Click a chart, a poll, a box or a video, and its form opens on the right. The slide shows each change as you make it.
+Click a chart, a poll, a box or a video, and its settings open on the right. The slide shows each change as you make it.
 
 - **Charts and tables of numbers**: type into the grid or paste cells copied from Excel or another spreadsheet; it grows to fit. Choose how the numbers are shown, what to pick out, the order, a unit and a title. [Show data](data.html) explains the choices.
 - **Questions**: the words, the answers and which are right, and what your audience sees when. For a tap on a picture, drag over the right spot.
@@ -95,7 +109,7 @@ In a table of text, click a cell and type. Tab goes to the next one, and after t
 
 ## Add pictures and videos
 
-Drag a picture from your computer onto the slide, and it goes where the layout shows its picture, or below the text if the layout has no place for one. **Picture** above the slide and pasting a copied picture do the same. Click a picture to replace it, add another beside it, or write a description for people who cannot see it.
+Drag a picture from your computer onto the slide, and it goes where the layout shows its picture, or below the text if the layout has no place for one. **Picture** at the top and pasting a copied picture do the same. Click a picture to replace it, add another beside it, or write a description for people who cannot see it.
 
 Layouts with a picture have it in their settings: whether it fills its place or is shown whole, and, with a click on the small picture, which part stays in view.
 
@@ -103,7 +117,9 @@ mdeck copies pictures into an `img` folder and videos into a `video` folder besi
 
 ## Change the whole presentation
 
-The **Deck** tab in the right panel changes the whole presentation: the theme (chosen from pictures of your first slide in each one), the colors, light or dark, your name, title and logo, the language and the slide shape. Your reference file and its citation style are there too, as are the reactions people can send, what readers of a shared talk can do, and any word mdeck puts on slides or phones that you would rather replace.
+**Design**, at the top, has the look of the whole talk: the theme, chosen from pictures of your first slide in each one, the colors, light or dark, and your own layouts.
+
+**About this talk**, in the menu at the top left, has the title, your name, date and logo, what stands in the header and footer, the time you have, the slide shape and the language. Your reference file and its citation style are there too, as are the reactions people can send, what readers of a shared talk can do, and any word mdeck puts on slides or phones that you would rather replace. A click on the footer or header of a slide opens it as well.
 
 ## Changes are saved as you go
 
@@ -117,9 +133,13 @@ The editor only ever rewrites the parts of the file you change. Your blank lines
 
 Before the first change of each editing session, mdeck copies the file as it was into a `.mdeck-backups` folder beside it, named after the deck and the time, for example `.mdeck-backups/my-talk-2026-09-29T10-15-00Z.md`. It keeps the ten newest copies of each deck. If you keep your slides in Git, add `.mdeck-backups/` to your `.gitignore`.
 
+## See the Markdown
+
+You never need it, but every slide can be shown as the text it is in the file: **Show the slide as Markdown** in the menu, or ⌘/ (Ctrl+/ on Windows and Linux). What you change there shows on the slide at once.
+
 ## Look at and fine-tune themes and palettes
 
-**Design themes**, at the top, opens the design page in a tab of its own. You can also start it on its own with `mdeck design my-talk.md`, or with `mdeck design` in a folder that has no deck yet. Themes and palettes are saved in an `extensions` folder next to your slide file (or in that folder), so they travel with the talk.
+Under **Design**, **All themes and palettes** opens the design page; **Back to the slides** closes it. You can also start it on its own with `mdeck design my-talk.md`, or with `mdeck design` in a folder that has no deck yet. Themes and palettes are saved in an `extensions` folder next to your slide file (or in that folder), so they travel with the talk.
 
 The usual way to get a new look is to describe it to your assistant; see [Create a theme or palette](theme-authoring.html). The design page is where you look at the result and adjust it:
 
@@ -130,7 +150,7 @@ The preview shows a **sample deck** with one slide of every kind: title, chapter
 
 On the left, your own themes and palettes come first. Below them are the ones that come with mdeck; these cannot be changed in place. Choose one and press **Copy to customise** to start from it under a new name. A new palette can also start from plain colours.
 
-From the editor, **Customise theme** or **Customise palette** in the **Deck** tab opens the design page with a copy of the one your deck uses. **Use in my deck** puts a theme or palette in your slide file, and the editor shows it straight away.
+**Change the theme** and **Change the colors**, also under **Design**, open the design page with a copy of the one your deck uses. **Use in my deck** puts a theme or palette in your slide file, and the editor shows it straight away.
 
 [Layouts](#make-your-own-layouts) are made in the editor. One that does more than arrange a slide is a small program: ask your assistant for it, or see [Create a custom layout](custom-layouts.html).
 
@@ -139,18 +159,34 @@ From the editor, **Customise theme** or **Customise palette** in the **Deck** ta
 | Keys | What happens |
 |---|---|
 | ⌘Z, ⇧⌘Z or ⌘Y | Undo, redo |
-| ⌘B, ⌘I, ⌘E, ⌘K | Bold, emphasis, code and a link, in a slide's text |
-| ⌥↑, ⌥↓ (Alt on Windows) | Move the selected part of the slide |
+| ⌘/ | Show the slide as Markdown, and back |
+| ⌘↩ | Add a slide after the selected one |
+
+On a Mac; on Windows and Linux press Ctrl for ⌘ and Alt for ⌥.
+
+On the slide:
+
+| Keys | What happens |
+|---|---|
+| ⌘B, ⌘I, ⌘E, ⌘K | Bold, emphasis, code and a link, in a text |
+| ⌥↑, ⌥↓ | Move the selected part of the slide |
 | ⌘D | Copy the selected part |
 | Delete | Remove the selected part |
 | Tab, ⇧Tab | A point one level down or up; the next or previous cell; lines of code in or out |
 | Escape | Stop typing; select what is around the selected part |
-| ↑ ↓, ← →, PgUp PgDn | Select the previous or next slide (outside text fields) |
-| ⌘↩ | Add a slide after the selected one |
-| ⌘⌫ | Remove the selected slide |
+
+In the list of slides:
+
+| Keys | What happens |
+|---|---|
+| ↑, ↓ | The previous or next slide; with ⇧, select several |
+| ⌥↑, ⌥↓ | Move the selected slides |
+| ⌘D | Duplicate them |
+| ⌘C, ⌘X, ⌘V | Copy, cut, paste |
+| Delete | Delete them |
 
 ## Good to know
 
 - `mdeck edit` runs only on your computer. It is not a website other people can open.
-- The editor checks your slides the same way `mdeck check` does and shows problems next to the slide they belong to.
-- To present, use the **Present** button at the top right, or open the presenter view from the launch page of `mdeck run my-talk.md`.
+- The editor checks your slides the same way `mdeck check` does and marks a slide with a problem in the list; the line below the slide says how many there are and lists them when you click it.
+- To present, press **Present** at the top right. The arrow beside it has the presenter view, a rehearsal and the talk as readers see it.

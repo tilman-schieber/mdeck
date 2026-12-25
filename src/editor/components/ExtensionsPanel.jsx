@@ -21,8 +21,8 @@ export function ExtensionsPanel({ registry, view = {}, owner = "This deck's", se
   const installed = items.filter(item => item.source === 'user')
   const builtIn = items.filter(item => item.source === 'built-in')
   const name = `${kind}s`
-  const row = item => <li key={item.id} class={`outline-item has-thumb${selected?.kind === kind && selected?.id === item.id ? ' is-selected' : ''}`}
-    onClick={() => onSelect(kind, item.id)} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
+  const row = item => <li key={item.id} class={`extension-item${selected?.kind === kind && selected?.id === item.id ? ' is-selected' : ''}`}
+    onClick={() => onSelect(kind, item.id)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') onSelect(kind, item.id) }}>
     {kind === 'theme' && <LookThumbnail sample theme={item.id} palette={view.paletteFor?.(item.id) ?? ''} appearance={view.appearance} />}
     {kind === 'palette' && <LookThumbnail sample theme={view.themeFor?.(item.id) ?? ''} palette={item.id} appearance={view.appearance} />}
     <span><span class="title" style={{ display: 'block' }}>{item.title}</span><span class="layout">{item.id}</span></span>
@@ -36,14 +36,14 @@ export function ExtensionsPanel({ registry, view = {}, owner = "This deck's", se
       {kind === 'palette' && <button class="btn is-small is-icon" title="New palette" aria-label="New palette" onClick={() => onCreate(kind)}><Icon name="add" size={14} /></button>}
     </div>
     {own.length
-      ? <ol class="outline-list">{own.map(row)}</ol>
+      ? <ol class="extension-list">{own.map(row)}</ol>
       : <p class="panel-hint">None yet. Copy one below to start{kind === 'palette' ? ', or with + from plain colours' : ''}.</p>}
     {installed.length > 0 && <>
       <div class="panel-section-head"><p class="section-title">Installed for every deck</p></div>
-      <ol class="outline-list">{installed.map(row)}</ol>
+      <ol class="extension-list">{installed.map(row)}</ol>
     </>}
     <div class="panel-section-head"><p class="section-title">Come with mdeck</p></div>
-    <ol class="outline-list">{builtIn.map(row)}</ol>
+    <ol class="extension-list">{builtIn.map(row)}</ol>
     <OnlinePackages key="online" kind={kind} onInstall={onInstall} />
   </aside>
 }
@@ -75,7 +75,7 @@ function OnlinePackages({ kind, onInstall }) {
     {state.error && <p class="panel-hint online-error">{state.error}</p>}
     {catalogue.offline && <p class="panel-hint">The theme repository could not be reached; showing what comes with mdeck.</p>}
     {!entries.length && <p class="panel-hint">Every {kind} there is, is installed.</p>}
-    <ol class="outline-list">{entries.map(entry => <li key={entry.id} class="outline-item has-thumb online-pack">
+    <ol class="extension-list">{entries.map(entry => <li key={entry.id} class="extension-item online-pack">
       {entry.preview && <div class="thumb"><img src={entry.preview} alt="" loading="lazy" /></div>}
       <span><span class="title" style={{ display: 'block' }}>{entry.title} <span class="muted">{entry.version}</span></span>
         <span class="online-meta">{entry.installed ? `here: ${entry.installed}` : entry.removed ? 'comes with mdeck, removed' : entry.author}{kind === 'theme' ? ` · with ${entry.palette}` : entry.theme ? ` · for ${entry.theme}` : ''}</span></span>

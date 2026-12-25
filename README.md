@@ -184,7 +184,7 @@ mdeck pack talk.md           # one .mdeck file with everything, for someone who 
 - **Data:** numbers as CSV in the slide or a file beside it, shown as a table, bar or line chart, scatter plot, key figures, heatmap or dumbbell chart in the palette's colours (`<data show="bar">`); add your own ways to show data as small folders beside the deck.
 - **Content:** pictures, video, tables, callouts, code with syntax highlighting and live execution, formulas, QR codes, and your own Preact components, kept with one deck or shared between decks.
 - **New designs on request:** ask your assistant for a palette, theme, layout or interactive component; it keeps them as small folders beside the deck.
-- **Editing in the browser:** `mdeck edit talk.md` opens an editor with a live preview, forms for slides and settings, buttons for headings, lists and links, and pictures you drop on the slide, and `mdeck design` shows themes and palettes on a sample deck for fine-tuning. It writes back into your text file.
+- **Editing in the browser:** `mdeck edit talk.md` opens an editor where you type on the slide itself, arrange slides as pictures, choose layouts, themes and colors by their looks, and drop pictures where they belong, and `mdeck design` shows themes and palettes on a sample deck for fine-tuning. It writes back into your text file.
 
 ## Read the docs
 

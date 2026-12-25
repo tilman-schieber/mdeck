@@ -2,26 +2,34 @@ import { h } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { useDeckDocument } from '../useDeckDocument.js'
 import { installShortcuts } from '../keyboard.js'
-import { STATUS } from '../state.js'
-import { insertSlide, removeSlide, moveSlide, slideSourceText, setSlideMeta } from '../../core/editDeck.js'
-import { Outline } from './Outline.jsx'
+import { insertSlide, setSlideMeta } from '../../core/editDeck.js'
+import { insertSlides, removeSlides, duplicateSlides, moveSlides, hideSlides, slidesText } from '../slides.js'
+import { SlideList } from './SlideList.jsx'
 import { Preview } from './Preview.jsx'
-import { Inspector } from './Inspector.jsx'
-import { DeckSettings } from './DeckSettings.jsx'
+import { SidePanel } from './SidePanel.jsx'
+import { hasPanel } from './ObjectPanel.jsx'
+import { NotesBar } from './NotesBar.jsx'
+import { TopBar, newMarkdown } from './TopBar.jsx'
 import { OutlineForm } from './OutlineForm.jsx'
 import { IncludeDialog } from './IncludeForm.jsx'
 import { LayoutPicker } from './LayoutPicker.jsx'
 import { LayoutStudio } from './LayoutStudio.jsx'
+import { ShortcutsDialog } from './ShortcutsDialog.jsx'
 import { areaStarter } from '../../layouts/areas.js'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { placePictures, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
-import { CanvasBar } from './CanvasBar.jsx'
-import { savePictureFile, canDesign, presentHere, DeckMenu } from '../api.js'
-import { Resizer, readInspectorWidth, storeInspectorWidth } from './Resizer.jsx'
+import { savePictureFile, DeckMenu } from '../api.js'
+import { presentHere } from '../present.js'
+import { Resizer } from './Resizer.jsx'
+import { usePanel } from '../usePanel.js'
 import { roomsIn } from '../../live/roomTag.js'
-import { designUrl, DESIGN_TAB, launchPageUrl } from '../designLink.js'
-import markUrl from '../../../assets/logo/mark.svg'
+import { designUrl, launchPageUrl } from '../designLink.js'
+
+const GUIDES = 'https://gh.tschieber.de/mdeck/'
+// Slides that were copied, also for another talk in another tab.
+const COPIED = 'mdeck-copied-slides'
+const copied = () => { try { return localStorage.getItem(COPIED) } catch { return null } }
 
 export function App() {
   // Layouts the layout page has just saved: the preview shows them already.
@@ -34,8 +42,12 @@ export function App() {
   const [picker, setPicker] = useState(false)
   const [outline, setOutline] = useState(false)
   const [include, setInclude] = useState(false)
-  const [inspectorWidth, setInspectorWidth] = useState(readInspectorWidth)
-  const resize = width => { setInspectorWidth(width); storeInspectorWidth(width) }
+  const [shortcuts, setShortcuts] = useState(false)
+  // The page for themes and palettes, over the editor: its address.
+  const [design, setDesign] = useState(null)
+  const panel = usePanel()
+  // What the browser editor has besides (its DeckMenu): decks, download, files, share, talk, polls.
+  const more = useRef({})
   const [home] = useState(launchPageUrl)
   const [pictureError, setPictureError] = useState(null)
   // Saves the pictures beside the deck, then puts them on the slide they were
@@ -54,6 +66,8 @@ export function App() {
 
   // What someone does on the slide itself, in the preview.
   const canvas = useRef(null)
+  // The page in the preview once it has drawn the deck, for the slide list.
+  const [drawing, setDrawing] = useState({ page: null, count: 0 })
   const [picked, setPickedState] = useState(null)
   const pickedRef = useRef(null)
   const setPicked = next => { pickedRef.current = next; setPickedState(next) }
@@ -66,7 +80,12 @@ export function App() {
       // What the frame says may be older than what a form has written since.
       const now = pickedRef.current, { deck } = stateRef.current
       const same = now && canvasSelection && ['slide', 'region', 'kind', 'name', 'start'].every(key => now[key] === canvasSelection[key])
-      if (!same || isPicked(deck, canvasSelection) || !isPicked(deck, now)) setPicked(canvasSelection)
+      if (!same || isPicked(deck, canvasSelection) || !isPicked(deck, now)) {
+        setPicked(canvasSelection)
+        if (canvasSelection?.kind === 'deck-details') panel.about('talk')
+        else if (hasPanel(canvasSelection)) panel.picked()
+        else if (canvasSelection) panel.leave()
+      }
     }
   }
   // A form's new text for the selected thing. The next one may come before the
@@ -79,25 +98,47 @@ export function App() {
   }
   const pickFile = async file => (await savePictureFile(file)).path
 
+  const insert = what => {
+    // The settings of the new thing are what comes next.
+    panel.expect()
+    canvas.current?.(['heading', 'text', 'list'].includes(what) ? { insert: what } : { markdown: newMarkdown(what, takenRooms()) })
+  }
+  const takenRooms = () => roomsIn(stateRef.current.deck.source).map(({ room }) => room)
+
   const select = index => dispatch({ type: 'select', index })
+  // A change to all the selected slides.
+  const change = work => { const { deck, range } = stateRef.current; const chosen = range.filter(index => deck?.slides[index]); if (chosen.length) edit(d => work(d, chosen) ?? d.source) }
+  const after = () => { const { deck, range } = stateRef.current; return deck.slides.length ? Math.max(...range) + 1 : 0 }
   const actions = {
     undo: () => dispatch({ type: 'undo' }),
     redo: () => dispatch({ type: 'redo' }),
     prev: () => select(stateRef.current.selectedIndex - 1),
     next: () => select(stateRef.current.selectedIndex + 1),
     add: () => setPicker(true),
-    remove: () => { const s = stateRef.current; const slide = s.deck?.slides[s.selectedIndex]; if (slide) edit(d => removeSlide(d, d.slides[s.selectedIndex].id)) },
-    duplicate: () => { const s = stateRef.current; if (s.deck?.slides[s.selectedIndex]) edit(d => insertSlide(d, s.selectedIndex + 1, slideSourceText(d, d.slides[s.selectedIndex].id))) },
-    move: delta => { const s = stateRef.current; if (s.deck?.slides[s.selectedIndex]) edit(d => moveSlide(d, d.slides[s.selectedIndex].id, s.selectedIndex + delta)) },
-    toggleHidden: index => { const slide = stateRef.current.deck?.slides[index]; if (slide) edit(d => setSlideMeta(d, d.slides[index].id, { hidden: slide.meta.hidden === true ? undefined : true })) },
-    reorder: (from, to) => { if (stateRef.current.deck?.slides[from]) edit(d => moveSlide(d, d.slides[from].id, to)) },
-    pick: layout => { const s = stateRef.current; edit(d => insertSlide(d, s.deck.slides.length ? s.selectedIndex + 1 : 0, layout.areas ? areaStarter(layout, { empty: true }) : layout.starter)); setPicker(false) },
+    remove: () => change(removeSlides),
+    duplicate: () => change(duplicateSlides),
+    markdown: () => panel.toggle('markdown'),
     // All in one change, so one undo takes them away again.
-    addSlides: slides => { const s = stateRef.current; edit(d => insertSlide(d, d.slides.length ? s.selectedIndex + 1 : 0, slides.join('\n---\n'))); setOutline(false) },
-    include: text => { const s = stateRef.current; edit(d => insertSlide(d, d.slides.length ? s.selectedIndex + 1 : 0, text)); setInclude(false) },
+    insertSlides: text => { const at = after(); edit(d => insertSlides(d, at, text)) },
+    pick: layout => { const at = after(); edit(d => insertSlide(d, at, layout.areas ? areaStarter(layout, { empty: true }) : layout.starter)); setPicker(false) },
     resolve,
     editLayout: () => { const { deck, selectedIndex } = stateRef.current; setStudio({ open: deck.slides[selectedIndex]?.meta.layout ?? 'generic' }) },
     paused: () => studioRef.current !== null,
+  }
+  // For the slide list.
+  const act = {
+    ...actions,
+    select: next => dispatch({ type: 'select', ...next }),
+    moveBy: by => change((d, chosen) => moveSlides(d, chosen, by < 0 ? chosen[0] - 1 : chosen.at(-1) + 2)),
+    move: (chosen, gap) => edit(d => moveSlides(d, chosen, gap) ?? d.source),
+    hide: hidden => change((d, chosen) => hideSlides(d, chosen, hidden)),
+    section: (index, name) => edit(d => { const { id, authoredMeta } = d.slides[index]; return setSlideMeta(d, id, { [authoredMeta.layout === 'chapter' && authoredMeta.section == null ? 'part' : 'section']: name ?? undefined }) }),
+    copy: () => { const { deck, range } = stateRef.current, text = slidesText(deck, range); try { localStorage.setItem(COPIED, text) } catch {} return text },
+    copyOut: () => { navigator.clipboard?.writeText(act.copy()).catch(() => {}) },
+    hasCopy: () => !!copied(),
+    // Only what was copied here is a slide; other text is left alone.
+    paste: text => { const slides = copied(); if (!slides || text.replace(/\r\n?/g, '\n').trim() !== slides.replace(/\r\n?/g, '\n').trim()) return false; actions.insertSlides(slides); return true },
+    pasteHere: () => { const slides = copied(); if (slides) actions.insertSlides(slides) },
   }
   const layoutsDone = ({ registry, apply, layouts }) => {
     shownLayouts.current = layouts
@@ -110,54 +151,77 @@ export function App() {
   const { layouts: ownLayouts } = state.manifests
   const overrides = useMemo(() => ({ layouts: Object.fromEntries(Object.entries(ownLayouts).filter(([, manifest]) => manifest.areas)) }), [ownLayouts])
   useEffect(() => installShortcuts(actions), [])
+  useEffect(() => panel.leave(), [state.selectedIndex])
+  useEffect(() => {
+    const said = event => { if (event.origin === location.origin && event.data?.designClosed) setDesign(null) }
+    window.addEventListener('message', said)
+    return () => window.removeEventListener('message', said)
+  }, [])
 
   if (loadError) return <div class="loading">Could not load the deck: {loadError} <button class="btn is-small" onClick={reload}>Try again</button></div>
   if (!state.loaded) return <div class="loading">Loading…</div>
-  const { deck, selectedIndex, tab } = state
+  const { deck, selectedIndex } = state
   const slide = deck.slides[selectedIndex]
+  // The slide as it is when the change is made, so that ids shifted by
+  // earlier changes never go stale.
+  const slideEdit = (fn, options = {}) => edit(d => { const current = d.slides[selectedIndex]; return current ? fn(d, current.id, current) : d.source }, { ...options, group: options.group ? `${options.group}:${selectedIndex}` : undefined })
   // The presenter view of the `mdeck run` that opened this editor, where its
   // audience window and the phones are; this server's own has neither.
-  const presenterUrl = home ? new URL('?view=presenter', home).href : './?view=presenter'
-  const selection = { index: selectedIndex, slideId: slide?.id ?? null }
+  const talkUrl = query => home ? new URL(`?${query}`, home).href : `./?${query}`
+  const present = async from => { await flush(); presentHere(from?.id) }
+  const openDesign = async target => { await flush(); setDesign(`${designUrl(target)}`) }
+  const web = !!DeckMenu
+  const open = name => () => more.current[name]?.()
+  const menu = [
+    web && { icon: 'folder-open', label: 'New, open, your talks…', run: open('decks') },
+    web && { icon: 'download', label: 'Download', hint: 'one .mdeck file with everything in it', run: open('download') },
+    web && { icon: 'folder', label: 'Files and languages…', run: open('files') },
+    home && { icon: 'home', label: 'Launch page', href: home, target: '_self' },
+    '-',
+    { icon: 'settings', label: 'About this talk…', hint: 'title, author, logo, references', run: () => panel.show('talk') },
+    { icon: 'code', label: panel.view === 'markdown' && panel.open ? 'Hide the slide’s Markdown' : 'Show the slide as Markdown', keys: '⌘/', run: actions.markdown },
+    '-',
+    { icon: 'menu', label: 'Keyboard shortcuts', run: () => setShortcuts(true) },
+    { icon: 'guides', label: 'Guides', href: GUIDES },
+  ]
+  const presentMenu = [
+    { icon: 'play', label: 'From this slide', run: () => present(slide) },
+    { icon: 'reset', label: 'From the start', run: () => present(deck.slides[0]) }, '-',
+    { icon: 'presenter', label: 'Presenter view', hint: 'your notes, the next slide and the time', href: talkUrl('view=presenter') },
+    { icon: 'rehearse', label: 'Rehearse', hint: 'measures the time for each slide', href: talkUrl('view=presenter&rehearse=1') },
+    { icon: 'reader', label: 'As readers see it', href: talkUrl('view=reader') },
+    web && '-',
+    web && { icon: 'phone', label: 'Phones and polls…', run: open('polls') },
+    web && { icon: 'check', label: 'Check, answers and drawings…', run: open('talk') },
+  ]
+  const shown = hasPanel(picked) && picked.slide === selectedIndex ? picked : null
 
   if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} />
   return <div class="editor">
-    <header class="editor-topbar">
-      <img src={markUrl} alt="" width="22" height="22" style={{ borderRadius: '5px' }} />
-      <h1 title={state.path}>{state.name}</h1>
-      <span class={`editor-status is-${state.status}`}>{STATUS[state.status]}{state.error ? `: ${state.error}` : ''}</span>
-      {state.status === 'error' && <button class="btn is-small" onClick={retry}>Try again</button>}
-      <span class="spacer" />
-      {DeckMenu && <DeckMenu flush={flush} />}
-      <button class="btn is-small" onClick={actions.undo} disabled={!state.history.past.length} title="Undo (⌘Z)">Undo</button>
-      <button class="btn is-small" onClick={actions.redo} disabled={!state.history.future.length} title="Redo (⇧⌘Z or ⌘Y)">Redo</button>
-      {home && <a class="btn is-small" href={home}>Launch page</a>}
-      {canDesign && <a class="btn is-small" href={designUrl()} target={DESIGN_TAB} title="Make and change themes and palettes, on a sample deck">Design themes</a>}
-      {presentHere && <button class="btn is-small" onClick={async () => { await flush(); presentHere(slide?.id) }} title="Show the talk full screen, from this slide; Escape comes back">Present</button>}
-      <a class="btn is-small" href={presenterUrl} target="_blank" rel="noopener" title={home ? 'Open the presenter view of mdeck run, with its audience window and phones' : 'Open the presenter view on this server; for the audience window and polls, present from mdeck run'}>{presentHere ? 'Presenter view' : 'Present'}</a>
-      <a class="btn is-small" href="./" target="_blank" rel="noopener">Open deck</a>
-    </header>
+    <TopBar state={state} view={panel.view} panelOpen={panel.open} menu={menu} presentMenu={presentMenu} present={() => present(slide)}
+      onUndo={actions.undo} onRedo={actions.redo} onRetry={retry} onInsert={insert} onShare={web ? open('share') : null}
+      onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }}
+      onDesign={() => panel.toggle('design')} onPanel={panel.flip} />
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
     {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
-    <div class="editor-main" style={{ gridTemplateColumns: `240px minmax(0, 1fr) ${inspectorWidth}px` }}>
-      <Outline deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex}
-        onSelect={select} onAdd={actions.add} onDuplicate={actions.duplicate} onRemove={actions.remove} onMove={actions.move} onReorder={actions.reorder} onToggleHidden={actions.toggleHidden} />
-      <Preview source={state.source} overrides={overrides} selection={selection} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
-        bar={<CanvasBar command={message => canvas.current?.(message)} onPictures={files => addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {})} takenRooms={() => roomsIn(deck.source).map(({ room }) => room)} />}
-        cover={<PictureDrop onFiles={addPictures} />} total={deck.slides.length} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
+    <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
+      <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} />
+      <Preview source={state.source} overrides={overrides} selection={{ index: selectedIndex, slideId: slide?.id ?? null }} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
+        cover={<PictureDrop onFiles={addPictures} />} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
+        below={<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} />}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
-        onRendered={info => dispatch({ type: 'previewRendered', ...info })} />
-      <aside class="editor-panel">
-        <Resizer onResize={resize} />
-        <div class="tabs">
-          <button class={tab === 'slide' ? 'is-active' : ''} onClick={() => dispatch({ type: 'setTab', tab: 'slide' })}>Slide</button>
-          <button class={tab === 'deck' ? 'is-active' : ''} onClick={() => dispatch({ type: 'setTab', tab: 'deck' })}>Deck</button>
-        </div>
-        {tab === 'deck' ? <DeckSettings state={state} edit={edit} pickFile={pickFile} /> : <Inspector state={state} dispatch={dispatch} edit={edit} addPictures={addPictures} picked={picked} writePicked={writePicked} pickFile={pickFile} onEditLayout={actions.editLayout} />}
-      </aside>
+        onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />
+      {panel.open && <aside class="editor-panel" aria-label="Settings">
+        <Resizer onResize={panel.resize} min={260} />
+        <SidePanel state={state} view={panel.view} picked={shown} edit={edit} slideEdit={slideEdit} addPictures={addPictures} writePicked={writePicked} pickFile={pickFile} takenRooms={takenRooms}
+          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} />
+      </aside>}
     </div>
+    {DeckMenu && <DeckMenu flush={flush} commands={more} />}
+    {design && <iframe class="design-layer" title="Themes and palettes" src={design} />}
+    {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
     {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} overrides={overrides} onNewLayout={() => { setPicker(false); setStudio({ open: null }) }} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onInclude={() => { setPicker(false); setInclude(true) }} onClose={() => setPicker(false)} />}
-    {include && <IncludeDialog onInsert={actions.include} onClose={() => setInclude(false)} />}
-    {outline && <OutlineForm emptyDeck={!deck.slides.length} onInsert={actions.addSlides} onClose={() => setOutline(false)} />}
+    {include && <IncludeDialog onInsert={text => { actions.insertSlides(text); setInclude(false) }} onClose={() => setInclude(false)} />}
+    {outline && <OutlineForm emptyDeck={!deck.slides.length} onInsert={slides => { actions.insertSlides(slides.join('\n---\n')); setOutline(false) }} onClose={() => setOutline(false)} />}
   </div>
 }

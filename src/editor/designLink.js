@@ -1,7 +1,6 @@
-// The design page, where themes, palettes and layouts are made and changed.
-// Both editor pages open it in the same named tab, so it is never open twice.
+// The design page, where themes and palettes are made and changed. The editor
+// shows it over itself.
 export const DESIGN_URL = './design.html'
-export const DESIGN_TAB = 'mdeck-design'
 
 // `copy` starts a copy of a built-in extension to change; `open` opens one of
 // the deck's own. Both are `kind:id`. The launch page's address, if this

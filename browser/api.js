@@ -10,10 +10,7 @@ import { underWorker } from './worker.js'
 import { serializeRegistry } from '../src/extensions/discover.js'
 import { installForAll, offeredPackages, removeHere, target } from '../src/extensions/installed.js'
 import { createExtensionStore } from '../src/extensions/store.js'
-export { presentHere } from './present.js'
 export { DeckMenu } from './DeckMenu.jsx'
-
-export const canDesign = true
 
 export class ConflictError extends Error {
   constructor({ source, hash }) {

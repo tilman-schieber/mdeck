@@ -118,4 +118,5 @@ posts `{ deckSource: { source, selection, config, overrides } }` to it;
 `config` merges over the deck settings (for example to preview a palette) and
 `overrides` carries unsaved theme and palette manifests. The runtime answers
 with `{ deckEditorReady }`, `{ deckRendered: { slideCount, diagnostics, error } }`
-and the usual `{ deckStateChanged }` messages.
+and the usual `{ deckStateChanged }` messages. The pictures in the slide list are copies
+of the slides in this iframe (`src/editor/slideCopies.js`), not decks of their own.

@@ -1,7 +1,7 @@
 import { h } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import { outlineMarkdown, readOutline } from '../../core/outlineSlides.js'
-import { InsertForm } from './InsertMenu.jsx'
+import { InsertForm } from './InsertForm.jsx'
 import { Field } from './Field.jsx'
 
 // Makes slides from a pasted outline and lists them before they are added.

@@ -2,7 +2,7 @@ import { h } from 'preact'
 import { useState } from 'preact/hooks'
 import { setRegion } from '../../core/editDeck.js'
 import { Field } from './Field.jsx'
-import { InsertForm } from './InsertMenu.jsx'
+import { InsertForm } from './InsertForm.jsx'
 
 const SLIDES = /^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/
 

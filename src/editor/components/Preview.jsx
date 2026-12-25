@@ -9,7 +9,8 @@ const CANVAS_URL = `${PREVIEW_URL}&canvas=1`
 // source. Navigation inside the preview reports back so the outline follows.
 // With `onCanvas` the slide can be edited in it: it gets what the frame says
 // (canvas/canvas.js), and `commandRef` a function to tell the frame something.
-export function Preview({ source, selection, config = null, overrides = null, reloadKey = 0, width, height, onState, onRendered, bar = null, cover = null, total = 0, onCanvas = null, canvasRev = 0, commandRef = null }) {
+// Its page then fills the whole place, with room for tools around the slide.
+export function Preview({ source, selection, config = null, overrides = null, reloadKey = 0, width, height, onState, onRendered, bar = null, cover = null, below = null, total = 0, onCanvas = null, canvasRev = 0, commandRef = null }) {
   const frame = useRef(null)
   // Counts what the frame reported, so that each report gets the source: the
   // page may load before the runtime in it listens. 0 while it loads.
@@ -30,7 +31,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
       const data = event.data ?? {}
       if (data.deckEditorReady) reportReady()
       if (data.canvasEdit || data.canvasKey || data.canvasPicture || 'canvasSelection' in data) onCanvasRef.current?.(data)
-      if (data.deckRendered) onRendered(data.deckRendered)
+      if (data.deckRendered) onRendered(data.deckRendered, frame.current.contentDocument)
       if (data.deckStateChanged) {
         reported.current = data.deckStateChanged.index
         if (!['init', 'sync'].includes(data.reason)) onState(data.deckStateChanged.index)
@@ -64,20 +65,20 @@ export function Preview({ source, selection, config = null, overrides = null, re
   }, [ready, selection.index])
 
   const control = command => post({ deckControl: { command } })
-  return <section class="preview" data-ready={String(ready > 0)}>
+  return <section class={`preview${onCanvas ? ' is-canvas' : ''}`} data-ready={String(ready > 0)}>
     {bar && <div class="preview-bar">{bar}</div>}
     <div class="preview-frame">
       {/* The runtime's listener exists once the frame has loaded; its own ready
           message may arrive before this component listens, so both count. */}
-      <iframe ref={frame} title="Slide preview" src={onCanvas ? CANVAS_URL : PREVIEW_URL} onLoad={reportReady} style={{ aspectRatio: `${width} / ${height}` }} />
+      <iframe ref={frame} title="Slide preview" src={onCanvas ? CANVAS_URL : PREVIEW_URL} onLoad={reportReady} style={onCanvas ? undefined : { aspectRatio: `${width} / ${height}` }} />
       {cover}
     </div>
-    <div class="preview-tools">
+    {below ?? <div class="preview-tools">
       <button class="btn is-small" onClick={() => control('prev')}><Icon name="prev" size={14} />Previous</button>
       <button class="btn is-small" onClick={() => control('next')}>Next<Icon name="next" size={14} /></button>
       <button class="btn is-small" onClick={() => control('reset')}>Reset</button>
       <span class="spacer" />
       <span>Slide {selection.index + 1}{total ? ` of ${total}` : ''}</span>
-    </div>
+    </div>}
   </section>
 }

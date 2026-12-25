@@ -159,7 +159,7 @@ The rate is <span data-hotspot>**2.4 %** a year</span>, for now.
 
 In a drawing that takes its colours from the theme, `data-hotspot` on a group makes that part of the drawing a hotspot.
 
-Parts that nearly fill the slide, or its whole width, get no key, since there is nothing to zoom; what is inside them may. A part inside another one shares its key: a column with a formula and a tip in it is one part. The keys follow reading order, up to nine on a slide. In the editor, the deck's settings and each slide's details have a **Hotspots** choice too. **H**, or the button beside **Draw**, turns hotspots on or off for the rest of the talk without changing the deck; a slide set to `false` stays without them.
+Parts that nearly fill the slide, or its whole width, get no key, since there is nothing to zoom; what is inside them may. A part inside another one shares its key: a column with a formula and a tip in it is one part. The keys follow reading order, up to nine on a slide. In the editor, **Zoom into parts** turns them on for one slide (**While presenting** in its settings) or for the whole talk (**About this talk**). **H**, or the button beside **Draw**, turns hotspots on or off for the rest of the talk without changing the deck; a slide set to `false` stays without them.
 
 ## One talk in several languages
 
