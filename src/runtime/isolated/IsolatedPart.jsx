@@ -9,7 +9,7 @@ import { h } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { currentView, mayChangeShared, setShared, sharedValues, subscribeAllShared } from '../shared.js'
 import { deckLanguage } from '../../core/labels.js'
-import { SCRIPT } from './scriptAddress.js'
+import { SCRIPT, SCRIPT_TEXT } from './scriptAddress.js'
 import { useFollowLink, useJoinLink, useRoom } from '../../live/client.js'
 
 const script = () => new URL(SCRIPT, document.baseURI).href
@@ -39,8 +39,8 @@ const originOf = href => { try { return new URL(href).origin } catch { return ''
 export function pageFor({ links }) {
   const fonts = [...new Set([...links.map(originOf), ...(links.some(link => /fonts\.googleapis\.com/.test(link)) ? ['https://fonts.gstatic.com'] : [])])].filter(Boolean).join(' ')
   const scriptAddress = script()
-  const policy = `default-src 'none'; script-src ${scriptAddress} 'unsafe-eval'; style-src 'unsafe-inline' ${fonts}; font-src data: ${fonts}; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'`
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy.replace(/"/g, '&quot;')}"></head><body><script src="${scriptAddress.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></script></body></html>`
+  const policy = `default-src 'none'; script-src ${SCRIPT_TEXT ? "'unsafe-inline'" : scriptAddress} 'unsafe-eval'; style-src 'unsafe-inline' ${fonts}; font-src data: ${fonts}; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'`
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy.replace(/"/g, '&quot;')}"></head><body>${SCRIPT_TEXT ? `<script>${SCRIPT_TEXT}</script>` : `<script src="${scriptAddress.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></script>`}</body></html>`
 }
 
 /**

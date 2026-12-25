@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { viteSingleFile } from 'vite-plugin-singlefile'
@@ -46,8 +46,12 @@ function extensionFiles() {
 // not ones written into it; the deck's code runs through `new Function`
 // (code.jsx), after the person allowed it. Code that a slide lets one run has
 // a frame of its own, which inherits these rules: its script is known by its
-// hash, and Python comes from where codeFrame.js gets it.
-const POLICY = `script-src 'self' 'unsafe-eval' 'sha256-${createHash('sha256').update(FRAME_SCRIPT).digest('base64')}' https://cdn.jsdelivr.net/pyodide/; object-src 'none'; base-uri 'none'`
+// hash, and Python comes from where codeFrame.js gets it. The frames of a
+// deck's own parts have their script written into them, too (partScript.js).
+const hash = text => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
+// Its strings and patterns must not end the script tag it is written into.
+const partText = async () => (await partScript()).replace(/<(?=\/script|!--)/gi, '\\x3c')
+const policy = async () => `script-src 'self' 'unsafe-eval' ${hash(FRAME_SCRIPT)} ${hash(await partText())} https://cdn.jsdelivr.net/pyodide/; object-src 'none'; base-uri 'none'`
 
 const themeStyles = () => Object.fromEntries(readdirSync(resolve(builtinExtensionsRoot, 'themes')).map(id => [`themes/${id}/styles.css`, resolve(builtinExtensionsRoot, 'themes', id, 'styles.css')]).filter(([, file]) => existsSync(file)).map(([path, file]) => [path, readFileSync(file, 'utf8')]))
 
@@ -80,13 +84,34 @@ function browserDeck({ reader }) {
     },
     async generateBundle() {
       if (reader) return
-      this.emitFile({ type: 'asset', fileName: '_mdeck/part.js', source: await partScript() })
+      this.emitFile({ type: 'asset', fileName: '_mdeck/part.js', source: await partText() })
       this.emitFile({ type: 'asset', fileName: '_mdeck/write-slides.md', source: readFileSync(resolve(frameworkRoot, 'skills/write-slides/SKILL.md')) })
       for (const example of EXAMPLES) this.emitFile({ type: 'asset', fileName: `_mdeck/examples/${example.id}.zip`, source: exampleZip(example) })
     },
     transformIndexHtml: {
       order: 'pre',
-      handler: html => html.replace('./main.jsx', '../../browser/deck-page.js').replace('<head>', reader ? `<head>\n    ${DECK_HERE}` : `<head>\n    <meta http-equiv="Content-Security-Policy" content="${POLICY}" />`),
+      handler: async (html, { filename }) => html.replace('./main.jsx', '../../browser/deck-page.js').replace('<head>', reader ? `<head>\n    ${DECK_HERE}` : `<head>\n    <meta http-equiv="Content-Security-Policy" content="${await policy()}" />${filename.endsWith('editor.html') ? APP_LINKS : ''}`),
+    },
+  }
+}
+
+// The editor can be installed like an app.
+const APP_LINKS = '\n    <link rel="manifest" href="./_mdeck/app.webmanifest" />\n    <link rel="icon" href="./_mdeck/icon.svg" type="image/svg+xml" />\n    <link rel="apple-touch-icon" href="./_mdeck/icon-full.png" />'
+
+// The last build tells the service worker which files make up this version.
+function filesForWorker() {
+  let out
+  return {
+    name: 'mdeck:files-for-worker',
+    configResolved: config => { out = resolve(config.root, config.build.outDir) },
+    closeBundle() {
+      const worker = resolve(out, 'files-worker.js'), empty = "VERSION = '', FILES = []"
+      const text = readFileSync(worker, 'utf8')
+      if (!text.includes(empty)) throw new Error('files-worker.js has no place for the list of files')
+      const files = [...['index.html', 'editor.html', 'design.html'], ...readdirSync(resolve(out, '_mdeck'), { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => relative(out, resolve(entry.parentPath, entry.name)).replaceAll('\\', '/')).sort()]
+      const sum = createHash('sha256').update(text)
+      for (const file of files) sum.update(file).update(readFileSync(resolve(out, file)))
+      writeFileSync(worker, text.replace(empty, () => `VERSION = '${version}-${sum.digest('hex').slice(0, 12)}', FILES = ${JSON.stringify(files)}`))
     },
   }
 }
@@ -108,7 +133,7 @@ export default defineConfig(({ mode }) => {
     define: { ...base.define, ...(reader ? { __MDECK_DEFAULT_VIEW__: 'globalThis.mdeckDefaultView' } : { __MDECK_BROWSER_EDITOR__: 'true' }) },
     base: './',
     publicDir: reader ? false : resolve(here, 'public'),
-    plugins: [browserDeck({ reader }), preact(), slidesPlugin(deck, { editor: true, ink: false }), ...(reader ? [viteSingleFile(), readerFile] : [])],
+    plugins: [browserDeck({ reader }), preact(), slidesPlugin(deck, { editor: true, ink: false }), ...(reader ? [viteSingleFile(), readerFile, filesForWorker()] : [])],
     build: {
       outDir: resolve(here, 'dist'),
       // A folder name no deck is likely to use: its files answer first (files-worker.js).

@@ -39,5 +39,7 @@ export function SlidePictures({ page, drawn }) {
   }, [])
   useEffect(() => copies.current?.follow(page), [page, drawn])
   useLayoutEffect(arrange)
-  return <iframe class="slide-pictures" ref={frame} title="" tabIndex={-1} aria-hidden="true" scrolling="no" onLoad={start} />
+  // A page of its own, not the empty one a frame starts with: only that gets styles and pictures
+  // from the service worker of the browser-only editor.
+  return <iframe class="slide-pictures" ref={frame} srcdoc="<!DOCTYPE html>" title="" tabIndex={-1} aria-hidden="true" scrolling="no" onLoad={start} />
 }

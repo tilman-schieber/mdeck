@@ -190,7 +190,8 @@ try {
   const partSays = (words, css = '') => `mdeckParts.pictures(slide).then(([part]) => { const page = new DOMParser().parseFromString(part?.html ?? '', 'text/html'); return page.querySelector('.counter')?.textContent === ${JSON.stringify(words)} && part.css.includes(${JSON.stringify(css)}) })`
   await openZip(deckZip(), 'Open without its code')
   await until(page, `${slide}?.textContent.includes('Opened from a zip')`)
-  const deck = await browser.open(address)
+  // By itself the address leads to the editor, once the service worker is there.
+  const deck = await browser.open(`${address}?view=deck`)
   const active = "document.querySelector('[data-deck-active]')"
   const go = id => deck.evaluate(`(() => { const stage = document.querySelector('deck-stage'); stage.goTo([...document.querySelectorAll('section[data-slide-id]:not([data-room-page])')].findIndex(s => s.dataset.slideId === ${JSON.stringify(id)})) })()`)
   const shows = async (id, expression) => { await until(deck, "document.querySelector('deck-stage')?.length > 0"); await go(id); await until(deck, `(async () => { const slide = ${active}; return slide?.dataset.slideId === ${JSON.stringify(id)} && !!await (${expression}) })()`) }
