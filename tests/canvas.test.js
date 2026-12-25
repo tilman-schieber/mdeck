@@ -219,6 +219,13 @@ test('forms read and write tags, and leave the rest of them alone', () => {
   assert.equal(objects.dataCells('<data src="x.csv" />'), null)
 })
 
+test('another table in a chart drops the settings that no longer fit', () => {
+  const chart = '<data show="bar" title="T" x="month" y="kg, eur" sort="eur desc" highlight="Jun, Jul" rows="1-3" label="eur">\nmonth, kg, eur\nJun, 1, 2\n</data>'
+  assert.equal(objects.replaceData(chart, [['Month', 'kg'], ['Jul', '7,5'], ['Aug', '2']], ['label']),
+    '<data show="bar" title="T" x="month" y="kg" highlight="Jul">\nMonth, kg\nJul, "7,5"\nAug, 2\n</data>')
+  assert.equal(objects.replaceData('<data src="x.csv" show="line" />', [['a', 'b'], ['1', '2']]), '<data show="line">\na, b\n1, 2\n</data>')
+})
+
 test('forms read and write code, formulas, boxes, columns and pictures', () => {
   const code = '```python live copy\nprint("```")\n```'
   assert.deepEqual(objects.readCode('```python live copy\nprint(1)\n\n```'), { language: 'python', flags: ['live', 'copy'], code: 'print(1)\n' })

@@ -128,7 +128,7 @@ Your layouts are kept in the deck's `extensions` folder and go along when you sh
 
 Click a chart, a poll, a box or a video, and its settings open on the right. The slide shows each change as you make it.
 
-- **Charts and tables of numbers**: type into the grid or paste cells copied from Excel or another spreadsheet; it grows to fit. Choose how the numbers are shown, what to pick out, the order, a unit and a title. [Show data](data.html) explains the choices.
+- **Charts and tables of numbers**: paste a whole table under **Paste a table**, as CSV or as cells copied from Excel or Google Sheets, and it takes the place of the old numbers. Or type into the grid, which grows to fit. Choose how the numbers are shown, what to pick out, the order, a unit and a title. [Show data](data.html) explains the choices.
 - **Questions**: the words, the answers and which are right, and what your audience sees when. For a tap on a picture, drag over the right spot.
 - **Code**: the language, and buttons to copy or run it.
 - **Formulas**: written in LaTeX, with buttons for the common symbols.

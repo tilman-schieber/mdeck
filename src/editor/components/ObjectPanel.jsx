@@ -9,7 +9,7 @@ import { fieldKind } from '../schema.js'
 import { plainNumber, unclearNumber } from '../insert.js'
 import * as objects from '../objects.js'
 import { Field, Fold, TextArea } from './Field.jsx'
-import { DataGrid } from './DataGrid.jsx'
+import { DataGrid, TablePaste } from './DataGrid.jsx'
 import { PictureButton, pictureFiles } from './Pictures.jsx'
 
 const KINDS = { code: 'Code', blockKatex: 'Formula', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', table: 'Table', quote: 'Quote', 'layout-picture': 'Picture' }
@@ -238,6 +238,8 @@ function DataForm(props) {
     if (key(written) !== key(cells)) setCells(written)
   }, [text])
   const change = next => { setCells(next); write(objects.setDataCells(text, next.map((row, r) => r ? row.map(plainNumber) : row)), 'cells') }
+  // Without a group, so that one undo brings the old numbers back.
+  const replace = next => { setCells(next); write(objects.replaceData(text, next.map((row, r) => r ? row.map(plainNumber) : row), Object.entries(view?.properties ?? {}).filter(([, schema]) => namesColumn(schema)).map(([name]) => name))) }
   const columns = cells?.[0]?.filter(Boolean) ?? []
   // Another way of showing them has other settings.
   const choose = id => {
@@ -250,7 +252,8 @@ function DataForm(props) {
   const own = Object.entries(view?.properties ?? {})
   return <>
     <Field label="Show as" hint={view?.description}><select aria-label="Show as" value={show} onChange={event => choose(event.currentTarget.value)}>{views.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
-    {cells ? <Field label="Numbers" hint="The first row names the columns. You can paste cells from a spreadsheet."><DataGrid rows={cells} onChange={change} /></Field>
+    <Field label="Paste a table" hint={cells ? 'It takes the place of all the numbers below.' : 'It takes the place of the file.'}><TablePaste onTable={replace} /></Field>
+    {cells ? <Field label="Numbers" hint="The first row names the columns."><DataGrid rows={cells} onChange={change} onTable={replace} /></Field>
       : <p class="hint-text">The numbers are in the file <strong>{attrs.src}</strong> beside the slides. <button type="button" class="btn is-small" onClick={() => change([['Name', 'Value'], ['First', '1']])}>Write them here instead</button></p>}
     {unclear && <p class="note">{unclear} is read as {unclear.replace(',', '.')}, with a decimal comma. If you mean thousands, write {unclear.replace(',', '')}.</p>}
     <TextSetting of={props} name="title" label="Title" />
@@ -280,10 +283,13 @@ function Several({ label, hint, names, value, onChange }) {
   const chosen = listOf(value ?? '')
   const set = (name, on) => {
     const next = names.filter(other => other === name ? on : chosen.includes(other))
-    onChange(next.map(other => other.includes(',') ? `"${other}"` : other).join(', ') || null)
+    onChange(objects.namesText(next))
   }
   return <Field label={label} hint={hint}><div class="several">{names.map(name => <Check key={name} label={name} checked={chosen.includes(name)} onChange={on => set(name, on)} />)}</div></Field>
 }
+
+// Whether a setting holds the name of a column.
+const namesColumn = schema => /column/i.test(schema.description ?? '') && fieldKind(schema) === 'text'
 
 // A setting of one way of showing numbers, by its manifest.
 function PropertySetting({ of, name, schema, columns }) {
@@ -295,7 +301,7 @@ function PropertySetting({ of, name, schema, columns }) {
     return <Field hint={schema.description}><Check label={schema.description ?? label} checked={on} onChange={checked => set(checked === !!schema.default ? null : checked ? true : 'false')} /></Field>
   }
   if (kind === 'select') return <ChoiceSetting of={of} name={name} label={label} hint={schema.description} options={[['', String(schema.default ?? '')], ...schema.enum.filter(option => option !== schema.default).map(option => [String(option), String(option)])]} />
-  if (/column/i.test(schema.description ?? '') && kind === 'text') return <ChoiceSetting of={of} name={name} label={label} hint={schema.description} options={[['', 'none'], ...columns.map(column => [column, column])]} />
+  if (namesColumn(schema)) return <ChoiceSetting of={of} name={name} label={label} hint={schema.description} options={[['', 'none'], ...columns.map(column => [column, column])]} />
   return <TextSetting of={of} name={name} label={label} hint={schema.description} type={kind === 'number' ? 'number' : 'text'} step="any" placeholder={schema.default == null ? '' : String(schema.default)} />
 }
 

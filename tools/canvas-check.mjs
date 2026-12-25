@@ -277,6 +277,19 @@ try {
   await fill('Title', 'Harvest')
   await file(/<data show="bar" title="Harvest">\nmonth, kg\nJun, 35\nJul, 95\n<\/data>/)
   await picture('chart.png')
+  // A table pasted in place of the numbers stays inside the panel, and one
+  // undo takes it back.
+  await page.evaluate(`(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'Ort;Ernte;Verkauf\\nBern;1.234,5;7,5\\nBasel;2.000;8')
+    document.querySelector('.object-panel [aria-label="Paste a table"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })()`)
+  await file('<data show="bar" title="Harvest">\nOrt, Ernte, Verkauf\nBern, "1234,5", "7,5"\nBasel, 2000, 8\n</data>')
+  await shows("document.querySelector('.object-panel [aria-label=\"Row 2, column 3\"]')")
+  await picture('chart-pasted.png')
+  assert.ok(await page.evaluate("document.querySelector('.object-panel .insert-grid').getBoundingClientRect().right <= innerWidth"), 'a wide table scrolls inside the panel')
+  await click("document.querySelector('[title^=\"Undo\"]')")
+  await file(/<data show="bar" title="Harvest">\nmonth, kg\nJun, 35\nJul, 95\n<\/data>/)
 
   // Something new from the bar above opens its form.
   await click("document.querySelector('.insert-tools [title=\"More to add\"]')")
