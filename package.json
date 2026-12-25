@@ -52,6 +52,7 @@
     "build": "node bin/mdeck.js build",
     "preview": "node bin/mdeck.js preview",
     "test:canvas": "node tools/canvas-check.mjs",
+    "test:ai": "node tools/ai-check.mjs",
     "test:browser-editor": "node tools/browser-editor-check.mjs",
     "build:browser-editor": "vite build --config browser/vite.config.js && vite build --config browser/vite.config.js --mode reader",
     "browser-editor": "npm run build:browser-editor && vite preview --config browser/vite.config.js --open /editor.html",
@@ -62,6 +63,7 @@
     "feature-images": "node tools/feature-images.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@citation-js/core": "^0.9.0",
     "@citation-js/plugin-bibtex": "^0.9.0",
     "@citation-js/plugin-csl": "^0.9.0",
@@ -78,13 +80,13 @@
     "prismjs": "^1.30.0",
     "qrcode": "^1.5.4",
     "smol-toml": "^1.9.0",
+    "sucrase": "^3.35.1",
     "vite": "^8.3.1",
     "vite-plugin-singlefile": "^2.3.3",
     "ws": "^8.22.0"
   },
   "devDependencies": {
     "parse5": "^8.0.1",
-    "semver": "^7.8.6",
-    "sucrase": "^3.35.1"
+    "semver": "^7.8.6"
   }
 }

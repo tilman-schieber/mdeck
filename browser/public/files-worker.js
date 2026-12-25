@@ -32,6 +32,8 @@ async function answer(request, path) {
   // The page writes down which deck is open (worker.js).
   const open = await (await caches.match(`${SCOPE}_mdeck/open`, { cacheName: OPEN }))?.text()
   const kept = open && await caches.has(CACHE + open) && await (await caches.open(CACHE + open)).match(address(path))
+  // A deck's code runs only in frames of its own (runtime/isolated), never as a script of this site.
+  if (kept && /script|worker|worklet|manifest/.test(request.destination)) return new Response(null, { status: 403 })
   return kept ? respond(kept, request.headers.get('Range')) : fetch(request)
 }
 

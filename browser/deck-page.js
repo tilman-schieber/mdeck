@@ -48,8 +48,10 @@ async function startEmbedded() {
 
 // The browser's own dialog saves the PDF, one page per slide (deck-stage.js).
 async function print() {
-  const ready = () => document.querySelector('deck-stage')?.length > 0 && document.fonts.status === 'loaded' && [...document.images].every(image => image.complete)
+  const ready = () => document.querySelector('deck-stage')?.length > 0 && document.fonts.status === 'loaded' && [...document.images].every(image => image.complete) && window.mdeckParts.ready()
   for (let tries = 0; tries < 200 && !ready(); tries++) await new Promise(done => setTimeout(done, 50))
   document.querySelector('deck-stage').printing = true
+  await new Promise(done => setTimeout(done, 100))
+  await window.mdeckParts.freeze()
   setTimeout(() => window.print(), 300)
 }

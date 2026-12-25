@@ -93,3 +93,5 @@ html.is-inking, html.is-inking body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 @media print { .ink-toolbar { display: none !important; } }
+/* A pen crosses an interactive part with a page of its own (isolated/IsolatedPart.jsx) like any other. */
+html.is-inking .isolated-part iframe { pointer-events: none; }
