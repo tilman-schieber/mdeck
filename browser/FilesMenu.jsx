@@ -58,7 +58,7 @@ export function FilesMenu({ flush, commands }) {
     const entries = {}
     for (const file of picked) entries[place ?? cleanPath(placeFor(file.name)) ?? placeFor('file')] = new Uint8Array(await file.arrayBuffer())
     const there = place ? [] : Object.keys(entries).filter(path => view.list.some(file => file.path === path) || path === view.now.file)
-    if (there.includes(view.now.file)) throw new Error(`${view.now.file} is the slides that are open. Open the other file under Decks.`)
+    if (there.includes(view.now.file)) throw new Error(`${view.now.file} is the slides that are open. Open the other file under “New, open, your talks”.`)
     if (there.length) return setView({ ...view, name: 'replace', entries, there })
     await put(entries, place ? `Replaced ${place}.` : `Added ${Object.keys(entries).join(', ')}.`)
   })

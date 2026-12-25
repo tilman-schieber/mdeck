@@ -69,6 +69,10 @@ export function setActiveRooms(rooms) {
   activeRooms = rooms == null ? null : new Set(rooms.map(String))
   for (const listener of activeListeners) listener()
 }
+// The presenter view's picture of the next slide looks at the answers once
+// and lets go of the connection, for the same reason.
+let onlyGlance = false
+export function glanceAtRooms() { onlyGlance = true }
 function useActive(room) {
   const [, redraw] = useState(0)
   useEffect(() => {
@@ -231,6 +235,7 @@ export function useRoom(room) {
       setMessages(snapshot.messages)
       setRoomState(snapshot.state ?? null)
       if (snapshot.presence) setPresent(answering(snapshot.presence))
+      if (onlyGlance) source.close()
     })
     source.addEventListener('state', event => setRoomState(JSON.parse(event.data).state ?? null))
     source.addEventListener('presence', event => setPresent(answering(JSON.parse(event.data))))

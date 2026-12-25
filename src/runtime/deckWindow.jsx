@@ -24,6 +24,7 @@ import { isHelpKey } from './helpKeys.js'
 import { reactionsOf } from '../core/reactions.js'
 import { slidesContent, deckLang, LANGUAGES, chooseLanguage, withFileLanguage, withConfigOverrides } from './deckSource.js'
 import { hasActivities, announceSlide } from './phones.js'
+import { glanceAtRooms } from '../live/client.js'
 import { DECK_CHANNEL } from './deckChannel.js'
 import { mountDeck } from './mountDeck.jsx'
 import { JoinOverlay } from './JoinOverlay.jsx'
@@ -266,6 +267,7 @@ export async function startDeck({ url, parsed, deckConfig, editorMode, audienceM
     return
   }
 
+  if (embedded && !drawHere && !editorMode) glanceAtRooms()
   await loadTheme(deckConfig)
   mountDeck({ deck: parsed, deckConfig })
   if (!embedded && !audienceMode && !followMode) addReaderEntry()
