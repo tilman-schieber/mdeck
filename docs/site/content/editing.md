@@ -70,7 +70,7 @@ Select a slide and press **Make my own from it** below its layout, or press **Ad
 - On the right, set how the selected area looks: where its text stands, how large it is, its color and what is behind it. The colors are your palette's, so the layout follows when you choose another one.
 - **Example** and **Slide** below show the layout with example words or with your own slide.
 
-For a new layout, choose under **Use it on** whether it is for this slide, for every slide that had the layout you started from, or for none yet. **Done** saves it and changes the slides. Until then nothing has changed, and **Cancel** leaves everything as it was.
+For a new layout, choose under **Use it on** whether it is for this slide, for every slide that had the layout you started from, for a new slide, or for none yet. **Done** saves it and changes the slides. Until then nothing has changed, and **Cancel** leaves everything as it was.
 
 On a slide, an empty area shows its name: click it and type, or choose a picture. Empty areas do not show when you present. To change a layout later, press **Edit this layout**, or click words or a picture that belong to it. What stood in an area you removed goes into the slide's text, so nothing is lost.
 

@@ -91,13 +91,14 @@ export function AreaForm({ area, index, count, colors, onChange, onCopy, onRemov
 }
 
 const FRAMES = [['standard', 'As on other slides'], ['title', 'As on the title slide'], ['chapter', 'As on a chapter slide'], ['none', 'None']]
-export function LayoutForm({ draft, uses, areas, take, onChange, onTake, onSelect, onMove, onRemove }) {
+export function LayoutForm({ draft, uses, areas, take, hasSlide, onChange, onTake, onSelect, onMove, onRemove }) {
   return <div class="form">
     <Field label="Name of the layout"><input type="text" aria-label="Name of the layout" value={draft.title} onInput={event => onChange({ title: event.currentTarget.value }, 'title')} /></Field>
     <Field label="What it is for" hint="optional"><input type="text" aria-label="What it is for" value={draft.description} onInput={event => onChange({ description: event.currentTarget.value }, 'description')} /></Field>
     <Field label="Header and page number"><select aria-label="Header and page number" value={draft.frame} onChange={event => onChange({ frame: event.currentTarget.value })}>{FRAMES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
     {take && <Field label="Use it on"><select aria-label="Use it on" value={take.on} onChange={event => onTake(event.currentTarget.value)}>
-      {take.slide != null && <option value="slide">this slide</option>}
+      {hasSlide && <option value="slide">slide {take.slide + 1}, the selected one</option>}
+      <option value="new">a new slide{hasSlide ? ` after slide ${take.slide + 1}` : ''}</option>
       {take.title && take.count > 0 && <option value="all">every slide with “{take.title}” ({take.count})</option>}
       <option value="none">no slide yet</option>
     </select></Field>}
