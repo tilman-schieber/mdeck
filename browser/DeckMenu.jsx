@@ -1,6 +1,6 @@
 // The decks kept in this browser: opens one of them, one from this computer or
 // an example, brings a PowerPoint file, starts a new one, and downloads the open one.
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import './menus.css'
 import { store, deck, base, openCache, installedLook, registry } from './deck.js'
 import { cacheName, keptFiles, putFile } from './store.js'
@@ -16,6 +16,8 @@ import { forgetTalk } from './live.js'
 import { saveFile } from './saveFile.js'
 import { inkFileFor } from '../src/core/ink.js'
 import { parseSlides } from '../src/core/parseSlides.js'
+import { setDeckConfig } from '../src/core/editDeck.js'
+import { ID_RE } from '../src/extensions/manifest.js'
 import { EXAMPLES, fileNameFor, newTalk } from '../src/start/newTalk.js'
 
 const bytesOf = async blob => new Uint8Array(await blob.arrayBuffer())
@@ -69,6 +71,22 @@ function about({ source, folder }) {
 }
 const day = time => time ? new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' }) : ''
 
+// The look an address asks for: the theme gallery links to
+// editor.html?theme=…&palette=…&appearance=… (its **Use in the editor**).
+function askedLook() {
+  const query = new URLSearchParams(location.search)
+  const id = name => ID_RE.test(query.get(name) ?? '') ? query.get(name) : undefined
+  const theme = id('theme')
+  return theme && { theme, palette: id('palette'), appearance: ['light', 'dark'].includes(query.get('appearance')) ? query.get('appearance') : undefined }
+}
+const withLook = (source, look) => setDeckConfig(parseSlides(source), look)
+// Installs what is not here yet; a theme brings its own palette.
+async function fetchLook({ theme, palette }) {
+  const { installPackage } = await import('./api.js')
+  if (!registry().themes[theme]) await installPackage('theme', theme)
+  if (palette && !registry().palettes[palette]) await installPackage('palette', palette)
+}
+
 // The dialogs of the browser editor. What opens them stands in the bar above the
 // slides (App.jsx): `commands` gets decks, download, files, share, talk and polls.
 export function DeckMenu({ flush, commands }) {
@@ -118,10 +136,28 @@ export function DeckMenu({ flush, commands }) {
     event.preventDefault()
     const { title, text } = newTalk(Object.fromEntries(new FormData(event.currentTarget)), registry())
     const name = fileNameFor(title)
-    await open({ source: text, file: `${name}.md`, folder: name, files: {} }, false)
+    if (step.look) await fetchLook(step.look)
+    await open({ source: step.look ? withLook(text, step.look) : text, file: `${name}.md`, folder: name, files: {} }, false)
   })
   const back = guarded(async id => { setStep({ name: 'busy' }); await takeUp(id) })
   const remove = guarded(async id => { await drop(id); setStep({ name: 'choose' }) })
+  // The slides stay as they are; undoing it is choosing the look from before, under Design.
+  const dress = guarded(async look => {
+    setStep({ name: 'busy' })
+    await flush()
+    await fetchLook(look)
+    const { saveSource } = await import('./api.js')
+    const now = store.read()
+    await saveSource(withLook(now.source, look), now.hash)
+    await leave()
+    location.reload()
+  })
+  useEffect(() => {
+    const look = askedLook()
+    if (!look) return
+    history.replaceState(null, '', location.pathname)
+    setStep({ name: 'look', look })
+  }, [])
   const picked = event => { const list = [...event.currentTarget.files]; event.currentTarget.value = ''; chosen(list) }
   commands.current.decks = async () => { await flush(); setStep({ name: 'choose' }) }
   commands.current.download = save
@@ -159,6 +195,13 @@ export function DeckMenu({ flush, commands }) {
           <p class="section-title">Start from an example</p>
           <ul class="deck-list">{EXAMPLES.map(item => <li key={item.id}><button class="btn" title={item.description} onClick={() => example(item)}><span>{item.title}</span></button></li>)}</ul>
           <p class="hint-text deck-help"><a href="https://gh.tschieber.de/mdeck/" target="_blank" rel="noopener">Guides</a> · <a href="./_mdeck/write-slides.md" download="SKILL.md" title="Instructions with which an AI assistant writes slides for mdeck">Slide-writing skill for AI assistants</a></p>
+        </>}
+        {step.name === 'look' && <>
+          <p class="hint-text">Use the theme “{step.look.theme}”{step.look.palette && ` with the palette “${step.look.palette}”`} in “{about(store.read()).title}”, or start a new talk with it? Your slides keep their content.</p>
+          <div class="deck-choices">
+            <button class="btn is-primary" onClick={() => setStep({ name: 'new', look: step.look })}>New talk with it…</button>
+            <button class="btn" onClick={() => dress(step.look)}>Use it in the open talk</button>
+          </div>
         </>}
         {step.name === 'new' && <form class="new-deck" onSubmit={create}>
           <label class="hint-text">Title<input type="text" name="title" maxlength="200" autofocus placeholder="Our spring garden" /></label>

@@ -25,10 +25,15 @@ const dist = mkdtempSync(resolve(tmpdir(), 'mdeck-browser-editor-'))
 for (const mode of ['production', 'reader']) await build({ configFile: resolve(root, 'browser/vite.config.js'), mode, logLevel: 'error', build: { outDir: dist } })
 
 // A theme as the theme repository would have it.
-const repository = resolve(dist, 'repository/club')
-mkdirSync(repository, { recursive: true })
-writeFileSync(resolve(repository, 'extension.toml'), readFileSync(resolve(root, 'assets/extensions/themes/neue/extension.toml'), 'utf8').replace(/^id = .*$/m, 'id = "club"').replace(/^title = .*$/m, 'title = "Club"'))
-writeFileSync(resolve(repository, 'styles.css'), ':root { --club: yes; }\n')
+function repositoryTheme(id, title) {
+  const folder = resolve(dist, 'repository', id)
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(resolve(folder, 'extension.toml'), readFileSync(resolve(root, 'assets/extensions/themes/neue/extension.toml'), 'utf8').replace(/^id = .*$/m, `id = "${id}"`).replace(/^title = .*$/m, `title = "${title}"`))
+  writeFileSync(resolve(folder, 'styles.css'), `:root { --${id}: yes; }\n`)
+  return bundlePackage(folder)
+}
+// Has a page get this theme from the repository.
+const offer = (id, { bundle, sha256, text }) => `(() => { const real = window.fetch; window.fetch = (url, ...rest) => /catalogue\\.json$/.test(url) ? Promise.resolve(Response.json(${JSON.stringify({ schema: 2, themes: [{ id, title: id, version: bundle.version, author: 'A', palette: 'swiss', url: `themes/${id}.json`, sha256 }], palettes: [] })})) : url.endsWith(${JSON.stringify(`/${id}.json`)}) ? Promise.resolve(new Response(${JSON.stringify(text)})) : real(url, ...rest) })()`
 
 // Plain files only: no request but GET, and nothing outside /try/.
 const files = serveDirectory(dist)
@@ -409,8 +414,7 @@ try {
   await until(page, `JSON.parse(localStorage['mdeck-browser-deck']).source.includes('theme: ' + ${JSON.stringify(copied)}) && !!${slide} && !document.querySelector('.preview')?.textContent.includes('Unknown theme')`)
   assert.ok(Object.keys((await downloaded()).files).includes(`Übung/extensions/${copied}/extension.toml`))
   await picture(design, 'design-own.png')
-  const theme = bundlePackage(repository)
-  await design.evaluate(`(() => { const real = window.fetch; window.fetch = (url, ...rest) => /catalogue\\.json$/.test(url) ? Promise.resolve(Response.json(${JSON.stringify({ schema: 2, themes: [{ id: 'club', title: 'Club', version: theme.bundle.version, author: 'A', palette: 'swiss', url: 'themes/club.json', sha256: theme.sha256 }], palettes: [] })})) : /club\\.json$/.test(url) ? Promise.resolve(new Response(${JSON.stringify(theme.text)})) : real(url, ...rest) })()`)
+  await design.evaluate(offer('club', repositoryTheme('club', 'Club')))
   await design.evaluate(`${button('Show what you can install')}.click()`)
   await until(design, `!!${button('Install')}`)
   await design.evaluate(`${button('Install')}.click()`)
@@ -423,6 +427,20 @@ try {
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   await picture(design, 'design-installed.png')
   assert.ok(Object.keys((await downloaded()).files).includes('Übung/extensions/themes/club/extension.toml'), 'an installed theme goes along with the deck')
+
+  // From the theme gallery: a link with a theme, which is installed and used after a yes.
+  const asked = await browser.open(`${address}editor.html?theme=harbour&palette=lagoon&appearance=dark`)
+  await until(asked, `!!${button('Use it in the open talk')}`)
+  assert.equal(await asked.evaluate('location.search'), '', 'a reload does not ask again')
+  assert.ok(!await asked.evaluate("localStorage['mdeck-browser-deck'].includes('harbour')"), 'nothing changes before the yes')
+  await picture(asked, 'theme-asked.png')
+  await asked.evaluate(offer('harbour', repositoryTheme('harbour', 'Harbour')))
+  await asked.evaluate(`window.__before = true; ${button('Use it in the open talk')}.click()`)
+  await until(asked, `!window.__before && !!${slide} && getComputedStyle(${slide}.ownerDocument.documentElement).getPropertyValue('--harbour').trim() === 'yes'`)
+  assert.match(await asked.evaluate("JSON.parse(localStorage['mdeck-browser-deck']).source"), /^---\n[^]*theme: harbour\n[^]*?---/)
+  assert.match(await asked.evaluate("JSON.parse(localStorage['mdeck-browser-deck']).source"), /palette: lagoon\n/)
+  assert.match(await asked.evaluate("JSON.parse(localStorage['mdeck-browser-deck']).source"), /appearance: dark\n/)
+  await asked.close()
   await page.evaluate(`${labelled('Back to the slide')}.click()`)
   await design.close()
 
