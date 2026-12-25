@@ -287,6 +287,16 @@ try {
   await click(tool('Remove'))
   await until('The box is gone', () => !source().includes(':::note'))
 
+  // Every kind of question is under Poll.
+  await click("document.querySelector('.insert-tools [title^=\"Ask the audience\"]')")
+  await shows("[...document.querySelectorAll('.menu [role=menuitem]')].map(e => e.textContent).join() === 'Multiple choice,Scale,Number,Word cloud,Open question,Tap on a picture,Code to join'")
+  await picture('poll-menu.png')
+  await click(button('Scale'))
+  await file('<scale ')
+  await shows("document.querySelector('.object-panel[aria-label=\"Scale question\"]')")
+  await click(tool('Remove'))
+  await until('The scale is gone', () => !source().includes('<scale '))
+
   // Another layout keeps what is on the slide.
   await goTo(2)
   await click(layout('Split content'))
