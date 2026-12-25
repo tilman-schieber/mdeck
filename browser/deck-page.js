@@ -5,10 +5,6 @@ import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
 import { liveSession } from './live.js'
 import { relayed } from '../src/core/devPath.js'
-import { freezeParts, partsReady } from '../src/runtime/isolated/IsolatedPart.jsx'
-
-// Parts in frames of their own, for whoever draws or prints this page (slidePictures.js).
-const parts = window.mdeckParts = { ready: () => !document.querySelector('[data-part-waiting]') && partsReady(), freeze: freezeParts }
 
 start()
 async function start() {
@@ -52,10 +48,10 @@ async function startEmbedded() {
 
 // The browser's own dialog saves the PDF, one page per slide (deck-stage.js).
 async function print() {
-  const ready = () => document.querySelector('deck-stage')?.length > 0 && document.fonts.status === 'loaded' && [...document.images].every(image => image.complete) && parts.ready()
+  const ready = () => document.querySelector('deck-stage')?.length > 0 && document.fonts.status === 'loaded' && [...document.images].every(image => image.complete) && window.mdeckParts.ready()
   for (let tries = 0; tries < 200 && !ready(); tries++) await new Promise(done => setTimeout(done, 50))
   document.querySelector('deck-stage').printing = true
   await new Promise(done => setTimeout(done, 100))
-  await parts.freeze()
+  await window.mdeckParts.freeze()
   setTimeout(() => window.print(), 300)
 }

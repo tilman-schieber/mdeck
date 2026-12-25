@@ -184,12 +184,14 @@ try {
     await page.evaluate(`${button(answer)}.click()`)
     await until(page, "!window.__before && document.readyState === 'complete' && !!document.querySelector('.editor-topbar')")
   }
+  // What a component of the deck shows, which has a frame of its own.
+  const partSays = (words, css = '') => `mdeckParts.pictures(slide).then(([part]) => { const page = new DOMParser().parseFromString(part?.html ?? '', 'text/html'); return page.querySelector('.counter')?.textContent === ${JSON.stringify(words)} && part.css.includes(${JSON.stringify(css)}) })`
   await openZip(deckZip(), 'Open without its code')
   await until(page, `${slide}?.textContent.includes('Opened from a zip')`)
   const deck = await browser.open(address)
   const active = "document.querySelector('[data-deck-active]')"
   const go = id => deck.evaluate(`(() => { const stage = document.querySelector('deck-stage'); stage.goTo([...document.querySelectorAll('section[data-slide-id]:not([data-room-page])')].findIndex(s => s.dataset.slideId === ${JSON.stringify(id)})) })()`)
-  const shows = async (id, expression) => { await until(deck, "document.querySelector('deck-stage')?.length > 0"); await go(id); await until(deck, `(() => { const slide = ${active}; return slide?.dataset.slideId === ${JSON.stringify(id)} && !!(${expression}) })()`) }
+  const shows = async (id, expression) => { await until(deck, "document.querySelector('deck-stage')?.length > 0"); await go(id); await until(deck, `(async () => { const slide = ${active}; return slide?.dataset.slideId === ${JSON.stringify(id)} && !!await (${expression}) })()`) }
   await shows('widget', "slide.textContent.includes('not allowed to run')")
   await shows('layout', "slide.textContent.includes('Own layout') && !slide.querySelector('.own-banner')")
 
@@ -201,9 +203,11 @@ try {
   await shows('cite', "slide.querySelector('cite')?.textContent.includes('Doe, 2020') && slide.querySelector('.bibliography')?.textContent.includes('On Slides')")
   await picture(deck, 'references.png')
   await shows('drawing', "slide.querySelector('rect[id^=themed]')")
-  await shows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 4 times' && getComputedStyle(slide.querySelector('.counter')).outlineColor === 'rgb(1, 2, 3)'")
-  await deck.evaluate(`${active}.querySelector('.counter').click()`)
-  await shows('widget', "slide.querySelector('.counter').textContent === 'Clicks: 5 times'")
+  await shows('widget', partSays('Clicks: 4 times', 'outline: 3px solid rgb(1, 2, 3)'))
+  assert.equal(await deck.evaluate(`${active}.querySelector('.isolated-part iframe').contentDocument`), null, 'the code of a deck has a page without this one\'s storage')
+  await deck.click(`${active}.querySelector('.isolated-part iframe')`)
+  await shows('widget', partSays('Clicks: 5 times'))
+  assert.equal(await deck.evaluate("new Promise(done => document.head.append(Object.assign(document.createElement('script'), { src: 'lib/words.js', onload: () => done('ran'), onerror: () => done('refused') })))"), 'refused', 'a file of the deck is no script of this site')
   await shows('layout', "slide.querySelector('.own-banner')?.textContent.includes('Own layout')")
   await shows('more-slide-1', "slide.querySelector('img[src*=dot]')?.naturalWidth === 1")
 
@@ -345,7 +349,7 @@ try {
   await page.evaluate(`${button('Delete hello.txt')}.click()`)
   await until(page, `/Deleted hello/.test(document.querySelector('.files-form').textContent) && !${labelled('Delete hello.txt')}`)
   await deck.reload()
-  await shows('widget', "slide.querySelector('.counter')?.textContent === 'Clicks: 7 times'")
+  await shows('widget', partSays('Clicks: 7 times'))
   await shows('data', "slide.textContent.includes('9.4')")
 
   // A second language, translated here, and back.

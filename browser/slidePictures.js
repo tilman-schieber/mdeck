@@ -23,7 +23,7 @@ export async function withSlides(options, use, { appearance = '', extraPages = f
     await new Promise(done => { frame.onload = done; document.body.append(frame) })
     const page = frame.contentWindow
     const stage = () => page.document.querySelector('deck-stage')
-    const ready = () => stage()?.length > 0 && page.document.fonts.status === 'loaded' && [...page.document.images].every(image => image.complete) && page.mdeckParts.ready()
+    const ready = () => stage()?.length > 0 && page.document.fonts.status === 'loaded' && [...page.document.images].every(image => image.complete) && page.mdeckParts?.ready()
     for (let tries = 0; tries < 600 && !ready(); tries++) await pause(50)
     if (!(stage()?.length > 0)) throw new Error(page.document.body.innerText.trim().slice(0, 300) || 'The slides did not open')
     const width = stage().designWidth, height = stage().designHeight

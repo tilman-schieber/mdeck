@@ -12,8 +12,6 @@ import { deckRoot } from './paths.js'
 import { files, existsSync } from './node/fs.js'
 import { resolve, dirname } from './node/path.js'
 import { fileUrl, PACKAGES } from './store.js'
-import { IsolatedPart } from '../src/runtime/isolated/IsolatedPart.jsx'
-import { IsolatedLayout } from '../src/runtime/isolated/IsolatedLayout.jsx'
 import { importsOf } from '../src/runtime/isolated/partBundle.js'
 
 // Only a file for readers holds its deck itself (readerFile.js).
@@ -21,6 +19,10 @@ const ALONE = !!document.getElementById('mdeck-deck')
 
 let transform = null
 let host = {}
+// The frames (IsolatedPart.jsx, IsolatedLayout.jsx), given by host.js too: they
+// need the layouts, which need this file.
+let frames = {}
+export function provideFrames(given) { frames = given }
 const modules = new Map()
 
 export async function prepareCode() {
@@ -172,7 +174,7 @@ function DeckPart({ file, styles, props }) {
   useEffect(() => { let gone = false; bundled(file, styles).then(value => { if (!gone) setPart(value) }, error => { if (!gone) setPart({ problem: error.message }) }); return () => { gone = true } }, [file])
   if (!part) return <div data-part-waiting />
   if (part.problem) return <Problem file={file} message={part.problem} />
-  return <IsolatedPart {...part} props={props} title={file.split('/').pop().replace(/\.jsx$/, '')} />
+  return <frames.IsolatedPart {...part} props={props} title={file.split('/').pop().replace(/\.jsx$/, '')} />
 }
 
 const Problem = ({ file, message }) => <div class="dataview-problem" role="alert"><strong>{file.slice(deckRoot.length + 1)}</strong><ul><li>{message}</li></ul></div>
@@ -184,7 +186,7 @@ export function deckComponent(file, { styles = [], otherwise = null, layout = fa
   const loadPart = () => bundled(file, styles)
   return function DeckCode(props) {
     if (!deck.trusted) return otherwise ? h(otherwise, props) : <Problem file={file} message="This part is code that came with the deck. It was not allowed to run when the deck was opened." />
-    if (!ALONE) return layout ? <IsolatedLayout {...props} load={loadPart} name={file.slice(deckRoot.length + 1)} /> : <DeckPart file={file} styles={styles} props={props} />
+    if (!ALONE) return layout ? <frames.IsolatedLayout {...props} load={loadPart} name={file.slice(deckRoot.length + 1)} /> : <DeckPart file={file} styles={styles} props={props} />
     let Component
     try {
       if (!existsSync(file)) throw new Error('The file was not found')
