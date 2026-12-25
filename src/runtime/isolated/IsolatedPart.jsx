@@ -118,8 +118,6 @@ export function IsolatedPart({ bundle, entry, styles = [], props = {}, title = '
   const [watched, setWatched] = useState([])
   const [problem, setProblem] = useState(null)
   const page = useRef(null)
-  // On the canvas of the editor a click selects the part, as it does any other.
-  const canvas = new URLSearchParams(location.search).get('canvas') === '1'
   page.current ??= pageFor(currentLook())
   const propsText = JSON.stringify(props)
   const latest = useRef(props)
@@ -196,7 +194,7 @@ export function IsolatedPart({ bundle, entry, styles = [], props = {}, title = '
   const marks = steps.map(({ step, drawing }, i) => h(drawing ? 'g' : 'span', { key: i, 'data-step': step }))
   return <div ref={wrapper} class="isolated-part" style={{ width: '100%', position: 'relative' }}>
     {problem && <div class="dataview-problem" role="alert"><strong>{title}</strong><ul><li>{problem}</li></ul></div>}
-    <iframe ref={frame} title={title} sandbox="allow-scripts" srcdoc={page.current} scrolling="no" style={{ display: problem ? 'none' : 'block', width: '100%', height: `${height}px`, border: 0, background: 'transparent', colorScheme: 'normal', pointerEvents: canvas ? 'none' : undefined }} />
+    <iframe ref={frame} title={title} sandbox="allow-scripts" srcdoc={page.current} scrolling="no" style={{ display: problem ? 'none' : 'block', width: '100%', height: `${height}px`, border: 0, background: 'transparent', colorScheme: 'normal' }} />
     <div ref={markers} hidden>
       {drawings ? <svg>{marks}</svg> : marks}
       {controls.map(({ label, icon, pressed, disabled }, i) => <button key={i} type="button" tabIndex={-1} data-presenter-control={label} data-presenter-icon={icon || undefined} aria-pressed={pressed} disabled={disabled} onClick={() => post.current({ press: i })} />)}

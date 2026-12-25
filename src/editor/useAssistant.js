@@ -1,0 +1,205 @@
+// What the editor knows of the AI: the saved connections, the request that is
+// running, and the changes it proposed, until the person has decided on them
+// (src/ai/review.js). Nothing here changes the talk but `accept`.
+import { useEffect, useReducer, useRef, useState } from 'preact/hooks'
+import { Review } from '../ai/review.js'
+import { requestChanges, requestOther, tryModel } from '../ai/request.js'
+import { pickModel, workOf } from '../ai/models.js'
+import { loadConnections, loadModels, loadParts, removeConnection, saveConnection, savePart, sendRequest } from '../ai/client.js'
+import { singlePart } from '../runtime/isolated/partBundle.js'
+import { saveExtension } from './api.js'
+import { createFitCheck } from './fitCheck.js'
+
+const LAST = 'mdeck-editor-ai'
+const lastUsed = () => { try { return localStorage.getItem(LAST) } catch { return null } }
+const STOPS = {
+  cut: 'The answer was longer than the model may write, so it stops in the middle. What came until then is below.',
+  broken: 'The answer broke off. What came until then is below.',
+  declined: 'The model declined this request.',
+}
+
+/**
+ * `select(index)` shows a slide, `addLayouts(registry, ids)` takes in layouts
+ * that were saved. `active`: whether the person sees the changes just now.
+ */
+export function useAssistant({ state, stateRef, edit, select, addLayouts, overrides, active }) {
+  const [, redraw] = useReducer(count => count + 1, 0)
+  const [connections, setConnections] = useState(null)
+  const [used, setUsed] = useState(lastUsed)
+  const [models, setModels] = useState({}) // connection id → { list } or { error }
+  const [run, setRun] = useState(null) // { step, … } while a request is running
+  const [said, setSaid] = useState(null) // { text, error } after it
+  const [shownId, setShownId] = useState(null)
+  const [look, setLook] = useState('after')
+  const own = useRef(null)
+  own.current ??= { review: null, bundles: new Map(), saved: new Set(), stop: null, fit: null }
+  const { bundles } = own.current
+
+  const { review } = own.current
+  if (review && state.deck) { review.manifests = state.manifests; review.follow(state.deck) }
+
+  // ─── Connections ────────────────────────────────────────────────────────
+  const connection = connections?.find(({ id }) => id === used) ?? connections?.[0] ?? null
+  const known = connection && models[connection.id]
+  const use = id => { setUsed(id); try { localStorage.setItem(LAST, id) } catch {} }
+  const askModels = async id => {
+    setModels(now => ({ ...now, [id]: null }))
+    try { const list = await loadModels(id); setModels(now => ({ ...now, [id]: { list } })); return list } catch (error) { setModels(now => ({ ...now, [id]: { error: error.message } })); throw error }
+  }
+  const put = saved => { setConnections(list => list.some(({ id }) => id === saved.id) ? list.map(other => other.id === saved.id ? saved : other) : [...list, saved]); return saved }
+  const connect = {
+    list: connections, current: connection, models: known?.list ?? null, error: known?.error ?? null, use,
+    retry: () => askModels(connection.id).catch(() => {}),
+    // Saved first, then asked for its models, which shows whether it works.
+    save: async (given, onSaved = () => {}) => { const saved = put(await saveConnection(given)); onSaved(saved); use(saved.id); await askModels(saved.id); return saved },
+    remove: async id => { await removeConnection(id); setConnections(list => list.filter(other => other.id !== id)) },
+    choose: async (role, model) => put(await saveConnection({ id: connection.id, models: { [role]: model } })),
+  }
+  useEffect(() => { if (active && !connections) loadConnections().then(setConnections, error => { setConnections([]); setSaid({ text: error.message, error: true }) }) }, [active])
+  useEffect(() => { if (active && connection && !(connection.id in models)) askModels(connection.id).catch(() => {}) }, [active, connection?.id])
+
+  // ─── What a change looks like ───────────────────────────────────────────
+  const tagOf = item => (item.updates ?? item.change.name).toLowerCase()
+  const withItem = item => ({
+    ...overrides,
+    ...(item.layout ? { layouts: { ...overrides.layouts, [item.layout.id]: item.layout } } : {}),
+    ...(bundles.has(item.id) ? { parts: { [tagOf(item)]: { name: item.change.name, ...bundles.get(item.id) } } } : {}),
+  })
+  const fits = async item => {
+    const { review, fit } = own.current
+    if (item.kind === 'interactive') try { bundles.set(item.id, await singlePart(item.change.name, item.change.code)) } catch (error) { item.problems.push(error.message); return [] }
+    redraw()
+    if (!['slide', 'new', 'layout', 'interactive'].includes(item.kind) || review.state(item) !== 'open') return []
+    const { deck } = stateRef.current
+    const { width = 1920, height = 1080 } = deck.deckConfig
+    if (fit?.size !== `${width}x${height}`) { fit?.stop(); own.current.fit = Object.assign(createFitCheck({ width, height }), { size: `${width}x${height}` }) }
+    const { source, index } = review.preview(deck, [item])
+    const { problems, failure } = await own.current.fit.check({ source, index, overrides: withItem(item), tag: item.kind === 'interactive' ? tagOf(item) : null })
+    if (failure) { item.problems.push(`It cannot be drawn: ${failure}`); return [] }
+    const before = review.slideOf(item)
+    if (!problems.length || item.key === null || before < 0) return problems
+    // What did not fit before is not the change's doing.
+    const old = await own.current.fit.check({ source: deck.source, index: before, overrides })
+    const kinds = new Set(old.problems.map(problem => problem.replace(/\d+/g, '')))
+    return problems.filter(problem => !kinds.has(problem.replace(/\d+/g, '')))
+  }
+  useEffect(() => () => { own.current.fit?.stop(); own.current.stop?.abort() }, [])
+
+  // ─── Going through them ─────────────────────────────────────────────────
+  const items = review?.items.filter(item => review.state(item) !== 'replaced') ?? []
+  const open = review?.open() ?? []
+  // The slide in the talk that a change belongs to; a new one, to the one before it.
+  const homeOf = item => { const at = own.current.review.slideOf(item); return item.key === null && at > 0 && !own.current.review.keys.includes(item.newKey) ? at - 1 : at }
+  const found = items.find(({ id }) => id === shownId) ?? null
+  const shown = found && review.state(found) === 'open' ? found : null
+  const show = item => { setShownId(item?.id ?? null); setLook('after'); if (item && homeOf(item) >= 0) select(homeOf(item)) }
+  useEffect(() => {
+    if (!active || (shown && homeOf(shown) === state.selectedIndex)) return
+    setShownId(open.find(item => homeOf(item) === state.selectedIndex)?.id ?? null)
+    setLook('after')
+  }, [state.selectedIndex, active])
+
+  // The first change is shown at once, and a new version in the place of the one before it.
+  const seeing = useRef(null)
+  seeing.current = shownId
+  const arrived = item => {
+    const { review } = own.current
+    const before = review.items.find(({ id }) => id === seeing.current)
+    if (review.state(item) === 'open' && (!before || review.replaced.get(before.id) === item.id)) { seeing.current = item.id; show(item) }
+    redraw()
+  }
+
+  // ─── Requests ───────────────────────────────────────────────────────────
+  const picked = (task, text) => { const role = workOf(task, text); return { role, ...(connection && known?.list ? pickModel(connection, known.list, role) : {}) } }
+
+  // Runs `work` with what every request needs, and says how it ended.
+  async function request(task, text, work) {
+    const { model } = picked(task, text)
+    if (!model || own.current.stop) return
+    const stop = own.current.stop = new AbortController()
+    const { signal } = stop
+    setSaid(null)
+    const step = now => setRun({ ...now, model: model.id })
+    step({ step: 'start' })
+    try {
+      let form = connection.kind === 'anthropic' ? 'schema' : connection.learned?.[model.id]?.form
+      if (!form || form === 'none') {
+        step({ step: 'try' })
+        form = await tryModel(sendRequest, { connection, model, signal })
+        put(await saveConnection({ id: connection.id, learned: { [model.id]: { ...connection.learned?.[model.id], form: form ?? 'none' } } }))
+        if (!form) throw new Error(`${model.id} does not give back changes in a form that mdeck can use. Choose another model.`)
+      }
+      const parts = await loadParts()
+      const { deck, manifests } = stateRef.current
+      const review = own.current.review ??= new Review(deck, { manifests })
+      review.follow(deck)
+      review.parts = Object.keys(parts)
+      const { message, stop: end, count, model: served } = await work({ review, deck, manifests, connection, model, form, parts, signal, fits, onItem: arrived, onStep: step })
+      const note = STOPS[end]
+      setSaid({ text: [message, note].filter(Boolean).join(' ') || (count ? null : 'There is nothing to change.'), error: !!note, model: served ?? model.id })
+    } catch (error) {
+      setSaid(signal.aborted || error.code === 'stopped' ? { text: 'Stopped. What had come until then is below.' } : { text: error.message, error: true })
+    }
+    own.current.stop = null
+    setRun(null)
+    redraw()
+  }
+  const ask = ({ task, text, scope, notes, selected }) => request(task, text, async given => {
+    const result = await requestChanges(sendRequest, { ...given, task, text, scope, notes, selected, at: given.deck.slides.length ? stateRef.current.selectedIndex : null })
+    return { ...result, count: result.items.length }
+  })
+  const other = (item, wish) => request(item.kind === 'text' ? 'spelling' : item.kind, wish, async given => {
+    given.onStep({ step: 'other' })
+    const result = await requestOther(sendRequest, { ...given, item, wish })
+    return { ...result, count: result.item ? 1 : 0 }
+  })
+
+  // ─── Deciding ───────────────────────────────────────────────────────────
+  const goOn = from => {
+    const { review } = own.current
+    const left = review.open(), at = review.items.indexOf(from)
+    show(left.find(item => review.items.indexOf(item) > at) ?? left[0] ?? null)
+  }
+  const accept = async chosen => {
+    const { review, saved } = own.current
+    const wanted = chosen.filter(item => review.state(item) === 'open')
+    if (!wanted.length) return
+    try {
+      // Their files first: the slides need them.
+      let registry = null
+      const layouts = []
+      for (const item of wanted) if (!saved.has(item.id)) {
+        for (const { component, layout, text } of review.filesOf(item)) {
+          if (component) { await savePart(component, text, { replaces: !!item.updates }); review.parts = [...new Set([...review.parts, component])] }
+          if (layout) { registry = await saveExtension('layout', layout, { 'extension.toml': text }); layouts.push(layout) }
+        }
+        saved.add(item.id)
+      }
+      if (registry) addLayouts(registry, layouts)
+    } catch (error) { setSaid({ text: error.message, error: true }); return }
+    // All in one edit, so that one undo takes them back.
+    const { deck, selectedIndex } = stateRef.current
+    review.follow(deck)
+    const here = review.keys[selectedIndex]
+    const { source, index, done } = review.accept(deck, wanted)
+    const stay = review.keys.indexOf(here)
+    edit(() => ({ source, index: wanted.length > 1 && stay >= 0 ? stay : index }))
+    if (done.length) goOn(done.at(-1))
+    redraw()
+  }
+  const reject = chosen => { own.current.review.reject(chosen); goOn(chosen.at(-1)); redraw() }
+  // Of several layouts for one slide the person picks one.
+  const alternatives = open.filter(item => item.group && open.some(other => other !== item && other.group === item.group))
+  const atOnce = open.filter(item => !alternatives.includes(item))
+
+  const proposal = shown && active ? { ...review.preview(state.deck, [shown]), overrides: withItem(shown) } : null
+  return {
+    connect, run, said, ask, other, picked, stop: () => own.current.stop?.abort(),
+    items, open, atOnce, alternatives, stateOf: item => review.state(item), slideOf: item => review.slideOf(item),
+    shown, show, look, setLook, proposal, accept, reject,
+    reopen: item => { review.reopen(item); show(item); redraw() },
+    clear: () => { own.current.review = null; setShownId(null); setSaid(null); redraw() },
+    // For the slide list: how many changes wait on each slide, and where new ones would stand.
+    marks: { changed: new Map(open.filter(item => item.key !== null).map(item => [review.slideOf(item), item])), added: open.filter(item => item.key === null).map(item => ({ item, at: review.slideOf(item) })) },
+  }
+}

@@ -34,6 +34,8 @@ export function cleanAddress(value) {
 }
 
 const words = (value, limit) => String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, limit)
+// Browsers have randomUUID only on https and localhost.
+const randomId = () => globalThis.crypto.randomUUID?.() ?? Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 const MODEL_ROLES = ['quick', 'strong']
 
 /**
@@ -41,7 +43,7 @@ const MODEL_ROLES = ['quick', 'strong']
  * before. A key belongs to its address: at another address it is dropped, so
  * nothing that can change a connection can have its key sent elsewhere.
  */
-export function savedConnection(given, before = null, { newId = () => globalThis.crypto.randomUUID() } = {}) {
+export function savedConnection(given, before = null, { newId = randomId } = {}) {
   const preset = presetOf(given.preset ?? before?.preset)
   const kind = given.kind ?? before?.kind ?? preset?.kind ?? 'openai'
   if (!KINDS.has(kind)) fail('This kind of connection is not known')

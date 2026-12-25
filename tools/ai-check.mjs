@@ -1,0 +1,269 @@
+// Has an AI propose changes in the editor and decides on them, in a real
+// Chrome: in `mdeck edit` and in the browser-only editor, at the same time. The
+// AI is a stand-in on this computer that speaks OpenAI's format, so the check
+// needs no key and costs nothing.
+//   npm run test:ai [-- screenshot-folder]
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { dirname, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+import { launchChrome, serveDirectory } from '../src/build/chrome.js'
+import { zipOf } from '../src/core/deckFiles.js'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const pictures = process.argv[2] && resolve(process.argv[2])
+if (pictures) mkdirSync(pictures, { recursive: true })
+const KEY = 'sk-stand-in-7'
+
+const deck = `---
+theme: neue
+---
+
+---
+:::meta
+layout: title
+:::
+# The garden
+
+---
+# What we learned
+
+- Tomatos need sun
+- Beans grow fast
+- Tools go mising
+
+---
+# Last
+`
+
+// ─── The stand-in ─────────────────────────────────────────────────────────
+
+const COUNTER = `import { useShared } from 'mdeck/component'
+export default function BedPlanner({ start = '3' }) {
+  const [beds, setBeds] = useShared('beds', Number(start))
+  let secrets = 'nothing'
+  try { secrets = Object.keys(localStorage).join() } catch {}
+  return <div style={{ color: 'var(--ink)', fontSize: '40px' }}>
+    <button class="more" style={{ width: '100%', height: '120px', fontSize: '40px' }} onClick={() => setBeds(n => n + 1)}>{beds} beds feed {beds * 2} people</button>
+    <p class="found">Found: {secrets}</p>
+  </div>
+}
+`
+const list = count => Array.from({ length: count }, (_, i) => `- Point ${i + 1} of what one has to know about beans`).join('\n')
+function answerTo(question) {
+  if (question.includes('Our gardn')) return { message: '', changes: [{ kind: 'text', slide: 1, find: 'gardn', replace: 'garden', why: 'Spelling' }] }
+  if (question.includes('You proposed this change')) return { message: '', changes: [{ kind: 'new', after: 2, source: '# Beans, shorter\n\n- They climb\n', why: 'Shorter' }] }
+  if (question.includes('Correct every mistake')) return { message: 'Two words were wrong.', changes: [
+    { kind: 'text', slide: 2, find: 'Tomatos', replace: 'Tomatoes', why: 'Spelling' }, { kind: 'text', slide: 2, find: 'mising', replace: 'missing', why: 'Spelling' }] }
+  if (question.includes('three other arrangements')) return { message: '', changes: [
+    { kind: 'layout', slide: 2, title: 'Two columns', source: ':::meta\nlayout: split\n:::\n# What we learned\n\n:::slot left\n- Tomatoes need sun\n- Beans grow fast\n:::\n\n:::slot right\n- Tools go missing\n:::\n', areas: [], why: 'Side by side' },
+    { kind: 'layout', slide: 2, title: 'Heading aside', source: '# What we learned\n\n- Tomatoes need sun\n- Beans grow fast\n- Tools go missing\n', why: 'Room for the points', areas: [
+      { kind: 'title', name: '', x: 6, y: 12, width: 34, height: 40, align: 'left', valign: 'top', size: 100, background: 'none', text: '' },
+      { kind: 'text', name: '', x: 46, y: 12, width: 48, height: 76, align: 'left', valign: 'top', size: 100, background: 'none', text: '' }] }] }
+  if (question.includes('interactive part as the person describes')) return { message: 'Try the button.', changes: [{ kind: 'interactive', name: 'BedPlanner', code: COUNTER, slide: 0, after: 3, source: '# How many beds?\n\n<bedplanner start="3" />\n', why: 'To try out' }] }
+  // Far too long for one slide at first, then as it should be.
+  if (question.includes('could not be used')) return { message: '', changes: [{ kind: 'new', after: 2, source: '# Beans\n\n- They climb\n- They feed the soil\n', why: 'About beans' }] }
+  return { message: 'A slide about beans.', changes: [{ kind: 'new', after: 2, source: `# Beans\n\n${list(24)}\n`, why: 'About beans' }] }
+}
+// What was asked, by which of the two editors.
+const asked = { edit: [], browser: [] }
+const service = createServer(async (request, response) => {
+  // Only a page of the web asks first whether it may.
+  response.setHeader('Access-Control-Allow-Origin', request.headers.origin ?? '*')
+  response.setHeader('Access-Control-Allow-Headers', 'authorization, content-type')
+  if (request.method === 'OPTIONS') return response.end()
+  if (request.headers.authorization !== `Bearer ${KEY}`) { response.writeHead(401, { 'Content-Type': 'application/json' }); return response.end('{"error":{"message":"Wrong key"}}') }
+  const [, who, path] = /^\/(edit|browser)\/v1\/(.*)$/.exec(request.url) ?? []
+  if (path === 'models') { response.setHeader('Content-Type', 'application/json'); return response.end(JSON.stringify({ data: ['gpt-5.2', 'gpt-5-mini', 'text-embedding-3-small'].map(id => ({ id, object: 'model' })) })) }
+  let body = ''
+  for await (const piece of request) body += piece
+  const { model, messages } = JSON.parse(body)
+  const question = messages.at(-1).content
+  asked[who].push({ model, question, origin: request.headers.origin ?? null })
+  const text = JSON.stringify(answerTo(question))
+  response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+  for (let at = 0; at < text.length; at += 200) { response.write(`data: ${JSON.stringify({ model, choices: [{ delta: { content: text.slice(at, at + 200) } }] })}\n\n`); await delay(5) }
+  response.end(`data: ${JSON.stringify({ model, choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`)
+})
+const portOf = async server => { await new Promise(done => server.listen(0, '127.0.0.1', done)); return server.address().port }
+const serviceAddress = `http://127.0.0.1:${await portOf(service)}`
+
+// ─── What a person does, the same in both ─────────────────────────────────
+
+async function check(name, page, { address, source, files, secrets }) {
+  // Chrome does not tell a frame of its own process of a sharper screen: those at the scale there is.
+  const picture = async (what, scale = 2) => { if (pictures) writeFileSync(resolve(pictures, `${name}-${what}.png`), await page.screenshot({ width: 1440, height: 860, scale })) }
+  const until = async (what, met) => {
+    for (const end = Date.now() + 25000; Date.now() < end;) { if (await met()) return; await delay(50) }
+    await picture('failed')
+    throw new Error(`${name}: ${what} did not happen. The slides:\n${await source()}\nThe panel:\n${await page.evaluate("document.querySelector('.editor-panel')?.innerText")}`)
+  }
+  const shows = expression => until(expression, () => page.evaluate(`(() => { try { return !!(${expression}) } catch { return false } })()`))
+  const button = (words, within = 'document') => `[...${within}.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(words)} && b.offsetParent && !b.disabled)`
+  const press = async (words, within) => { await shows(button(words, within)); await page.evaluate(`${button(words, within)}.click()`) }
+  const type = async (selector, text) => { await shows(`document.querySelector(${JSON.stringify(selector)})`); await page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`); await delay(30) }
+  const cards = "[...document.querySelectorAll('.ai-change')]"
+  const panel = "document.querySelector('.editor-panel')"
+  const proposed = "document.querySelector('.proposal-slide:not([hidden]) iframe')?.contentDocument?.querySelector('[data-deck-active]')"
+  const slide = "document.querySelector('.preview iframe[title=\"Slide preview\"]')?.contentDocument?.querySelector('[data-deck-active]')"
+  const has = (...texts) => until(`The slides with ${JSON.stringify(texts)}`, async () => { const text = await source(); return texts.every(part => text.includes(part)) })
+
+  // A first connection; a wrong key is said at once, and never shown again.
+  await shows(`${slide}?.textContent.includes('The garden')`)
+  await page.evaluate("document.querySelector('[aria-label=\"Ask AI\"]').click()")
+  await press('Another service', panel)
+  await type('[name=address]', `${serviceAddress}/${name}/v1/`)
+  await type('[name=key]', 'sk-wrong')
+  await picture('connect')
+  await press('Connect', panel)
+  await shows(`${panel}.querySelector('[role=alert]')`)
+  await type('[name=key]', KEY)
+  await press('Connect', panel)
+  await shows("document.querySelector('.ai-model select[aria-label=Model]')?.selectedOptions[0].textContent === 'Automatic: gpt-5.2'")
+  assert.ok(!(await page.evaluate('document.documentElement.outerHTML')).includes(KEY), 'the page does not show the key')
+
+  // Spelling: one change for each word, by the quick model. One is accepted, one is not.
+  await page.evaluate(`document.querySelectorAll('.outline-item')[1].click()`)
+  await press('Fix spelling')
+  await shows(`${cards}.length === 2 && ${button('Accept all')}`)
+  assert.equal(asked[name].at(-1).model, 'gpt-5-mini', 'small work goes to the quick model')
+  await shows(`${proposed}?.textContent.includes('Tomatoes need sun')`)
+  await shows("document.querySelector('.proposal-slide iframe').contentWindow.CSS.highlights.get('mdeck-new')?.size === 1")
+  assert.ok((await source()).includes('Tomatos'), 'nothing changes before it is accepted')
+  await picture('spelling')
+  await press('Before')
+  await shows(`!${proposed} && ${slide}.textContent.includes('Tomatos')`)
+  await press('Accept', `${cards}[0]`)
+  await has('Tomatoes need sun', 'go mising')
+  await shows(`${proposed}?.textContent.includes('go missing')`)
+  await press('Reject', `${cards}[0]`)
+  await shows(`!document.querySelector('.proposal') && ${panel}.textContent.includes('All decided')`)
+  await press('Bring back')
+  await press('Accept', "document.querySelector('.ai-changes')")
+  await has('go missing')
+
+  // Undo takes an accepted change back, which can then be accepted again.
+  await page.evaluate("document.querySelector('[aria-label=Undo]').click()")
+  await shows(`${button('Accept', "document.querySelector('.ai-changes')")}`)
+  await press('Accept', "document.querySelector('.ai-changes')")
+  await has('go missing')
+
+  // Layouts: one of several, one of them new with its file.
+  await press('Other layouts')
+  await shows(`${panel}.textContent.includes('Pick one of the layouts for slide 2')`)
+  await page.evaluate(`${cards}.find(card => card.textContent.includes('Heading aside')).querySelector('.ai-change-name').click()`)
+  await shows(`${proposed}?.querySelectorAll('.slide-area').length === 2`)
+  await picture('layout')
+  await press('Accept', `${cards}.find(card => card.textContent.includes('Heading aside'))`)
+  await has('layout: heading-aside')
+  await shows(`${slide}?.querySelectorAll('.slide-area').length === 2`)
+  await until('The file of the layout', async () => (await files())['extensions/heading-aside/extension.toml']?.includes('title'))
+
+  // A new slide that did not fit goes back once; then another version of it.
+  await type('.ai-request textarea', 'A slide about beans')
+  await press('Ask', "document.querySelector('.ai-request')")
+  await shows(`${proposed}?.textContent.includes('They feed the soil')`)
+  assert.match(asked[name].at(-1).question, /taller than its place|cut off/, 'what does not fit goes back to the AI')
+  await shows("document.querySelector('.slide-proposed')?.textContent.includes('Beans')")
+  await shows(`${panel}.textContent.includes('Check the facts')`)
+  await picture('new')
+  await press('Change it…')
+  await type('.ai-change form input', 'shorter')
+  await press('Ask', "document.querySelector('.ai-change form')")
+  await shows(`${proposed}?.textContent.includes('Beans, shorter')`)
+  await press('Accept', "document.querySelector('.ai-changes')")
+  await has('# Beans, shorter')
+
+  // An interactive part, in a frame that knows nothing of this page until it is accepted.
+  await press('Interactive part')
+  await type('.ai-request textarea', 'How many beds feed how many people')
+  await press('Ask', "document.querySelector('.ai-request')")
+  await shows(`${proposed}?.querySelector('.isolated-part iframe')?.offsetHeight > 100`)
+  assert.equal(await page.evaluate(`${proposed}.querySelector('.isolated-part iframe').contentDocument`), null, 'the code of a proposal has a page of its own')
+  assert.ok(!Object.keys(await files()).some(file => file.startsWith('components/')), 'its file is only written once it is accepted')
+  await shows(`${button('Accept', "document.querySelector('.ai-changes')")} && !${button('Stop')}`)
+  await picture('interactive', 1)
+  await press('Accept', "document.querySelector('.ai-changes')")
+  await has('<bedplanner start="3" />')
+  await until('The file of the part', async () => (await files())['components/BedPlanner.jsx']?.includes('useShared'))
+  await shows(name === 'edit' ? `${slide}?.querySelector('.more')?.textContent === '3 beds feed 6 people'` : `${slide}?.querySelector('.isolated-part iframe')?.offsetHeight > 100`)
+  await picture('accepted', 1)
+
+  // The key is where the person was told, and in no file of the talk.
+  assert.ok((await secrets()).includes(KEY), 'the key is kept')
+  assert.ok(!JSON.stringify(await files()).includes(KEY), 'the key is in no file of the talk')
+  // In a narrow window the slide stays beside the changes.
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 900, height: 700, deviceScaleFactor: 1, mobile: false })
+  await shows("document.querySelector('.is-narrow.is-closed')")
+  await page.evaluate("document.querySelector('[aria-label^=\"Ask AI\"]').click()")
+  await shows("document.querySelector('.is-reviewing') && !document.querySelector('.slide-list').offsetParent")
+}
+
+// ─── Where they do it ─────────────────────────────────────────────────────
+
+const folder = mkdtempSync(resolve(tmpdir(), 'mdeck-ai-'))
+const read = dir => name => { const file = resolve(dir, name); return existsSync(file) ? readFileSync(file, 'utf8') : undefined }
+
+async function inEdit(browser) {
+  const talk = resolve(folder, 'talk'), home = resolve(folder, 'home')
+  mkdirSync(talk); mkdirSync(home)
+  writeFileSync(resolve(talk, 'slides.md'), deck)
+  const probe = createServer(), port = await portOf(probe)
+  await new Promise(done => probe.close(done))
+  const editor = spawn(process.execPath, [resolve(root, 'bin/mdeck.js'), 'edit', resolve(talk, 'slides.md'), '--port', String(port), '--no-open'], { cwd: talk, env: { ...process.env, MDECK_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
+  let log = ''
+  for (const stream of [editor.stdout, editor.stderr]) stream.on('data', data => { log += data })
+  try {
+    const address = `http://127.0.0.1:${port}/editor.html`
+    for (let i = 0; !await fetch(address).then(response => response.ok, () => false); i++) { if (i > 150) throw new Error(`mdeck edit did not start:\n${log}`); await delay(200) }
+    const page = await browser.open(address)
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false })
+    const file = read(talk)
+    await check('edit', page, { address, source: async () => file('slides.md'),
+      files: async () => Object.fromEntries(['components/BedPlanner.jsx', 'extensions/heading-aside/extension.toml'].flatMap(path => file(path) === undefined ? [] : [[path, file(path)]])),
+      secrets: async () => read(home)('ai-connections.json') ?? '' })
+  } finally { editor.kill() }
+}
+
+async function inBrowser(browser) {
+  const dist = resolve(folder, 'dist')
+  await build({ configFile: resolve(root, 'browser/vite.config.js'), mode: 'production', logLevel: 'error', build: { outDir: dist } })
+  const files = serveDirectory(dist)
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://localhost')
+    request.url = url.pathname.replace(/\/$/, '/index.html') + url.search
+    files.emit('request', request, response)
+  })
+  const address = `http://127.0.0.1:${await portOf(server)}/`
+  try {
+    const page = await browser.open(`${address}editor.html`)
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false })
+    await page.waitFor("!!document.querySelector('.talk-menu') && !!document.querySelector('input.deck-file')")
+    const zip = Buffer.from(zipOf({ 'talk/slides.md': new TextEncoder().encode(deck) })).toString('base64')
+    await page.evaluate(`(() => { window.__before = true; const bytes = Uint8Array.from(atob(${JSON.stringify(zip)}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'talk.zip')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.waitFor("!window.__before && !!document.querySelector('.editor-topbar')")
+    const kept = "JSON.stringify(localStorage)"
+    await check('browser', page, { address,
+      source: () => page.evaluate("JSON.parse(localStorage.getItem('mdeck-browser-deck')).source"),
+      files: () => page.evaluate("(async () => { const found = {}; for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) { const path = decodeURIComponent(new URL(request.url).pathname).slice(1); if (/^(components|extensions)/.test(path)) found[path] = await (await (await caches.open(name)).match(request)).text() } return found })()"),
+      secrets: () => page.evaluate(kept) })
+  } finally { server.close() }
+}
+
+const browsers = await Promise.all([launchChrome({ dir: folder, timeout: 45000 }), launchChrome({ dir: folder, timeout: 45000 })])
+try {
+  const ended = await Promise.allSettled([inEdit(browsers[0]), inBrowser(browsers[1])])
+  const failed = ended.filter(({ status }) => status === 'rejected')
+  for (const { reason } of failed) console.error(reason)
+  if (failed.length) process.exitCode = 1
+  else console.log('Changes by an AI are proposed, looked at and decided on, in mdeck edit and in the browser-only editor.')
+} finally {
+  await Promise.all(browsers.map(browser => browser.close()))
+  service.close()
+  rmSync(folder, { recursive: true, force: true })
+}

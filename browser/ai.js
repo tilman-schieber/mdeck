@@ -6,7 +6,7 @@ import { shownConnection, withConnection } from '../src/ai/connections.js'
 import { complete, listModels } from '../src/ai/providers.js'
 import { deckRoot } from './paths.js'
 import { files } from './node/fs.js'
-import { putFiles } from './deck.js'
+import { putFiles, store } from './deck.js'
 
 const KEY = 'mdeck-browser-ai'
 export const keyPlace = 'in this browser, on this computer'
@@ -27,5 +27,10 @@ export const loadParts = async () => Object.fromEntries([...files].filter(([file
 export async function savePart(name, code, { replaces = false } = {}) {
   const there = Object.keys(await loadParts()).find(other => other.toLowerCase() === name.toLowerCase())
   if (there && (!replaces || there !== name)) throw new Error(`The talk already has a part named ${there}`)
+  // The person has just agreed to this code. What came with the deck is another question.
+  if (!store.read().trusted) {
+    if ([...files.keys()].some(file => file.startsWith(`${deckRoot}/`) && file.endsWith('.jsx'))) throw new Error('This talk came with code that you did not allow to run. Allow it under “Files and languages” in the menu, then accept this part.')
+    store.trust()
+  }
   await putFiles({ [`components/${name}.jsx`]: new TextEncoder().encode(code) })
 }

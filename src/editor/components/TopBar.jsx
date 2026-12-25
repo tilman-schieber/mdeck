@@ -20,7 +20,7 @@ export const insertItems = insert => MORE.map(item => item.title ? item : { labe
 
 // The whole width of the window: the talk on the left, what can be put on the
 // slide in the middle, and what is done with the finished talk on the right.
-export function TopBar({ state, onInsert, onPictures, onUndo, onRedo, onRetry, menu, present, presentMenu, onShare, view, panelOpen, onDesign, onPanel }) {
+export function TopBar({ state, onInsert, onPictures, onUndo, onRedo, onRetry, menu, present, presentMenu, onShare, view, panelOpen, onDesign, onAi, aiOpen, onPanel }) {
   const tool = (what, icon, label, title) => <button type="button" class="btn is-quiet" title={title} onClick={() => onInsert(what)}><Icon name={icon} size={16} /><span>{label}</span></button>
   return <header class="editor-topbar">
     <div class="bar-part">
@@ -41,6 +41,7 @@ export function TopBar({ state, onInsert, onPictures, onUndo, onRedo, onRetry, m
     </div>
     <div class="bar-part is-end">
       <button type="button" class="btn is-quiet" aria-pressed={panelOpen && view === 'design'} onClick={onDesign} title="Theme, colors, header and footer, layouts"><Icon name="look" size={16} /><span>Design</span></button>
+      <button type="button" class="btn is-quiet" aria-pressed={panelOpen && view === 'ai'} aria-label={aiOpen ? `Ask AI, ${aiOpen} changes to decide on` : 'Ask AI'} onClick={onAi} title="Have an AI write, correct or rearrange slides; you decide on each change"><Icon name="ai" size={16} /><span>Ask AI</span>{aiOpen > 0 && <b class="ai-count">{aiOpen}</b>}</button>
       <button type="button" class="btn is-quiet is-icon" aria-pressed={panelOpen} onClick={onPanel} title={panelOpen ? 'Close the settings on the right' : 'Settings of the slide or what is selected'} aria-label="Settings"><Icon name="settings" size={16} /></button>
       {onShare && <button type="button" class="btn is-quiet" onClick={onShare} title="Send the talk as one file, save a PDF or publish it"><Icon name="external" size={16} /><span>Share</span></button>}
       <span class="split-button"><button type="button" class="btn is-primary" onClick={present} title="Show the talk full screen, from this slide; Escape comes back"><Icon name="play" size={15} />Present</button>
