@@ -10,6 +10,10 @@ export class AiError extends Error {
   constructor(code, message, { status = null, detail = '' } = {}) { super(message); this.code = code; this.status = status; this.detail = detail }
 }
 
+// A message's content is a text, or a list of texts of which the first stays the same.
+const partsOf = content => [content].flat()
+const whole = ({ role, content }) => ({ role, content: partsOf(content).join('\n\n') })
+
 const secretsOut = (text, key) => key ? String(text).replaceAll(key, '…') : String(text)
 function errorFor(connection, status, detail = '') {
   const said = secretsOut(detail, connection.key).slice(0, 400)
@@ -18,7 +22,7 @@ function errorFor(connection, status, detail = '') {
   if (status === 402 || /insufficient_quota|credit balance|billing/i.test(said)) return new AiError('credit', `The account at ${name} has no credit left.`, { status, detail: said })
   if (status === 404) return new AiError('missing', `${name} does not have this model or address.`, { status, detail: said })
   if (status === 429) return new AiError('busy', `${name} is getting too many requests from this account. Try again in a minute.`, { status, detail: said })
-  if (status === 413 || /context.{0,12}(length|window)|too long|maximum context/i.test(said)) return new AiError('long', 'The request is too long for this model. Choose fewer slides or another model.', { status, detail: said })
+  if (status === 413 || /context.{0,12}(length|window)|too long|maximum context/i.test(said)) return new AiError('long', 'The request is too long for this model. Choose a model that can read more.', { status, detail: said })
   if (status >= 500) return new AiError('down', `${name} has a problem at the moment. Try again in a minute.`, { status, detail: said })
   return new AiError('refused', `${name} did not accept the request${said ? `: ${said}` : '.'}`, { status, detail: said })
 }
@@ -106,10 +110,12 @@ const anthropic = {
     try {
       const client = await anthropicClient(connection, fetch)
       const stream = client.beta.messages.stream({
-        model: model.id, max_tokens: Math.min(model.output ?? 32000, 64000),
+        model: model.id, max_tokens: model.output ?? 64000,
         // The instructions are the same from request to request; read again they cost a twentieth.
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-        messages, ...(Object.keys(config).length ? { output_config: config } : {}),
+        // So is the talk, the first part of a message, when changes go back or the next request comes.
+        messages: messages.map(({ role, content }) => ({ role, content: partsOf(content).map((text, i, all) => ({ type: 'text', text, ...(i === 0 && all.length > 1 ? { cache_control: { type: 'ephemeral' } } : {}) })) })),
+        ...(Object.keys(config).length ? { output_config: config } : {}),
         ...(PASSES_ON.test(model.id) && connection.address === 'https://api.anthropic.com' ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
       }, { signal })
       stream.on('text', onText)
@@ -141,7 +147,7 @@ const openai = {
     }))
   },
   async complete(connection, { model, system, messages, schema, form, onText, signal, fetch }) {
-    const response = await call(connection, '/chat/completions', { signal, fetch, headers: { Accept: 'text/event-stream' }, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages], ...FORMATS[form](schema) } })
+    const response = await call(connection, '/chat/completions', { signal, fetch, headers: { Accept: 'text/event-stream' }, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages.map(whole)], ...FORMATS[form](schema) } })
     let stop = null, served = model.id, usage = null
     if (/json/.test(response.headers.get('content-type') ?? '')) {
       // A service that does not send pieces.
@@ -173,8 +179,8 @@ const openai = {
 const billions = text => { const [, number, unit] = /([\d.]+)\s*([BM])/i.exec(text ?? '') ?? []; return number ? Number(number) / (unit.toUpperCase() === 'M' ? 1000 : 1) : null }
 // The room for a request, in steps: another size makes Ollama load the model again.
 export function roomFor(letters, most) {
-  const needed = Math.ceil(letters / 3) + 6000
-  return Math.min(most || 32768, Math.max(8192, Math.ceil(needed / 8192) * 8192))
+  const needed = Math.ceil(letters / 3) + 16000
+  return Math.min(most || Infinity, Math.max(8192, Math.ceil(needed / 8192) * 8192))
 }
 const ollama = {
   async models(connection, options) {
@@ -188,10 +194,10 @@ const ollama = {
     }))
   },
   async complete(connection, { model, system, messages, schema, form, onText, signal, fetch }) {
-    const letters = system.length + messages.reduce((sum, message) => sum + message.content.length, 0)
+    const letters = system.length + messages.reduce((sum, message) => sum + whole(message).content.length, 0)
     const room = roomFor(letters, model.context)
-    if (letters / 3 > room) throw new AiError('long', 'The request is too long for this model. Choose fewer slides or another model.')
-    const response = await call(connection, '/api/chat', { signal, fetch, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages], options: { num_ctx: room }, ...(form === 'schema' ? { format: schema } : form === 'json' ? { format: 'json' } : {}) } })
+    if (letters / 3 > room) throw new AiError('long', 'The request is too long for this model. Choose a model that can read more.')
+    const response = await call(connection, '/api/chat', { signal, fetch, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages.map(whole)], options: { num_ctx: room }, ...(form === 'schema' ? { format: schema } : form === 'json' ? { format: 'json' } : {}) } })
     let last = null
     for await (const line of linesOf(connection, response)) {
       if (!line.trim()) continue

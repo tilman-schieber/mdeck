@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { cleanAddress, savedConnection, shownConnection, withConnection } from '../src/ai/connections.js'
 import { pickModel, roleOf, workOf, writingModels } from '../src/ai/models.js'
 import { complete, listModels, roomFor } from '../src/ai/providers.js'
-import { portions, requestChanges, tryModel } from '../src/ai/request.js'
+import { requestChanges, tryModel } from '../src/ai/request.js'
 import { Review } from '../src/ai/review.js'
 import { answerSchema } from '../src/ai/schema.js'
 import { aiMiddleware, createConnectionStore, deckParts, savePart } from '../src/build/aiPlugin.js'
@@ -91,13 +91,13 @@ test("a request in OpenAI's format", async t => {
   const connection = connect({ kind: 'openai', address: `${address}/v1`, key: KEY })
   assert.equal((await listModels(connection))[0].id, 'gpt-5.2')
   let text = ''
-  const result = await complete(connection, { model: { id: 'gpt-5.2' }, system: 'S', messages: [{ role: 'user', content: 'Q' }], schema: answerSchema(), onText: piece => { text += piece } })
+  const result = await complete(connection, { model: { id: 'gpt-5.2' }, system: 'S', messages: [{ role: 'user', content: ['Talk', 'Q'] }], schema: answerSchema(), onText: piece => { text += piece } })
   assert.equal(text, '{"message":"Grüße","changes":[]}')
   assert.deepEqual([result.stop, result.model], ['done', 'served'])
   const [, sent] = requests
   assert.equal(sent.headers.authorization, `Bearer ${KEY}`)
   assert.equal(sent.body.response_format.json_schema.strict, true)
-  assert.deepEqual(sent.body.messages[0], { role: 'system', content: 'S' })
+  assert.deepEqual(sent.body.messages, [{ role: 'system', content: 'S' }, { role: 'user', content: 'Talk\n\nQ' }])
 })
 
 test('what a service refuses is said in words, without the key', async t => {
@@ -133,7 +133,7 @@ test('Ollama gets the room a deck needs', async t => {
   const result = await complete(connection, { model: models[0], system: 'x'.repeat(30000), messages: [], schema: { type: 'object' }, onText: piece => { text += piece } })
   assert.deepEqual([text, result.stop], ['{"message":""}', 'done'])
   const { body } = requests.at(-1)
-  assert.equal(body.options.num_ctx, 16384)
+  assert.equal(body.options.num_ctx, 32768)
   assert.deepEqual(body.format, { type: 'object' })
   await assert.rejects(complete(connection, { model: { id: 'x', context: 8192 }, system: 'x'.repeat(60000), messages: [] }), { code: 'long' })
   assert.equal(roomFor(100, 4096), 4096)
@@ -164,6 +164,9 @@ test('a request to Anthropic', async t => {
   assert.equal(body.output_config.effort, 'low')
   assert.equal(body.output_config.format.type, 'json_schema')
   assert.equal(body.system[0].cache_control.type, 'ephemeral')
+  assert.deepEqual([body.max_tokens, body.messages], [128000, [{ role: 'user', content: [{ type: 'text', text: 'Q' }] }]])
+  await complete(connection, { ...request, messages: [{ role: 'user', content: ['Talk', 'Q'] }] })
+  assert.deepEqual(requests.at(-1).body.messages[0].content.map(part => part.cache_control?.type), ['ephemeral', undefined])
   for (const [reason, said] of [['refusal', 'declined'], ['max_tokens', 'cut'], ['schema_enforcement_failed', 'broken']]) { stop = reason; assert.equal((await complete(connection, request)).stop, said) }
   await assert.rejects(complete(connect({ kind: 'anthropic', address }), request), { code: 'key' })
 })
@@ -184,7 +187,7 @@ test('what does not work goes back to the AI once', async () => {
   const { items, message } = await requestChanges(send, { ...options, review, task: 'spelling', onItem: item => seen.push(item) })
   assert.equal(message, 'Done.')
   assert.equal(asked.length, 2)
-  assert.match(asked[1].messages[0].content, /occurs 3 times/)
+  assert.match(asked[1].messages[0].content.join('\n'), /occurs 3 times/)
   assert.deepEqual(items.map(item => review.state(item)), ['open', 'open'])
   assert.equal(seen.length, 3)
   assert.match(review.accept(deck, items).source, /# Our garden\n\nThe garden is big\. The gardn is green/)
@@ -195,7 +198,7 @@ test('what does not fit its slide goes back too', async () => {
   const { send, asked } = told([say([slide('# Long')]), say([slide('# Short')])])
   const review = new Review(deck, { manifests })
   const { items } = await requestChanges(send, { ...options, review, text: 'x', fits: async item => /Long/.test(item.change.source) ? ['the content is 90px taller than its place'] : [] })
-  assert.match(asked[1].messages[0].content, /90px taller/)
+  assert.match(asked[1].messages[0].content.join('\n'), /90px taller/)
   assert.equal(items[0].change.source, '# Short\n')
 })
 
@@ -209,11 +212,16 @@ test('a model is tried in each form until one works', async () => {
   await assert.rejects(tryModel(told([Object.assign(new Error('key'), { code: 'key', status: 401 })]).send, options), /key/)
 })
 
-test('a small model gets one slide at a time', () => {
-  const slides = Array.from({ length: 5 }, (_, i) => ({ number: i + 1, source: 'x'.repeat(16000) }))
-  assert.equal(portions(slides, { small: true }).length, 5)
-  assert.equal(portions(slides, { room: 1000000 }).length, 1)
-  assert.equal(portions(slides, { room: 32000, instructionsLength: 12000 }).length, 3)
+test('the AI reads the whole talk, however small the request', async () => {
+  const { send, asked } = told([say([]), say([])])
+  const review = new Review(deck, { manifests })
+  await requestChanges(send, { ...options, review, scope: [1], at: 1, text: 'shorter' })
+  const [talk, question] = asked[0].messages[0].content
+  assert.match(talk, /<slide number="1">\n# Our gardn[^]*<slide number="2">\n# Two/)
+  assert.match(question, /about slide 2\./)
+  // The same talk again, so that the service can keep it.
+  await requestChanges(send, { ...options, review, scope: [0], at: 0, text: 'longer' })
+  assert.equal(asked[1].messages[0].content[0], talk)
 })
 
 test('the server of mdeck edit uses keys and never shows one', async t => {

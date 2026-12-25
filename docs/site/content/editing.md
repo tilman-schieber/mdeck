@@ -73,7 +73,7 @@ The first time, choose the service that does the work:
 
 mdeck picks the model: a quick one for small corrections, a strong one for everything else. The list below the box shows which, and you can choose another. mdeck tries a model it does not know yet with one short question first.
 
-The service gets the text of the slides you chose and the headings of the others, and your notes only if you tick the box. Your key is in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read, never in your talk.
+The service gets the text of your whole talk, also when you ask about one slide, so that what it writes fits the rest. It gets your notes only if you tick the box. Your key is in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read, never in your talk.
 
 An interactive part is a small program. Until you accept it, it runs closed off from your files and the network, and **Its program code** shows what it does. Once accepted it is a file in the deck's `components` folder and runs like any [component](components.html).
 

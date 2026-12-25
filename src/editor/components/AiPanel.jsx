@@ -14,7 +14,7 @@ const TASKS = {
 }
 const STEPS = {
   start: () => 'Starting…', try: ({ model }) => `Trying how ${model} answers. This happens once…`,
-  ask: ({ part, parts, model }) => `${model} is working on it${parts > 1 ? `, part ${part} of ${parts}` : ''}…`,
+  ask: ({ model }) => `${model} is working on it…`,
   check: () => 'Checking that it works and fits…', repair: ({ count }) => `Having ${count === 1 ? 'one change' : `${count} changes`} corrected…`, other: () => 'Making another version…',
 }
 
@@ -66,14 +66,14 @@ function RequestBox({ ai, state, picked, wanted, onConnection }) {
     <div class="ai-chips">{Object.keys(TASKS).map(chip)}</div>
     {any && <span class="segmented" role="group" aria-label="Which slides">{scopes.map(([id, label]) => <button key={id} type="button" class={scope === id ? 'is-active' : ''} aria-pressed={scope === id} onClick={() => setScope(id)}>{label}</button>)}</span>}
     {picked?.text && scope === 'slide' && <label class="insert-check"><input type="checkbox" checked={about} onChange={event => setAbout(event.currentTarget.checked)} />About what is selected on the slide</label>}
-    <label class="insert-check"><input type="checkbox" checked={notes} onChange={event => setNotes(event.currentTarget.checked)} />Send my notes for these slides, too</label>
+    <label class="insert-check"><input type="checkbox" checked={notes} onChange={event => setNotes(event.currentTarget.checked)} />Send my notes, too</label>
     <ModelChoice connect={connect} role={role} model={model} chosen={chosen} ask={ask} none={none} onConnection={onConnection} />
     <div class="row">
       {run ? <button type="button" class="btn" onClick={ai.stop}>Stop</button> : <button type="submit" class="btn is-primary" disabled={!text.trim() || !model}><Icon name="ai" size={14} />Ask</button>}
       <span class="ai-said" role="status">{run ? <><Icon name="loading" size={14} class="icon is-turning" />{STEPS[run.step]?.(run)}</> : null}</span>
     </div>
     {!run && said?.text && <p class={said.error ? 'insert-error' : 'note'} role={said.error ? 'alert' : 'status'}>{said.text}{said.model && <small>{said.model}</small>}</p>}
-    {!ai.items.length && !run && <p class="hint-text">{connect.current.name} gets the text of {scope === 'talk' ? 'all slides' : 'these slides and the headings of the others'}. Nothing changes in your talk until you accept it.</p>}
+    {!ai.items.length && !run && <p class="hint-text">{connect.current.name} gets the text of your whole talk, so that what it writes fits in. Nothing changes in your talk until you accept it.</p>}
   </form>
 }
 
