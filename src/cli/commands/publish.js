@@ -7,6 +7,7 @@ import { validateServerOrigin } from '../args.js'
 import { parseSlides } from '../../core/parseSlides.js'
 import { languageOfFile } from '../../core/languages.js'
 import { deckLanguages } from '../../build/slidesPlugin.js'
+import { deckName, packedDeck } from '../../build/packedDeck.js'
 import buildDeck from './build.js'
 import { c, ok, err, tip } from '../ui.js'
 
@@ -14,7 +15,7 @@ const warn = message => console.log(`  ${c.yellow}!${c.reset}  ${message}`)
 
 // "Übung 1.md" becomes ubung-1. A deck in several languages is published as
 // one: talk.en.md beside talk.de.md becomes talk.
-const nameFrom = (file, languages) => (languages.length ? languageOfFile(basename(file)).name : basename(file).replace(/\.md$/i, '')).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63)
+const nameFrom = (file, languages) => (languages.length && !packedDeck(file) ? languageOfFile(basename(file)).name : deckName(file)).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63)
 
 const ago = iso => {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000))

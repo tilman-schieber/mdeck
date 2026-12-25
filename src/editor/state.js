@@ -49,7 +49,7 @@ function step(state, action) {
     case 'load': {
       const manifests = { layouts: byId(action.registry?.layouts), themes: byId(action.registry?.themes), palettes: byId(action.registry?.palettes) }
       const { deck, diagnostics } = derive(action.source, manifests)
-      return { ...state, loaded: true, designOnly: Boolean(action.designOnly), path: action.path, name: action.name, source: action.source, savedSource: action.source, hash: action.hash, deck, diagnostics,
+      return { ...state, loaded: true, designOnly: Boolean(action.designOnly), path: action.path, name: action.name, notice: action.notice ?? null, source: action.source, savedSource: action.source, hash: action.hash, deck, diagnostics,
         registry: action.registry ?? null, manifests, warnings: action.warnings ?? [], selectedIndex: clamp(state.selectedIndex, deck), history: { past: [], future: [] }, status: 'saved', conflict: null, error: null }
     }
     case 'edit': {
@@ -84,6 +84,8 @@ function step(state, action) {
     case 'saving': return state.status === 'conflict' || state.status === 'error' ? state : { ...state, status: 'saving', error: null }
     case 'saved': return { ...state, hash: action.hash, savedSource: action.source, status: state.status === 'conflict' ? 'conflict' : action.source === state.source ? 'saved' : 'unsaved', error: null }
     case 'saveError': return { ...state, status: 'error', error: action.message }
+    // What became of a .mdeck file the deck is saved into (build/packedDeck.js).
+    case 'notice': return { ...state, notice: action.notice, path: action.path, name: action.name }
     case 'conflict': return { ...state, status: 'conflict', conflict: { source: action.source, hash: action.hash } }
     case 'resolveConflict': {
       if (!state.conflict) return state

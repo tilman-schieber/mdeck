@@ -8,8 +8,9 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { launchChrome } from './chrome.js'
+import { deckName } from './packedDeck.js'
 import { frameworkRoot } from '../paths.js'
 import { MEASURE, slideProblems } from './measureSlide.js'
 import { deckLabels, slideLabels } from './slideLabels.js'
@@ -70,7 +71,7 @@ export function renderCheck(slidesPath) {
 export async function snapshot(slidesPath, { slides = [], outDir, width = 1280, height = 720, appearance = '', sheet = false, drawings = true, results = true } = {}) {
   // Without the drawings or the answers kept in the talk, as build and pdf can leave them out.
   const buildFlags = [...(drawings ? [] : ['--no-drawings']), ...(results ? [] : ['--no-results'])]
-  const name = basename(slidesPath).replace(/\.md$/i, '')
+  const name = deckName(slidesPath)
   const labels = sheet ? deckLabels(slidesPath) : []
   mkdirSync(outDir, { recursive: true })
   return withDeckPage(slidesPath, { appearance, width, height, buildFlags }, async ({ page, count, show }) => {

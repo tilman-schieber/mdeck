@@ -56,12 +56,13 @@ export function useDeckDocument({ isLive = () => false } = {}) {
       setExtensionsKey(key => key + 1)
       if (!isLiveRef.current(file)) setPreviewKey(key => key + 1)
     })
+    const offNotice = onServerEvent('mdeck:notice', notice => dispatch({ type: 'notice', ...notice }))
     // On leaving the page the request must outlive it.
     const flush = () => { if (queue.pending()) queue.flush({ keepalive: true }) }
     const hidden = () => { if (document.visibilityState === 'hidden') flush() }
     window.addEventListener('beforeunload', flush)
     document.addEventListener('visibilitychange', hidden)
-    return () => { offChanged(); offExtensions(); window.removeEventListener('beforeunload', flush); document.removeEventListener('visibilitychange', hidden) }
+    return () => { offChanged(); offExtensions(); offNotice(); window.removeEventListener('beforeunload', flush); document.removeEventListener('visibilitychange', hidden) }
   }, [])
 
   useEffect(() => { if (state.loaded && state.status === 'unsaved') queue.push(state.source) }, [state.source, state.status, state.loaded])

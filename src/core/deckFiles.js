@@ -4,7 +4,8 @@
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate'
 import { languageOfFile } from './languages.js'
 
-const LIMIT = 500 * 1024 * 1024
+// What the files of a deck may be together.
+export const SIZE_LIMIT = 500 * 1024 * 1024
 const NOT_SLIDES = /^(readme|changelog|contributing|license|licence|agents|claude|skill)(\.|$)/i
 const depth = path => path.split('/').length
 
@@ -30,7 +31,7 @@ export function readZip(bytes) {
   const wanted = file => {
     if (file.name.endsWith('/') || !cleanPath(zipName(file.name))) return false
     size += file.originalSize
-    if (size > LIMIT) throw new Error('The files in it are larger than 500 MB together')
+    if (size > SIZE_LIMIT) throw new Error('The files in it are larger than 500 MB together')
     return true
   }
   let entries

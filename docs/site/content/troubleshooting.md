@@ -79,7 +79,7 @@ Try a phone hotspot that both your computer and the phones join, or use a server
 
 ## I want an earlier version of my slide file
 
-Before its first change in each session, the visual editor saves a copy of the file in a `.mdeck-backups` folder next to it, named with the date and time. Open the copy you want, and copy the text you need back into your slide file. The folder may be hidden in your file manager because its name starts with a dot.
+Before its first change in each session, the visual editor saves a copy of the file in a `.mdeck-backups` folder next to it, named with the date and time. Open the copy you want, and copy the text you need back into your slide file. For a `.mdeck` file, the copies are whole `.mdeck` files. The folder may be hidden in your file manager because its name starts with a dot.
 
 ## A component from another folder is missing
 

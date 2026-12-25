@@ -14,6 +14,7 @@ import { sessionCode } from '../live/code.js'
 import { roomsIn } from '../live/roomTag.js'
 import { isAllowedRequest, send, readJson } from './editorPlugin.js'
 import { packName } from './packDeck.js'
+import { deckName, packedDeck } from './packedDeck.js'
 import { findChrome } from './chrome.js'
 import { frameworkRoot } from '../paths.js'
 import { resultsFileFor, normalizeResults } from '../core/results.js'
@@ -29,14 +30,15 @@ import { createInkFile } from './inkPlugin.js'
 import { currentUrls } from './networkUrls.js'
 
 // Each output is one ordinary CLI run beside the deck, so the launch page
-// builds exactly what the command line would.
+// builds exactly what the command line would; for a .mdeck file, beside that.
 export function outputsFor(slidesPath) {
-  const abs = resolve(slidesPath), dir = dirname(abs), name = basename(abs).replace(/\.md$/i, '')
+  const abs = resolve(slidesPath), packed = packedDeck(abs), dir = dirname(packed?.file ?? abs), name = deckName(abs)
   return {
     folder: { title: 'Folder to host', args: ['build', abs, '--reader'], file: resolve(dir, 'dist/index.html') },
     send: { title: 'One file to send', args: ['send', abs, '-o', `${name}.html`], file: resolve(dir, `${name}.html`), chrome: true },
     pdf: { title: 'PDF', args: ['pdf', abs, '-o', `${name}.pdf`], file: resolve(dir, `${name}.pdf`), chrome: true },
-    pack: { title: 'One file to edit', args: ['pack', abs, '-o', `${packName(abs)}.mdeck`], file: resolve(dir, `${packName(abs)}.mdeck`) },
+    // A deck opened from a .mdeck file is one already.
+    ...(!packed && { pack: { title: 'One file to edit', args: ['pack', abs, '-o', `${packName(abs)}.mdeck`], file: resolve(dir, `${packName(abs)}.mdeck`) } }),
   }
 }
 
@@ -91,6 +93,8 @@ export async function liveStatus(live, { key = null, fetch: get = fetch, timeout
 export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network: [] }), services = {}, pairing = null, relay = null, server: serverAddress = null, run = runCli, open = reveal, serverKey = process.env.MDECK_SERVER_KEY || null, fetch: get = fetch, resultsFile = null, inkFile = null } = {}) {
   const abs = resolve(slidesPath)
   const outputs = outputsFor(abs)
+  const packed = packedDeck(abs)
+  const deckPath = () => packed?.file ?? abs
   const jobs = {}
   const started = {}, serviceUrls = {}
   const kept = () => resultsFile ??= createResultsFile(abs)
@@ -107,10 +111,12 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
     // The address this page was opened with, such as a local proxy's name.
     const local = request?.headers?.host ? [`http://${request.headers.host}/`, ...serverLocal] : serverLocal
     return {
-      file: abs,
-      name: basename(abs),
+      file: deckPath(),
+      name: basename(deckPath()),
+      packed: !!packed,
+      notice: packed?.notice ?? null,
       modified: statSync(abs).mtime.toISOString(),
-      title: config.meta?.title ?? basename(abs).replace(/\.md$/i, ''),
+      title: config.meta?.title ?? deckName(abs),
       author: config.meta?.author ?? null,
       slides: deck.slides.length,
       width: config.width ?? 1920,
@@ -206,7 +212,7 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
     const format = new URL(request.url, 'http://localhost').searchParams.get('format') ?? 'csv'
     const report = answers()
     if (!report) return send(response, 404, { error: 'No answers kept yet' })
-    const name = basename(abs).replace(/\.md$/i, '')
+    const name = deckName(abs)
     const [text, type, file] = format === 'json'
       ? [reportJson(report, { title: parseSlides(readFileSync(abs, 'utf8')).deckConfig?.meta?.title ?? name }), 'application/json', `${name}-answers.json`]
       : format === 'summary' ? [reportSummaryCsv(report), 'text/csv', `${name}-summary.csv`]
@@ -246,7 +252,7 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
       if (!Object.hasOwn(outputs, output)) throw Object.assign(new Error(`Unknown output: ${output}`), { status: 400 })
       if (jobs[output]?.status === 'running') throw Object.assign(new Error('That build is already running'), { status: 409 })
       jobs[output] = { status: 'running', startedAt: new Date().toISOString() }
-      const { code, output: log } = await run(outputs[output].args, dirname(abs))
+      const { code, output: log } = await run(outputs[output].args, dirname(deckPath()))
       jobs[output] = { status: code === 0 ? 'done' : 'failed', log, finishedAt: new Date().toISOString() }
       return jobs[output]
     }
@@ -255,7 +261,7 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
     if (action === 'drop-answers') { kept().drop(typeof room === 'string' ? room : null); return { ok: true } }
     if (action === 'drop-drawings') { ink().drop(typeof slide === 'string' ? slide : null); return { ok: true } }
     if (action === 'reveal') {
-      const target = outputs[output]?.file ?? (output === 'deck' ? abs : null)
+      const target = outputs[output]?.file ?? (output === 'deck' ? deckPath() : null)
       if (!target || !existsSync(target)) throw Object.assign(new Error('Nothing to show yet'), { status: 404 })
       open(target)
       return { ok: true }

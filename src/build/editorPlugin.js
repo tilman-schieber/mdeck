@@ -8,6 +8,7 @@ import { resolve, basename, dirname, relative } from 'node:path'
 import { loadRegistry, serializeRegistry } from '../extensions/discover.js'
 import { PackageError } from '../extensions/packages.js'
 import { installForAll, offeredPackages, removeHere, target } from '../extensions/installed.js'
+import { packedDeck } from './packedDeck.js'
 import { savePicture } from './pictures.js'
 import { createRequire } from 'node:module'
 import { ManifestError } from '../extensions/manifest.js'
@@ -165,7 +166,8 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
       }
       if (pathname === '/deck' && request.method === 'GET') {
         const registry = registryFor()
-        const where = deckFile.designOnly ? { path: dirname(deckFile.path), name: basename(dirname(deckFile.path)), designOnly: true } : { path: deckFile.path, name: basename(deckFile.path) }
+        const packed = packedDeck(deckFile.path)
+        const where = deckFile.designOnly ? { path: dirname(deckFile.path), name: basename(dirname(deckFile.path)), designOnly: true } : { path: packed?.file ?? deckFile.path, name: basename(packed?.file ?? deckFile.path), notice: packed?.notice ?? null }
         return send(response, 200, { ...where, ...deckFile.read(), registry: serializeRegistry(registry), warnings: registry.warnings })
       }
       if (pathname === '/source' && request.method === 'POST' && deckFile.designOnly) return send(response, 403, { error: 'There is no deck to save: the design page was started without one' })
@@ -224,6 +226,10 @@ export function editorPlugin(slidesPath, { source = null } = {}) {
       server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs), pictureAdded: file => watched(server.watcher, file) }))
       if (source !== null) return
       server.watcher.add(abs)
+      // A .mdeck file that cannot take the changes, or a copy that takes them instead.
+      const packed = packedDeck(abs)
+      const off = packed?.onNotice(notice => server.ws.send('mdeck:notice', { notice, path: packed.file, name: basename(packed.file) }))
+      if (off) server.httpServer?.once('close', off)
       let timer
       // Every change is announced, the editor's own saves too: each page
       // knows the hash it last saved and ignores that one, so a save from
