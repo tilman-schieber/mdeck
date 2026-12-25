@@ -109,7 +109,7 @@ async function check(name, page, { address, source, files, secrets }) {
   const until = async (what, met) => {
     for (const end = Date.now() + 25000; Date.now() < end;) { if (await met()) return; await delay(50) }
     await picture('failed')
-    throw new Error(`${name}: ${what} did not happen. The slides:\n${await source()}\nThe panel:\n${await page.evaluate("document.querySelector('.editor-panel')?.innerText")}\nOver the slide:\n${await page.evaluate(PARTS)}`)
+    throw new Error(`${name}: ${what} did not happen. The slides:\n${await source()}\nThe panel:\n${await page.evaluate("document.querySelector('.editor-panel')?.innerText")}\nOver the slide:\n${await page.evaluate(PARTS)}\nLast asked: ${asked[name].at(-1)?.question.slice(-400)}`)
   }
   const shows = expression => until(expression, () => page.evaluate(`(() => { try { return !!(${expression}) } catch { return false } })()`))
   const button = (words, within = 'document') => `[...${within}.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(words)} && b.offsetParent && !b.disabled)`

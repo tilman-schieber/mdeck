@@ -75,7 +75,7 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
     if (fit?.size !== `${width}x${height}`) { fit?.stop(); own.current.fit = Object.assign(createFitCheck({ width, height }), { size: `${width}x${height}` }) }
     const { source, index } = review.preview(deck, [item])
     const { problems, failure } = await own.current.fit.check({ source, index, overrides: withItem(item), tag: item.kind === 'interactive' ? tagOf(item) : null })
-    if (failure) { item.problems.push(`It cannot be drawn: ${failure}`); return [] }
+    if (failure) { item.problems.push(`It cannot be drawn: ${failure}`); redraw(); return [] }
     const before = review.slideOf(item)
     if (!problems.length || item.key === null || before < 0) return problems
     // What did not fit before is not the change's doing.

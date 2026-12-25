@@ -240,6 +240,9 @@ test('the server of mdeck edit uses keys and never shows one', async t => {
   assert.ok(!said.join('').includes(KEY))
   // Another site, and another address for the same key.
   assert.equal((await ask('connections', { headers: { Origin: 'https://evil.example' } })).status, 403)
+  // A frame without an origin gets the script it runs, and nothing else.
+  assert.equal((await ask('part.js', { headers: { Origin: 'null' } })).status, 200)
+  assert.equal((await ask('connections', { headers: { Origin: 'null' } })).status, 403)
   await ask('connections', { method: 'POST', body: { id: connection.id, address: 'http://127.0.0.1:9' } })
   assert.equal(store.find(connection.id).key, undefined)
   assert.equal((await ask('parts/Curve', { method: 'PUT', body: { code: 'export default () => null' } })).status, 200)

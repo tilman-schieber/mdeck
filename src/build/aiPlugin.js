@@ -70,6 +70,16 @@ const problemOf = error => ({ code: error instanceof AiError ? error.code : 'fai
 
 export function aiMiddleware(deckFile, { store = createConnectionStore(), designOnly = false, partAdded = async () => {} } = {}) {
   return async (request, response, next) => {
+    // The script inside the frames of proposed parts (src/runtime/isolated). It
+    // is mdeck's own code and the same for all, and those frames have no origin
+    // to be known by, so whoever asks gets it.
+    if (request.method === 'GET' && /^\/part\.js(\?|$)/.test(request.url)) {
+      try {
+        const script = await partScript()
+        response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
+        return response.end(script)
+      } catch (error) { return send(response, 500, { error: error.message }) }
+    }
     if (!isAllowedRequest(request)) return send(response, 403, { error: 'Requests are only accepted from this editor on this computer' })
     const url = new URL(request.url, 'http://localhost')
     const [, what, id] = url.pathname.split('/').map(decodeURIComponent)
@@ -81,12 +91,6 @@ export function aiMiddleware(deckFile, { store = createConnectionStore(), design
       if (is('POST', 'connections')) return send(response, 200, { connection: shownConnection(store.save(await readJson(request) ?? {})) })
       if (is('DELETE', 'connections')) { store.remove(id); return send(response, 200, {}) }
       if (is('GET', 'models')) return send(response, 200, { models: await listModels(store.find(id), { signal: stopped.signal }) })
-      // The script inside the frames of proposed parts (src/runtime/isolated).
-      if (is('GET', 'part.js')) {
-        const script = await partScript()
-        response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
-        return response.end(script)
-      }
       if (is('GET', 'parts')) return send(response, 200, { parts: designOnly ? {} : deckParts(deckFile) })
       if (is('PUT', 'parts')) {
         if (designOnly) return send(response, 403, { error: 'There is no deck to add a part to' })
