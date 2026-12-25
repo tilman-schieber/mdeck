@@ -5,6 +5,7 @@ import { scanTags, closingTagOf } from '../core/tags.js'
 import { listChoices } from '../core/pollList.js'
 import { parseCsv } from '../core/csv.js'
 import { choicesOf } from '../components/inlineText.js'
+import { listOf, rowNumbers } from '../core/dataset.js'
 import { filledCells } from './insert.js'
 
 const escapeAttribute = text => String(text).replace(/\s*\n\s*/g, ' ').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
@@ -74,6 +75,33 @@ export function setDataCells(text, cells) {
   const { tag } = readTag(setAttribute(text, 'src', null))
   const csv = filledCells(cells).map(row => row.map(cell => quoted(cell.replace(/\n/g, ' '))).join(', ')).join('\n')
   return `${tag.raw.replace(/\s*\/?>$/, '>')}\n${csv}\n</data>`
+}
+
+/** Names as an attribute with commas between them; null for none. */
+export const namesText = names => names.map(name => name.includes(',') ? `"${name}"` : name).join(', ') || null
+
+/**
+ * The tag with another table in place of its data. Settings that name columns
+ * or rows the new table does not have go; `options` are the names of the
+ * view's own settings that hold a column.
+ */
+export function replaceData(text, cells, options = []) {
+  const [header, ...rows] = filledCells(cells)
+  const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const inTable = name => header.some(column => same(column, name))
+  let next = setDataCells(text, cells)
+  const { attrs } = readTag(next)
+  const keep = (name, value) => { if (attrs[name] != null && value !== attrs[name]) next = setAttribute(next, name, value) }
+  for (const name of ['x', ...options]) keep(name, inTable(String(attrs[name])) ? attrs[name] : null)
+  keep('sort', inTable(String(attrs.sort).replace(/\s+(?:asc|desc)$/i, '')) ? attrs.sort : null)
+  const some = (name, known) => {
+    const names = listOf(attrs[name]), left = names.filter(known)
+    keep(name, left.length === names.length ? attrs[name] : namesText(left))
+  }
+  some('y', inTable)
+  some('highlight', name => rows.some(row => row.some(cell => same(cell, name))))
+  keep('rows', rowNumbers(attrs.rows ?? '')?.every(n => n <= rows.length) ? attrs.rows : null)
+  return next
 }
 
 // ─── Code ────────────────────────────────────────────────────────────────

@@ -22,18 +22,10 @@ function separatorOf(line) {
 }
 
 /**
- * CSV text as { header, rows, separator, problems }: `header` the first
- * row's names, `rows` the other rows' cells as written (trimmed), each as
- * long as the header. Blank lines are skipped; text indented as a whole
- * (inside a tag) loses its indent. `problems` are [{ row, message }], rows
- * counted from 1 for the first row after the header.
+ * The cells of each line that is not blank, as { records, open }: trimmed
+ * unless quoted, `open` when a quote is never closed.
  */
-export function parseCsv(text) {
-  const lines = String(text ?? '').replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n')
-  const indent = Math.min(...lines.filter(line => line.trim()).map(line => line.match(/^[ \t]*/)[0].length))
-  const source = lines.map(line => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').trim()
-  if (!source) return { header: [], rows: [], separator: ',', problems: [{ row: 0, message: 'has no data: write a header row and at least one row of values' }] }
-  const separator = separatorOf(source.slice(0, source.indexOf('\n') < 0 ? undefined : source.indexOf('\n')))
+export function recordsOf(source, separator) {
   const records = []
   let record = [], cell = '', quoted = false, wasQuoted = false, i = 0
   const endCell = () => { record.push(wasQuoted ? cell : cell.trim()); cell = ''; wasQuoted = false }
@@ -51,9 +43,26 @@ export function parseCsv(text) {
     i++
   }
   endRecord()
+  return { records, open: quoted }
+}
+
+/**
+ * CSV text as { header, rows, separator, problems }: `header` the first
+ * row's names, `rows` the other rows' cells as written (trimmed), each as
+ * long as the header. Blank lines are skipped; text indented as a whole
+ * (inside a tag) loses its indent. `problems` are [{ row, message }], rows
+ * counted from 1 for the first row after the header.
+ */
+export function parseCsv(text) {
+  const lines = String(text ?? '').replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n')
+  const indent = Math.min(...lines.filter(line => line.trim()).map(line => line.match(/^[ \t]*/)[0].length))
+  const source = lines.map(line => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').trim()
+  if (!source) return { header: [], rows: [], separator: ',', problems: [{ row: 0, message: 'has no data: write a header row and at least one row of values' }] }
+  const separator = separatorOf(source.slice(0, source.indexOf('\n') < 0 ? undefined : source.indexOf('\n')))
+  const { records, open } = recordsOf(source, separator)
   const [header = [], ...rest] = records
   const problems = []
-  if (quoted) problems.push({ row: rest.length, message: 'has a quote (") that is never closed' })
+  if (open) problems.push({ row: rest.length, message: 'has a quote (") that is never closed' })
   // The first column may go without a name, as the row names of a matrix often do.
   header.forEach((name, column) => { if (!name && column > 0) problems.push({ row: 0, message: `column ${column + 1} has no name in the header row` }) })
   const seen = new Set()

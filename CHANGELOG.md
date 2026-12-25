@@ -6,6 +6,7 @@
 - The editor on the web and the homepage show a new example talk, “Why is the sky blue?”, with large pictures, a drawing that builds up, charts, a formula and a poll.
 - **Poll** in the editor opens a menu with every kind of question: multiple choice, scale, number, word cloud, open question and a tap on a picture, and the code to join. They were under **More**.
 - The homepage and the guides use the teal of the mdeck mark for buttons and links, instead of blue.
+- Charts and tables of numbers in the editor take a whole table at once: paste CSV, or cells copied from Excel or Google Sheets, under **Paste a table**. Commas, semicolons and tabs all work, and so do decimal commas.
 
 ## 4.0.0-beta.1 — 2026-12-25
 

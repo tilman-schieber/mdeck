@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dataText, fillCells, pastedCells, plainNumber, pollText, roomFor, unclearNumber } from '../src/editor/insert.js'
+import { dataText, fillCells, isTable, pastedCells, plainNumber, pollText, roomFor, unclearNumber } from '../src/editor/insert.js'
 import { insertBlock } from '../src/editor/markdownText.js'
 import { starterDeck } from '../src/editor/model.js'
 import { expandPollLists, pollChoices } from '../src/core/pollList.js'
@@ -54,6 +54,28 @@ test('cells pasted from a spreadsheet fill the grid', () => {
   const cells = pastedCells('a\t"b ""c"""\r\n1\t2\r\n')
   assert.deepEqual(cells, [['a', 'b "c"'], ['1', '2']])
   assert.deepEqual(fillCells([['x', ''], ['', '']], 1, 1, cells), [['x', '', ''], ['', 'a', 'b "c"'], ['', '1', '2']])
+})
+
+test('pasted CSV becomes cells, whatever parts them', () => {
+  const cells = [['Ort', 'kg'], ['Bern, Stadt', '7,8']]
+  assert.deepEqual(pastedCells('\uFEFFsep=;\r\nOrt;kg\r\nBern, Stadt;7,8\r\n'), cells)
+  assert.deepEqual(pastedCells('Ort,kg\n"Bern, Stadt","7,8"'), cells)
+  assert.deepEqual(pastedCells('Ort\tkg\nBern, Stadt\t7,8'), cells)
+  assert.deepEqual(pastedCells('\t2024\t2025\nA\t1\t2\nB\t3'), [['', '2024', '2025'], ['A', '1', '2'], ['B', '3', '']])
+  assert.deepEqual(pastedCells('a,b\n"two\nlines",1'), [['a', 'b'], ['two\nlines', '1']])
+  // One column, as it was copied.
+  assert.deepEqual(pastedCells('7,8\n9,1'), [['7,8'], ['9,1']])
+  assert.deepEqual(pastedCells('Smith, J.\nDoe, A.', { copied: true }), [['Smith, J.'], ['Doe, A.']])
+  assert.equal(pastedCells('Smith, J.'), null)
+  assert.deepEqual([[['a', 'b'], ['1', '2']], [['a'], ['1']], [['a', 'b']], null].map(isTable).map(Boolean), [true, false, false, false])
+})
+
+test('thousands in a pasted table are read by the numbers beside them', () => {
+  const column = (...numbers) => pastedCells(['a\tb', ...numbers.map(number => `x\t${number}`)].join('\n')).slice(1).map(row => row[1])
+  assert.deepEqual(column('1.234,50', '2.000', '980,5'), ['1234,50', '2000', '980,5'])
+  assert.deepEqual(column('1,234', '7.5'), ['1234', '7.5'])
+  assert.deepEqual(column('1.234', '2.000'), ['1.234', '2.000'])
+  assert.deepEqual(column('0.125', '7,5'), ['0.125', '7,5'])
 })
 
 test('a block does not cut code, a poll or data in two', () => {
