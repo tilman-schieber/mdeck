@@ -19,9 +19,28 @@ mdeck pack my-talk.md
 
 **One file to edit** on the launch page does the same. The file holds what the deck uses: pictures, videos, data, references, components, layouts, its theme and palette (also one installed only on your computer), included slide files, its other languages, drawings and kept answers. Other files in the folder stay out. mdeck names files that the slides use from outside the folder, because those cannot come along.
 
-To open it, choose it on the start page (`mdeck`), run `mdeck import my-talk.mdeck`, or choose it under **New, open, your talks** in the menu of the browser editor, whose **Download** makes the same kind of file. It becomes a folder of its own again. If the deck brings program code, mdeck says so first: open such a file only if you trust where it comes from.
+To open it, choose it on the start page (`mdeck`), run `mdeck import my-talk.mdeck`, or choose it under **New, open, your talks** in the menu of the browser editor, whose **Download** makes the same kind of file. It becomes a folder of its own again. Or work on the file as it is, see below. If the deck brings program code, mdeck says so first: open such a file only if you trust where it comes from.
 
 Speaker notes and hidden slides are in a `.mdeck` file. For people who only read the slides, use `mdeck send`. Inside, the file is a zip: rename it to `.zip` to look at the files without mdeck.
+
+## Work on a .mdeck file directly
+
+A `.mdeck` file does not have to become a folder first. Every command that takes a slide file takes it too:
+
+```sh
+mdeck run my-talk.mdeck     # present it
+mdeck edit my-talk.mdeck    # change it
+mdeck pdf my-talk.mdeck     # or send, check, snapshot, publish, …
+```
+
+`mdeck edit` and `mdeck run` save into the same file, a moment after each change and when you stop them: slides, pictures you add, drawings, rehearsed times and the answers from your audience. The other commands only read it. PDFs and files to send are made beside it.
+
+- Before the first change, a copy goes to `.mdeck-backups` beside the file. The five newest are kept.
+- If something else changes the file while you have it open, such as Dropbox or a colleague on a shared drive, mdeck does not overwrite it. Your changes go to `my-talk (my changes).mdeck` beside it, and the editor and the terminal say so.
+- If mdeck or the computer stops before everything was saved, the next `mdeck run` or `mdeck edit` puts that version beside the file as `my-talk (recovered).mdeck`.
+- On one computer, one mdeck at a time can have the file open to change it. The launch page of `mdeck run` has the editor, too.
+
+A folder is still the better choice with Git or an AI assistant, since both work with the files themselves. `mdeck import my-talk.mdeck` makes one.
 
 ## Send slides to someone
 

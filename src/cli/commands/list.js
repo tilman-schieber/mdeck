@@ -5,14 +5,14 @@ import { KINDS } from '../../extensions/manifest.js'
 import { paramKind } from '../../extensions/params.js'
 import { c, err, tip } from '../ui.js'
 
-export default async function list({ positionals, hasFlag, registryFor }) {
+export default async function list({ positionals, hasFlag, openInput, registryFor }) {
   const KIND_WORDS = { layouts: 'layout', themes: 'theme', palettes: 'palette', dataviews: 'dataview' }
   const [first, ...others] = positionals()
   const word = Object.hasOwn(KIND_WORDS, first) ? first : null
-  if (first && !word && !/\.md$/i.test(first)) { err(`Unknown kind: ${first}`); tip('Use layouts, themes, palettes or dataviews.'); process.exit(1) }
+  if (first && !word && !/\.(md|mdeck)$/i.test(first)) { err(`Unknown kind: ${first}`); tip('Use layouts, themes, palettes or dataviews.'); process.exit(1) }
   const named = word ? others[0] : first
   if (named && !existsSync(named)) { err(`File not found: ${named}`); process.exit(1) }
-  const file = named ?? 'slides.md'
+  const file = named ? openInput(named) : 'slides.md'
   const registry = registryFor(file)
   if (hasFlag('--json')) {
     console.log(JSON.stringify(word ? manifestsOf(registry, KIND_WORDS[word]) : serializeRegistry(registry, { relativeTo: process.cwd() }), null, 2))

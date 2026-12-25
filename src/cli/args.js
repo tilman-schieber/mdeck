@@ -78,7 +78,7 @@ export function parseArgs(command, argv) {
     } else {
       let given = inline
       const next = argv[i + 1]
-      if (given === undefined && next && !next.startsWith('-') && (type === value || name === '--host' || !/\.md$/i.test(next))) given = argv[++i]
+      if (given === undefined && next && !next.startsWith('-') && (type === value || name === '--host' || !/\.(md|mdeck)$/i.test(next))) given = argv[++i]
       if (given === undefined && type === optional) given = null
       else if (!given) throw new Error(`${name} needs a value`)
       options[name] = given

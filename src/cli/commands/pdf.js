@@ -2,7 +2,7 @@
 import { build } from 'vite'
 import { mkdtempSync } from 'fs'
 import { rm, mkdir } from 'fs/promises'
-import { resolve, dirname, basename } from 'path'
+import { resolve, dirname } from 'path'
 import { tmpdir } from 'os'
 import preact from '../../build/preact.js'
 import { viteSingleFile } from 'vite-plugin-singlefile'
@@ -10,11 +10,12 @@ import { slidesPlugin } from '../../build/slidesPlugin.js'
 import { renderPdf, findChrome } from '../../build/pdf.js'
 import { assertDrawings } from '../../build/drawings.js'
 import { baseConfig } from '../../build/config.js'
+import { deckName } from '../../build/packedDeck.js'
 import { c, ok, err } from '../ui.js'
 
 export default async function pdf({ hasFlag, outputOption, slideOption, requireInput }) {
   const input = requireInput('pdf')
-  const pdfFile = resolve(process.cwd(), outputOption() ?? basename(input).replace(/\.md$/i, '') + '.pdf')
+  const pdfFile = resolve(process.cwd(), outputOption() ?? deckName(input) + '.pdf')
   if (!hasFlag('--no-drawings')) { try { assertDrawings(input) } catch (error) { err(error.message); process.exit(1) } }
   if (!findChrome()) { err('No Chrome or Chromium found. Set MDECK_CHROME to its executable path.'); process.exit(1) }
   const slides = slideOption(input)

@@ -43,6 +43,21 @@ export function packName(file) {
   return own === 'slides' ? basename(dirname(resolve(file))) || 'talk' : own
 }
 
+// The theme and palette of `decks` (the deck and its other languages) when they
+// are installed on this computer only: [path in the deck, file].
+export function installedLook(abs, decks = [abs, ...translations(abs)]) {
+  const { themes, palettes } = loadRegistry(abs)
+  const look = new Map()
+  for (const deck of decks) {
+    const { theme = 'neue', palette } = parseSlides(readFileSync(deck, 'utf8')).deckConfig ?? {}
+    for (const record of [themes[theme], palettes[palette], palettes[themes[theme]?.manifest.palette]]) {
+      if (record?.source !== 'user') continue
+      for (const file of filesIn(record.dir)) look.set(`extensions/${record.kind}s/${record.id}/${relative(record.dir, file).split(sep).join('/')}`, file)
+    }
+  }
+  return look
+}
+
 // Returns { data, files, missing }: the file's bytes, the paths in it, and
 // what the deck uses from outside its folder, which stays behind.
 export function packDeck(deckFile) {
@@ -78,15 +93,7 @@ export function packDeck(deckFile) {
     if (/\.(jsx?|css)$/i.test(file)) { const paths = pathsIn(readFileSync(file, 'utf8')); takeRefs(paths, dirname(file), { asked: false }); takeRefs(paths, root, { asked: false }) }
   }
 
-  // The theme and palette, when they are installed on this computer only.
-  const { themes, palettes } = loadRegistry(abs)
-  for (const deck of decks) {
-    const { theme = 'neue', palette } = parseSlides(readFileSync(deck, 'utf8')).deckConfig ?? {}
-    for (const record of [themes[theme], palettes[palette], palettes[themes[theme]?.manifest.palette]]) {
-      if (record?.source !== 'user') continue
-      for (const file of filesIn(record.dir)) taken.set(`extensions/${record.kind}s/${record.id}/${relative(record.dir, file).split(sep).join('/')}`, file)
-    }
-  }
+  for (const [path, file] of installedLook(abs, decks)) taken.set(path, file)
 
   const files = Object.fromEntries([...taken].map(([path, file]) => [path, new Uint8Array(readFileSync(file))]))
   const data = deckZip({ file: basename(abs), folder: packName(abs), source: readFileSync(abs, 'utf8'), files })

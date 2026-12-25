@@ -39,6 +39,7 @@ ${cmd('server', '', 'The server for polls and for presenting from an iPad')}
 
   ${c.bold}slides.md${c.reset} defaults to the deck in this folder.
   ${c.green}mdeck <command> --help${c.reset} shows a command's options; ${c.green}mdeck --version${c.reset} which mdeck this is.
+  A ${c.bold}.mdeck${c.reset} file works in place of slides.md: changes are saved into it.
 `
 
 // Options shared by build, send and pdf.
@@ -69,7 +70,7 @@ export const COMMAND_HELP = {
       saved into the deck (time: 1m30s). Takes run's options.`,
   edit: `
     ${c.green}mdeck edit${c.reset} [slides.md]
-      Forms and a live preview; saves into the file.`,
+      Forms and a live preview; saves into the file, also into a .mdeck file.`,
   design: `
     ${c.green}mdeck design${c.reset} [folder | slides.md]
       Themes and palettes on a sample deck; saves into the folder's extensions/ (default: this folder).`,

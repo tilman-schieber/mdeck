@@ -17,6 +17,7 @@ import { assertDrawings } from '../../build/drawings.js'
 import { createRelayAccess } from '../../build/relayAccess.js'
 import { sessionCode } from '../../live/code.js'
 import { startTunnel, newTunnelId, loopbackUrl } from '../../build/tunnelClient.js'
+import { packedDeck } from '../../build/packedDeck.js'
 import { baseConfig } from '../../build/config.js'
 import { atTerminal, openStartPage } from '../startPage.js'
 import { c, ok, err, tip } from '../ui.js'
@@ -53,6 +54,7 @@ export default async function run(context) {
 // Presents `input`; returns the address of its launch page.
 export async function present({ command, hasFlag, portOption, serverOption, onPort }, input, { open = !hasFlag('--no-open') } = {}) {
   const abs = resolve(input)
+  const packed = packedDeck(abs)
   try { assertDrawings(abs) } catch (error) { err(error.message); process.exit(1) }
   const port = portOption()
   const exposed = hasFlag('--network')
@@ -153,11 +155,13 @@ export async function present({ command, hasFlag, portOption, serverOption, onPo
     tunnel?.stop()
     ink.api.file.flushPending()
     results.api.file.flushPending()
+    packed?.save()
     await Promise.allSettled(openedServices.map(service => service.close?.()))
     process.exit(0)
   }
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
+  process.once('SIGHUP', stop) // the terminal was closed
   console.log()
   ok(`Launch page: ${c.cyan}${new URL('home.html', local).href}${c.reset}`)
   tip(`Presenter:   ${new URL('?view=presenter', local).href}`)
@@ -167,7 +171,12 @@ export async function present({ command, hasFlag, portOption, serverOption, onPo
   if (exposed) for (const url of server.resolvedUrls.network) tip(`Follow:      ${new URL('?view=follow', url).href}`)
   console.log()
   if (relay) tip(`iPad:        in the presenter view, click the connection icons and choose "iPad" or "Phone clicker"; it opens ${relay.url}`)
-  ok(`Watching ${c.cyan}${abs}${c.reset}`)
-  tip('Edit and save to reload.\n')
+  if (packed) {
+    ok(`Presenting ${c.cyan}${packed.file}${c.reset}`)
+    tip('Changes, drawings and answers are saved into this file.\n')
+  } else {
+    ok(`Watching ${c.cyan}${abs}${c.reset}`)
+    tip('Edit and save to reload.\n')
+  }
   return new URL('home.html', local).href
 }

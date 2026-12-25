@@ -169,6 +169,7 @@ mdeck run talk.md --server   # present from an iPad on any network, through your
 mdeck build talk.md --reader # dist/ reader folder to host, notes removed
 mdeck send talk.md           # one file to email, with a PDF inside
 mdeck pack talk.md           # one .mdeck file with everything, for someone who edits it
+mdeck edit talk.mdeck        # a .mdeck file works in place of a slides file, and is saved into
 ```
 
 ## What you get

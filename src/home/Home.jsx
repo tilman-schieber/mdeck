@@ -192,7 +192,7 @@ function DropButton({ label, all = false, onClick }) {
 
 // The answers kept in the talk: each question with how it came out, and
 // the files to save them as (the same as `mdeck results`).
-function Answers({ results, file, onRefresh, onError }) {
+function Answers({ results, file, packed, onRefresh, onError }) {
   const href = format => `${devPath('__mdeck/home/results')}?format=${format}`
   return <section class="home-section home-section--wide home-answers">
     <div class="home-section-head">
@@ -220,13 +220,13 @@ function Answers({ results, file, onRefresh, onError }) {
       <a class="home-btn" href={href('summary')} download><HomeIcon name="download" size={15} />Summary (CSV)</a>
       <a class="home-btn" href={href('json')} download><HomeIcon name="download" size={15} />Everything (JSON)</a>
     </div>
-    <p class="home-hint">Kept in <code>{file}</code> beside the deck while <code>mdeck run</code> runs; phones are numbered per question, never named. A poll that is still open keeps its answers again with the next one that comes in. Dropped answers are gone for good.</p>
+    <p class="home-hint">Kept in <code>{file}</code>{packed ? '' : ' beside the deck'} while <code>mdeck run</code> runs; phones are numbered per question, never named. A poll that is still open keeps its answers again with the next one that comes in. Dropped answers are gone for good.</p>
   </section>
 }
 
 // The drawings kept with the deck, slide by slide; builds, PDFs and files
 // sent to readers show them.
-function Drawings({ drawings, file, onRefresh, onError }) {
+function Drawings({ drawings, file, packed, onRefresh, onError }) {
   const strokes = n => n === 1 ? '1 stroke' : `${n} strokes`
   return <section class="home-section home-section--wide home-answers">
     <div class="home-section-head">
@@ -243,7 +243,7 @@ function Drawings({ drawings, file, onRefresh, onError }) {
         <DropButton label={`Drop the drawings on ${entry.slide ? `slide ${entry.slide}` : entry.id}`} onClick={() => drop({ action: 'drop-drawings', slide: entry.id }, onRefresh, onError)} />
       </li>)}
     </ul>
-    <p class="home-hint">Kept in <code>{file}</code> beside the deck; builds show them. Dropped drawings clear from the open windows at once; the file as it was before this session's first change is in <code>.mdeck-backups/</code>.</p>
+    <p class="home-hint">Kept in <code>{file}</code>{packed ? '' : ' beside the deck'}; builds show them. Dropped drawings clear from the open windows at once; the file as it was before this session's first change is in <code>.mdeck-backups/</code>.</p>
   </section>
 }
 
@@ -309,6 +309,7 @@ export function Home() {
       </a>
     </header>
 
+    {info.notice && <div class="home-error" role="alert"><span>{info.notice}</span></div>}
     {error && <div class="home-error" role="alert"><span>{error}</span><button class="home-link" onClick={() => setError('')}>Dismiss</button></div>}
 
     <div class="home-grid">
@@ -337,8 +338,8 @@ export function Home() {
       </section>
 
 
-      {info.results?.length > 0 && <Answers results={info.results} file={info.name.replace(/\.md$/i, '') + '.results.json'} onRefresh={load} onError={setError} />}
-      {info.drawings?.length > 0 && <Drawings drawings={info.drawings} file={info.name.replace(/\.md$/i, '') + '.drawings.json'} onRefresh={load} onError={setError} />}
+      {info.results?.length > 0 && <Answers results={info.results} file={info.packed ? info.name : info.name.replace(/\.md$/i, '') + '.results.json'} packed={info.packed} onRefresh={load} onError={setError} />}
+      {info.drawings?.length > 0 && <Drawings drawings={info.drawings} file={info.packed ? info.name : info.name.replace(/\.md$/i, '') + '.drawings.json'} packed={info.packed} onRefresh={load} onError={setError} />}
 
 
       <section class="home-section home-section--wide">

@@ -12,6 +12,7 @@ import { renderPdf, attachPdf } from '../../build/pdf.js'
 import { stripNotes as stripNotesFrom, shareSlides, emptyHiddenSlides } from '../../core/editDeck.js'
 import { assertDrawings } from '../../build/drawings.js'
 import { baseConfig } from '../../build/config.js'
+import { deckName } from '../../build/packedDeck.js'
 import { c, ok, err, tip } from '../ui.js'
 import { writePresenterLaunchers } from '../launchers.js'
 
@@ -58,7 +59,7 @@ export default async function buildDeck({ command, options, hasFlag, outputOptio
 
   if (!hasFlag('--no-drawings')) { try { assertDrawings(input) } catch (error) { err(error.message); process.exit(1) } }
   const given = outputOption()
-  const defaultName = sending ? basename(input).replace(/\.md$/i, '') + '.html' : 'index.html'
+  const defaultName = sending ? deckName(input) + '.html' : 'index.html'
   // -o names the file; a folder (dist/, or one that exists) takes the file under its usual name.
   const folderGiven = given && (/[\/\\]$/.test(given) || (existsSync(given) && statSync(given).isDirectory()))
   const outputPath = given ? resolve(process.cwd(), given, folderGiven ? defaultName : '') : sending ? resolve(process.cwd(), defaultName) : null

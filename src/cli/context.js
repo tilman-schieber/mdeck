@@ -2,14 +2,21 @@
 // options, and helpers that find the deck and stop with a message when
 // something is missing.
 import { existsSync, statSync } from 'fs'
-import { resolve } from 'path'
+import { basename, resolve } from 'path'
 import { loadRegistry } from '../extensions/discover.js'
 import { ManifestError } from '../extensions/manifest.js'
 import { expandedSource } from '../build/include.js'
 import { shareSlides } from '../core/editDeck.js'
 import { isDeckFile } from '../core/deckFiles.js'
+import { openToRead, openToWork } from '../build/packedDeck.js'
 import { parseSlideNumbers } from './args.js'
 import { c, err, tip } from './ui.js'
+
+// These change the deck; the others only read it.
+const WORKING = ['run', 'rehearse', 'edit', 'design']
+
+// On standard error, as results and list write data to standard output.
+const warn = message => console.warn(`  ${c.yellow}!${c.reset}  ${message}`)
 
 export function commandContext(command, parsed) {
   const { options } = parsed
@@ -49,16 +56,37 @@ export function commandContext(command, parsed) {
       tip(existsSync(resolve(input, 'slides.md')) ? `Usage: mdeck ${cmd} ${resolve(input, 'slides.md')}` : `Usage: mdeck ${cmd} <slides.md>`)
       process.exit(1)
     }
-    if (isDeckFile(input)) {
-      err(`${input} is a packed deck.`)
+    return openInput(input)
+  }
+
+  // The slides file of a deck that is there: `input` itself, or for a .mdeck
+  // file the one in the folder it is unpacked into (build/packedDeck.js).
+  const unpackedInputs = new Map()
+  function openInput(input) {
+    if (!isDeckFile(input)) return input
+    if (command === 'pack') { err(`${input} is packed already.`); process.exit(1) }
+    if (/\.zip$/i.test(input)) {
+      err(`${input} is a zip file.`)
       tip(`mdeck import ${input} makes a folder from it, to work in`)
       process.exit(1)
     }
-    return input
+    if (!unpackedInputs.has(input)) {
+      try {
+        const { path, code, outside } = WORKING.includes(command) ? openToWork(input, { say: warn }) : openToRead(input)
+        unpackedInputs.set(input, path)
+        if (code) warn(`${basename(input)} brings program code of its own. Open it only if you trust where it comes from.`)
+        if (outside) warn('The slides name files outside their folder, which are not in this file.')
+      } catch (error) {
+        err(error.status ? error.message : `Could not open ${input}: ${error.message}`)
+        if (error.hint) tip(error.hint)
+        process.exit(1)
+      }
+    }
+    return unpackedInputs.get(input)
   }
 
   return {
-    command, options, positionals, hasFlag, slideOption, hasInput, requireInput, registryFor, onPort,
+    command, options, positionals, hasFlag, slideOption, hasInput, requireInput, openInput, registryFor, onPort,
     outputOption: () => options['--output'] ?? null,
     serverOption: () => options['--server'],
     portOption: () => options['--port'] ?? null,
