@@ -8,7 +8,7 @@ In the visual editor you click and type, and never see Markdown. There are two w
 This is what you see:
 
 - **The slide** takes most of the window and looks as your audience will see it. Click a text and type; click anything else to change it. Your **notes** are below it.
-- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a poll, and everything else under **More**. On the right are **Design**, for how the talk looks, **Ask AI**, and **Present**. The menu on the left has **About this talk**, the keyboard shortcuts and these guides.
+- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a question for your audience under **Poll**, and everything else under **More**. On the right are **Design**, for how the talk looks, **Ask AI**, and **Present**. The menu on the left has **About this talk**, the keyboard shortcuts and these guides.
 - **Your slides** are on the left, each as a picture.
 - **Settings** open on the right for whatever you work on: the slide and its layout, or the thing you selected on it. Close them to see the slide larger; the button beside **Design** brings them back.
 
@@ -90,7 +90,7 @@ The author, date and organization in the header and footer are written the same 
 
 A click on something else selects it, and Escape selects what is around it. The same bar then moves it up or down, copies it or removes it. Drag the handle on its left to put it anywhere else on the slide, also into the other column. The double arrow, **One by one**, makes points appear step by step while you present; what appears later is paler here.
 
-New things come from the bar at the top and go below what you selected. **More** has headings, lists, columns, boxes such as tips and warnings, quotes, code, formulas, videos, QR codes and references, and everything you can ask your audience: scales, numbers, word clouds, open questions and a tap on a picture. [Ask your audience](audience.html) explains how people answer on their phones.
+New things come from the bar at the top and go below what you selected. **More** has headings, lists, columns, boxes such as tips and warnings, quotes, code, formulas, videos, QR codes and references. **Poll** has everything you can ask your audience: multiple choice, scales, numbers, word clouds, open questions and a tap on a picture, and the code to join. [Ask your audience](audience.html) explains how people answer on their phones.
 
 A new chart or poll starts with an example. Its settings open on the right, where you put in your own numbers or answers.
 
