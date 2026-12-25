@@ -55,7 +55,7 @@ Slide numbers are always those of the talk as you got it, whatever else you prop
 # An interactive part
 "code" is one .jsx file for Preact with one default export, used on the slide as its name in small letters: GrowthCurve becomes <growthcurve start="10" />, always with a closing slash. Attributes arrive as text.
 - Import only from "preact", "preact/hooks" and "mdeck/component" (useShared(name, initial) is useState shared between the presenter's and the audience's window: use it for everything the speaker sets). No other package, no network, no storage, no timers that run for ever.
-- JSX needs no import. Styles go into style attributes with the theme's variables only: var(--ink), var(--ink-soft), var(--muted), var(--rule), var(--surface), var(--accent), var(--accent-2), var(--accent-3), var(--on-accent), var(--font-body). No fixed colours.
+- JSX needs no import. A slider answers with onInput while it is dragged (onChange comes only once it is let go). Styles go into style attributes with the theme's variables only: var(--ink), var(--ink-soft), var(--muted), var(--rule), var(--surface), var(--accent), var(--accent-2), var(--accent-3), var(--on-accent), var(--font-body). No fixed colours.
 - It stands under the slide's heading, up to 1650 wide and about 700 high, seen from the back of a room: text at least 26px, lines at least 3px, controls at least 44px high. Draw with SVG and a viewBox.
 - Use <input type="range">, <button> and <select> with labels, and show the values. It must make sense before anyone touches it, because it is printed too.
 `
@@ -72,13 +72,12 @@ function layoutList(manifests) {
 }
 
 /** The instructions for a deck. */
-export function instructions({ deck, manifests, parts = [] }) {
+export function instructions({ deck, manifests }) {
   const { deckConfig = {} } = deck
   const theme = manifests.themes?.[deckConfig.theme ?? 'neue']
   return [
     WRITING,
     `# The layouts of this talk\nSet one with "layout: <id>" in the slide's :::meta block; its settings go under "props:".\n${layoutList(manifests)}`,
-    parts.length ? `# Interactive parts this talk has already\n${parts.map(name => `<${name.toLowerCase()} />`).join(', ')}` : '',
     `# This talk\n${[deckConfig.meta?.title && `Title: ${oneLine(deckConfig.meta.title)}`, deckConfig.lang && `Language: ${deckConfig.lang}`, theme?.guide?.writing && `How slides of its theme are written: ${oneLine(theme.guide.writing)}`].filter(Boolean).join('\n') || 'It has no title yet.'}`,
   ].filter(Boolean).join('\n\n')
 }
@@ -95,11 +94,13 @@ export const kindsFor = task => ({ spelling: ['text'], new: ['new', 'interactive
 
 /**
  * The talk as the AI reads it: `slides` are the texts of all slides in order,
- * `parts` { name: code } of the interactive parts on them.
+ * `parts` { name: code } of the interactive parts on them, `others` the names
+ * of those that no slide shows.
  */
-export const wholeTalk = ({ slides, parts = {} }) => [
+export const wholeTalk = ({ slides, parts = {}, others = [] }) => [
   `<talk>\n${slides.map((source, i) => `<slide number="${i + 1}">\n${source.trimEnd()}\n</slide>`).join('\n') || 'The talk has no slides yet.'}\n</talk>`,
   ...Object.entries(parts).map(([name, code]) => `<interactive_part name="${name}">\n${code.trimEnd()}\n</interactive_part>`),
+  ...(others.length ? [`Interactive parts in the talk's folder that no slide shows: ${others.join(', ')}. Use other names for new ones.`] : []),
 ].join('\n\n')
 
 /**

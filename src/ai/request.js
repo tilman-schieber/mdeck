@@ -27,7 +27,10 @@ export async function tryModel(send, { connection, model, signal }) {
 }
 
 const partsOf = (deck, parts) => Object.keys(parts).filter(name => new RegExp(`<${name.toLowerCase()}[\\s/>]`, 'i').test(deck.source))
-const talkOf = (review, deck, notes, parts) => wholeTalk({ slides: deck.slides.map((_, index) => review.textFor(deck, index, { notes })), parts })
+const talkOf = (review, deck, notes, parts) => {
+  const used = partsOf(deck, parts)
+  return wholeTalk({ slides: deck.slides.map((_, index) => review.textFor(deck, index, { notes })), parts: Object.fromEntries(used.map(name => [name, parts[name]])), others: Object.keys(parts).filter(name => !used.includes(name)) })
+}
 
 /**
  * Asks for changes. The AI reads the whole talk; `scope` lists the slides the
@@ -39,13 +42,13 @@ const talkOf = (review, deck, notes, parts) => wholeTalk({ slides: deck.slides.m
 export async function requestChanges(send, { review, deck, manifests, connection, model, form = 'schema', task = 'free', text = '', scope, at = null, selected = '', notes = false, parts = {}, signal, onItem = () => {}, onText = () => {}, onStep = () => {}, fits = async () => [] }) {
   const from = review.begin(deck, { notes })
   from.parts = partsOf(deck, parts)
-  const given = Object.fromEntries(from.parts.map(name => [name, parts[name]]))
   const allowed = kindsFor(task)
   const asked = {
-    connection: connection.id, model, form, system: instructions({ deck, manifests, parts: Object.keys(parts) }), schema: answerSchema(allowed),
+    // The same form for every task: with another one a service reads the talk anew.
+    connection: connection.id, model, form, system: instructions({ deck, manifests }), schema: answerSchema(),
     effort: task === 'interactive' ? 'high' : 'medium',
   }
-  const ask = [talkOf(review, deck, notes, given), question({ task, text, scope: scope.map(index => index + 1), at: at === null ? null : at + 1, selected })]
+  const ask = [talkOf(review, deck, notes, parts), question({ task, text, scope: scope.map(index => index + 1), at: at === null ? null : at + 1, selected })]
   const items = []
   const reader = answerReader({ onChange: change => {
     const item = review.add(from, change)
@@ -85,21 +88,21 @@ export async function requestChanges(send, { review, deck, manifests, connection
 
 /** Another version of one change, as the person wishes. */
 export async function requestOther(send, { review, deck, manifests, connection, model, form = 'schema', item, wish, parts = {}, signal, onItem = () => {}, fits = async () => [] }) {
-  const system = instructions({ deck, manifests, parts: Object.keys(parts) })
+  const system = instructions({ deck, manifests })
   const { from } = item
   const index = item.key === null ? null : review.keys.indexOf(item.key)
   const here = index === null || index < 0 ? null : index + 1
   const got = []
   const reader = answerReader({ onChange: change => got.push(change) })
-  const used = Object.fromEntries(partsOf(deck, parts).map(name => [name, parts[name]]))
   // Slides may have moved since: the change is told with the number its slide has now.
   const proposed = here && item.given.slide ? { ...item.given, slide: here } : item.given
-  const content = [talkOf(review, deck, from.notes, used), question({ scope: here ? [here] : [] }), askForOther(proposed, wish)]
-  const result = await send({ connection: connection.id, model, form, system, messages: [{ role: 'user', content }], schema: answerSchema(item.kind === 'text' ? ['text', 'slide'] : [item.kind]), effort: 'medium' }, { onText: piece => reader.add(piece), signal })
+  const content = [talkOf(review, deck, from.notes, parts), question({ scope: here ? [here] : [] }), askForOther(proposed, wish)]
+  const result = await send({ connection: connection.id, model, form, system, messages: [{ role: 'user', content }], schema: answerSchema(), effort: 'medium' }, { onText: piece => reader.add(piece), signal })
   const { message } = reader.end()
-  if (!got.length) return { message: message || 'There is no other version.', item: null, stop: result.stop }
+  const other = got.find(({ kind }) => kind === item.kind || (item.kind === 'text' && kind === 'slide'))
+  if (!other) return { message: message || 'There is no other version.', item: null, stop: result.stop }
   const place = item.key === null ? { after: item.given.after, slide: 0 } : { slide: item.given.slide }
-  const next = review.add(from, { ...got[0], ...(got[0].kind === item.kind ? place : {}) }, { instead: item })
+  const next = review.add(from, { ...other, ...(other.kind === item.kind ? place : {}) }, { instead: item })
   if (!next.problems.length) next.misfits = await fits(next)
   if (item.kind === 'interactive' && !next.problems.length) next.newKey = item.newKey ?? next.newKey
   onItem(next)

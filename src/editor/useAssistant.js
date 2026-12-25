@@ -198,7 +198,7 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
     items, open, atOnce, alternatives, stateOf: item => review.state(item), slideOf: item => review.slideOf(item),
     shown, show, look, setLook, proposal, accept, reject,
     reopen: item => { review.reopen(item); show(item); redraw() },
-    clear: () => { own.current.review = null; setShownId(null); setSaid(null); redraw() },
+    clear: () => { Object.assign(own.current, { review: null, saved: new Set() }); bundles.clear(); setShownId(null); setSaid(null); redraw() },
     // For the slide list: how many changes wait on each slide, and where new ones would stand.
     marks: { changed: new Map(open.filter(item => item.key !== null).map(item => [review.slideOf(item), item])), added: open.filter(item => item.key === null).map(item => ({ item, at: review.slideOf(item) })) },
   }

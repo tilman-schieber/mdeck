@@ -56,7 +56,7 @@ function RequestBox({ ai, state, picked, wanted, onConnection }) {
   const submit = event => { event?.preventDefault(); if (!text.trim() || run || !model) return; send(task, text); setText(''); setTask('free') }
   const chip = which => {
     const { label, icon, now, title } = TASKS[which]
-    return <button key={which} type="button" class={`btn is-small${task === which ? ' is-primary' : ''}`} title={title} disabled={!!run || !model || (now && !any)} aria-pressed={now ? undefined : task === which}
+    return <button key={which} type="button" class={`btn is-small${task === which ? ' is-primary' : ''}`} title={now && model ? `${title}, by ${ai.picked(which).model?.id}` : title} disabled={!!run || !model || (now && !any)} aria-pressed={now ? undefined : task === which}
       onClick={() => now ? send(which) : task === which ? setTask('free') : start(which)}><Icon name={icon} size={13} />{label}</button>
   }
   const scopes = [['slide', 'This slide'], several && ['range', `${range.length} slides`], ['talk', 'Whole talk']].filter(Boolean)

@@ -49,7 +49,7 @@ export default function BedPlanner({ start = '3' }) {
   let secrets = 'nothing'
   try { secrets = Object.keys(localStorage).join() } catch {}
   return <div style={{ color: 'var(--ink)', fontSize: '40px' }}>
-    <button class="more" style={{ width: '100%', height: '120px', fontSize: '40px' }} onClick={() => setBeds(n => n + 1)}>{beds} beds feed {beds * 2} people</button>
+    <button class="more" style={{ width: '100%', height: 60 + 20 * beds, fontSize: '40px' }} onClick={() => setBeds(n => n + 1)}>{beds} beds feed {beds * 2} people</button>
     <p class="found">Found: {secrets}</p>
   </div>
 }
@@ -172,6 +172,10 @@ async function check(name, page, { address, source, files, secrets }) {
   await shows(`${slide}?.querySelectorAll('.slide-area').length === 2`)
   await until('The file of the layout', async () => (await files())['extensions/heading-aside/extension.toml']?.includes('title'))
 
+  // The list starts again, and so do the files of what is accepted from then on.
+  if (await page.evaluate(`!!${button('Reject all')}`)) await press('Reject all')
+  await press('Clear the list')
+
   // A new slide that did not fit goes back once; then another version of it.
   await type('.ai-request textarea', 'A slide about beans')
   await press('Ask', "document.querySelector('.ai-request')")
@@ -196,10 +200,16 @@ async function check(name, page, { address, source, files, secrets }) {
   assert.ok(!Object.keys(await files()).some(file => file.startsWith('components/')), 'its file is only written once it is accepted')
   await shows(`${button('Accept', "document.querySelector('.ai-changes')")} && !${button('Stop')}`)
   await picture('interactive', 1)
+  // It can be tried out there.
+  const height = `${proposed}.querySelector('.isolated-part iframe').offsetHeight`, before = await page.evaluate(height)
+  const { x, y } = await page.evaluate(`(() => { const outer = document.querySelector('.proposal-slide iframe'), part = ${proposed}.querySelector('.isolated-part iframe').getBoundingClientRect(), box = outer.getBoundingClientRect(), scale = box.width / outer.offsetWidth; return { x: box.left + (part.left + part.width / 2) * scale, y: box.top + (part.top + 15) * scale } })()`)
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 })
+  await shows(`${height} > ${before}`)
   await press('Accept', "document.querySelector('.ai-changes')")
   await has('<bedplanner start="3" />')
   await until('The file of the part', async () => (await files())['components/BedPlanner.jsx']?.includes('useShared'))
   await shows(name === 'edit' ? `${slide}?.querySelector('.more')?.textContent === '3 beds feed 6 people'` : `${slide}?.querySelector('.isolated-part iframe')?.offsetHeight > 100`)
+  if (name === 'edit') { await page.evaluate(`${slide}.querySelector('.more').click()`); await shows(`${slide}?.querySelector('.more')?.textContent === '4 beds feed 8 people'`) }
   await picture('accepted', 1)
 
   // The key is where the person was told, and in no file of the talk.

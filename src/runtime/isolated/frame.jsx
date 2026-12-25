@@ -6,7 +6,6 @@ import { h, render, Component } from 'preact'
 import * as preact from 'preact'
 import * as hooks from 'preact/hooks'
 import * as jsxRuntime from 'preact/jsx-runtime'
-import * as compat from 'preact/compat'
 import '../preactCompat.js'
 import '../markedSetup.js'
 import * as component from '../component.js'
@@ -16,10 +15,19 @@ import { setDeckLanguage } from '../../core/labels.js'
 import * as layout from './layoutParts.jsx'
 import * as live from './liveParts.js'
 
+const asImport = module => ({ ...module, default: module.default ?? module, __esModule: true })
 const HOST = Object.fromEntries(Object.entries({
-  preact, 'preact/hooks': hooks, 'preact/jsx-runtime': jsxRuntime, 'preact/compat': compat, react: compat, 'react-dom': compat, 'react/jsx-runtime': jsxRuntime,
+  preact, 'preact/hooks': hooks, 'preact/jsx-runtime': jsxRuntime, 'react/jsx-runtime': jsxRuntime,
   'mdeck/component': component, 'mdeck/dataview': dataview, 'mdeck/layout': layout, 'mdeck/live': live,
-}).map(([name, module]) => [name, { ...module, default: module.default ?? module, __esModule: true }]))
+}).map(([name, module]) => [name, asImport(module)]))
+// Only for a part that asks for React: it changes how every element is drawn,
+// and in `mdeck run` it is not there for the others either.
+const REACT = ['preact/compat', 'react', 'react-dom']
+async function withReact(bundle) {
+  if (HOST.react || !Object.values(bundle).some(({ code }) => code && REACT.some(name => code.includes(`'${name}'`) || code.includes(`"${name}"`)))) return
+  const compat = asImport(await import('preact/compat'))
+  for (const name of REACT) HOST[name] = compat
+}
 
 let port = null
 const tell = (message, transfer) => port?.postMessage(message, transfer)
@@ -170,6 +178,7 @@ const pause = () => new Promise(done => setTimeout(done, 0))
 async function drawLayout({ id, entry, styles, bundle, context }) {
   const place = document.createElement('div')
   try {
+    await withReact(bundle)
     Object.assign(modules, bundle)
     const before = addedStyles.length
     const Layout = componentOf(entry, styles)
@@ -189,8 +198,9 @@ function draw() {
   const { Part, props } = current
   render(<Guard><Part {...props} /></Guard>, root)
 }
-function start({ entry, styles, bundle, props, place, view, language }) {
-  setView(view)
+async function start({ entry, styles, bundle, props, place, view, changes, language }) {
+  await withReact(bundle)
+  setView(view, { changes })
   setDeckLanguage(language)
   modules = bundle
   setPlace(place)

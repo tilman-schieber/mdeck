@@ -7,7 +7,7 @@
 // windows pass through one port.
 import { h } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { currentView, setShared, sharedValues, subscribeAllShared } from '../shared.js'
+import { currentView, mayChangeShared, setShared, sharedValues, subscribeAllShared } from '../shared.js'
 import { deckLanguage } from '../../core/labels.js'
 import { SCRIPT } from './scriptAddress.js'
 import { useFollowLink, useJoinLink, useRoom } from '../../live/client.js'
@@ -162,7 +162,7 @@ export function IsolatedPart({ bundle, entry, styles = [], props = {}, title = '
       onLeft: () => { open = null; post.current = () => {}; fail('It tried to open another page') },
       onPort: send => {
         open = post.current = message => { try { send(message) } catch (error) { console.warn(error) } }
-        open({ start: { entry, styles, bundle, props: latest.current, place: { ...placeOf(wrapper.current), look: currentLook() }, view: currentView(), language: { lang: deckLanguage() } } })
+        open({ start: { entry, styles, bundle, props: latest.current, place: { ...placeOf(wrapper.current), look: currentLook() }, view: currentView(), changes: mayChangeShared(), language: { lang: deckLanguage() } } })
       },
     })
     const replace = withLook => { if (open && wrapper.current?.isConnected) open({ place: { ...placeOf(wrapper.current), ...(withLook ? { look: currentLook() } : {}) } }) }
