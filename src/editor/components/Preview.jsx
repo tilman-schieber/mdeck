@@ -17,6 +17,15 @@ export function Preview({ source, selection, config = null, overrides = null, re
   const [ready, setReady] = useState(0)
   const reportReady = () => setReady(count => count + 1)
   const reported = useRef(null)
+  // Safari drops what the frame still loads when the editor around it changes,
+  // for example with the window's size, and leaves the page without its code.
+  const again = useRef(0)
+  const loaded = () => {
+    const page = frame.current?.contentWindow
+    if (!page || page.mdeckStarted || again.current >= 3) return reportReady()
+    again.current++
+    page.location.reload()
+  }
   // In braces: returning the call would make it a tail call, and Safari then
   // names the frame itself as the message's source, which the runtime ignores.
   const post = message => { frame.current?.contentWindow?.postMessage(message, location.origin) }
@@ -70,7 +79,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
     <div class="preview-frame">
       {/* The runtime's listener exists once the frame has loaded; its own ready
           message may arrive before this component listens, so both count. */}
-      <iframe ref={frame} title="Slide preview" src={onCanvas ? CANVAS_URL : PREVIEW_URL} onLoad={reportReady} style={onCanvas ? undefined : { aspectRatio: `${width} / ${height}` }} />
+      <iframe ref={frame} title="Slide preview" src={onCanvas ? CANVAS_URL : PREVIEW_URL} onLoad={loaded} style={onCanvas ? undefined : { aspectRatio: `${width} / ${height}` }} />
       {cover}
     </div>
     {below ?? <div class="preview-tools">

@@ -40,7 +40,9 @@ export function pageFor({ links }) {
   const fonts = [...new Set([...links.map(originOf), ...(links.some(link => /fonts\.googleapis\.com/.test(link)) ? ['https://fonts.gstatic.com'] : [])])].filter(Boolean).join(' ')
   const scriptAddress = script()
   const policy = `default-src 'none'; script-src ${SCRIPT_TEXT ? "'unsafe-inline'" : scriptAddress} 'unsafe-eval'; style-src 'unsafe-inline' ${fonts}; font-src data: ${fonts}; img-src data: blob:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'`
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy.replace(/"/g, '&quot;')}"></head><body>${SCRIPT_TEXT ? `<script>${SCRIPT_TEXT}</script>` : `<script src="${scriptAddress.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></script>`}</body></html>`
+  // &#45; is a hyphen: written out, vite-plugin-singlefile takes this for the
+  // policy of the page it makes, and warns at every build.
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content&#45;Security-Policy" content="${policy.replace(/"/g, '&quot;')}"></head><body>${SCRIPT_TEXT ? `<script>${SCRIPT_TEXT}</script>` : `<script src="${scriptAddress.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></script>`}</body></html>`
 }
 
 /**
