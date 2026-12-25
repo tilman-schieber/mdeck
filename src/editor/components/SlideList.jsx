@@ -5,6 +5,7 @@ import { slideTitle, slideDiagnostics } from '../model.js'
 import { pickSlides } from '../slides.js'
 import { Menu } from './Menu.jsx'
 import { SlidePictures } from './SlidePictures.jsx'
+import { nameOf } from './ChangeCard.jsx'
 
 const VIEW = 'mdeck-editor-slides'
 const isMac = /Mac|iP(?:hone|ad)/.test(navigator.platform)
@@ -12,7 +13,7 @@ const key = (mac, other) => isMac ? mac : other
 
 // The deck's slides, as pictures or as a list of titles: selected, moved and
 // changed here. `act` has what can be done to the selected ones (App.jsx).
-export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, page, drawn, act }) {
+export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, page, drawn, act, proposed = null }) {
   const count = deck.slides.length
   const [titles, setTitles] = useState(() => { try { return localStorage.getItem(VIEW) === 'titles' } catch { return false } })
   const show = next => { setTitles(next); try { localStorage.setItem(VIEW, next ? 'titles' : 'pictures') } catch {} }
@@ -94,6 +95,10 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
   const end = () => { dragged.current = null; setGap(null) }
   const drop = event => { event.preventDefault(); const moved = dragged.current, to = gap; end(); if (moved && to != null) act.move(moved, to) }
 
+  // New slides an AI proposed, where they would stand.
+  const newAt = place => (proposed?.added ?? []).filter(({ at }) => at === place).map(({ item }) => <li key={item.id} role="presentation" class="slide-proposed">
+    <button type="button" aria-pressed={proposed.shown === item} onClick={() => proposed.show(item)}><Icon name="ai" size={13} /><span>{nameOf(item, place)}</span></button></li>)
+
   return <nav class="slide-list" aria-label="Slides">
     <div class="slide-list-head">
       <button type="button" class="btn is-small" onClick={act.add} title={`New slide after the selected one (${key('⌘↩', 'Ctrl+Enter')})`}><Icon name="add" size={14} />New slide</button>
@@ -112,6 +117,7 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
             const hidden = slide.meta.hidden === true, shown = index === selectedIndex, section = sectionOf(slide)
             const classes = ['outline-item', shown && 'is-shown', range.includes(index) && 'is-selected', hidden && 'is-hidden', gap === index && 'is-drop-before', gap === count && index === count - 1 && 'is-drop-after']
             return [
+              ...(index === 0 ? newAt(0) : []),
               section != null && <li class="slide-section" role="presentation" key={`s${index}`}><SectionName name={section} onChange={name => act.section(index, name)} /></li>,
               <li key={index} class={classes.filter(Boolean).join(' ')} role="option" aria-selected={range.includes(index)} aria-label={`${index + 1}: ${title}${hidden ? ', hidden' : ''}${error ? ', has a mistake' : ''}`}
                 tabIndex={shown ? 0 : -1} draggable={count > 1}
@@ -123,11 +129,13 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
                 {titles ? <span class="title">{title}</span> : <span class="slide-spot" style={{ aspectRatio: `${width} / ${height}` }} />}
                 <span class="outline-marks">
                   {problems.length > 0 && <span class={`dot${error ? '' : ' is-warning'}`} title={problems[0].message} />}
+                  {proposed?.changed.has(index) && <span class="ai-mark" title="An AI proposed a change here"><Icon name="ai" size={14} /></span>}
                   {hidden && <span class="slide-off" title="Hidden in the talk"><Icon name="eye-off" size={13} /></span>}
                 </span>
                 <button type="button" class="slide-more" tabIndex={-1} aria-label={`More for slide ${index + 1}`} title="Duplicate, hide, delete and more"
                   onClick={event => { event.stopPropagation(); const box = event.currentTarget.getBoundingClientRect(); openMenu(index, { left: box.left, top: box.bottom + 4 }) }}>⋯</button>
-              </li>]
+              </li>,
+              ...newAt(index + 1)]
           })}
         </ol>
         {!titles && <SlidePictures page={page} drawn={drawn} />}

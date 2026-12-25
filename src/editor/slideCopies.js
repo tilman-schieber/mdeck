@@ -74,7 +74,8 @@ export function createSlideCopies(view, { onCopied = () => {} } = {}) {
 
   function draw() {
     timer = null
-    if (!stage?.isConnected) return
+    // Nothing to copy, or the preview is just loading another page.
+    if (!stage?.isConnected || !page.defaultView) return
     if (restyle) dress()
     const width = Number(stage.getAttribute('width')), height = Number(stage.getAttribute('height'))
     const scheme = page.defaultView.getComputedStyle(page.documentElement).colorScheme

@@ -39,7 +39,7 @@ function withNew(state, from, { manifests, deck, slide, on = 'new', margins }) {
 }
 
 /** `onDone({ registry, apply })`: what was saved, and the change to the deck (deck → source, or { source, index } to go to a slide). */
-export function LayoutStudio({ open, deck, manifests, selectedIndex, onDone, onClose }) {
+export function LayoutStudio({ open, deck, manifests, selectedIndex, onDone, onClose, onAsk }) {
   const { theme: themeId = 'neue' } = deck.deckConfig
   const theme = manifests.themes[themeId]
   const size = { width: deck.deckConfig.width ?? 1920, height: deck.deckConfig.height ?? 1080 }
@@ -208,6 +208,7 @@ export function LayoutStudio({ open, deck, manifests, selectedIndex, onDone, onC
         </ul>
         <div class="panel-section-head"><h2 class="section-title">New, starting from</h2></div>
         <ul class="studio-layouts is-small">
+          <li><button type="button" class="btn is-small" disabled={busy || dirty} title={dirty ? 'Finish or cancel this layout first' : 'An AI proposes layouts for the slide you came from'} onClick={onAsk}><Icon name="ai" size={14} />Ask AI</button></li>
           {bases.map(item => <li key={item.id}><button type="button" class="theme-choice" title={`A new layout like “${item.title}”`} onClick={() => add(item)}><AreaSketch areas={layouts.presetAreas(item.id, margins)} /><small>{item.title}</small></button></li>)}
         </ul>
       </nav>

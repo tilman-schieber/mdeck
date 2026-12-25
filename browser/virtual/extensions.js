@@ -13,7 +13,7 @@ const withOwn = (kind, entry) => {
   return Object.fromEntries(Object.keys(registry()[kind]).map(id => [id, known[id]]))
 }
 
-export const layouts = withOwn('layouts', ({ files, manifest }) => manifest.areas ? {} : ({ render: deckComponent(files.layout, { styles: files.styles, otherwise: builtin.layouts.generic.render }) }))
+export const layouts = withOwn('layouts', ({ files, manifest }) => manifest.areas ? {} : ({ render: deckComponent(files.layout, { styles: files.styles, otherwise: builtin.layouts.generic.render, layout: true }) }))
 export const themes = withOwn('themes', ({ files }) => ({ load: async () => files.styles.map(styleText).join('\n') }))
 export const palettes = withOwn('palettes', () => ({}))
 export const dataviews = withOwn('dataviews', ({ files }) => ({ render: deckComponent(files.view, { styles: files.styles }) }))

@@ -23,6 +23,9 @@ import { savePictureFile, DeckMenu } from '../api.js'
 import { presentHere } from '../present.js'
 import { Resizer } from './Resizer.jsx'
 import { usePanel } from '../usePanel.js'
+import { useAssistant } from '../useAssistant.js'
+import { ProposalStage } from './ProposalStage.jsx'
+import { nameOf } from './ChangeCard.jsx'
 import { roomsIn } from '../../live/roomTag.js'
 import { designUrl, launchPageUrl } from '../designLink.js'
 
@@ -150,6 +153,11 @@ export function App() {
   // just changed shows without loading the page again.
   const { layouts: ownLayouts } = state.manifests
   const overrides = useMemo(() => ({ layouts: Object.fromEntries(Object.entries(ownLayouts).filter(([, manifest]) => manifest.areas)) }), [ownLayouts])
+  // The AI: the task someone came for from elsewhere, and what it proposed.
+  const [wanted, setWanted] = useState(null)
+  const askAi = task => { setWanted({ task }); panel.show('ai') }
+  const reviewing = panel.open && panel.view === 'ai'
+  const ai = useAssistant({ state, stateRef, edit, select, overrides, active: reviewing, addLayouts: (registry, ids) => { shownLayouts.current = ids; dispatch({ type: 'setRegistry', registry }) } })
   useEffect(() => installShortcuts(actions), [])
   useEffect(() => panel.leave(), [state.selectedIndex])
   useEffect(() => {
@@ -196,32 +204,37 @@ export function App() {
   ]
   const shown = hasPanel(picked) && picked.slide === selectedIndex ? picked : null
 
-  if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} />
+  if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} onAsk={() => { setStudio(null); askAi('layout') }} />
   return <div class="editor">
     <TopBar state={state} view={panel.view} panelOpen={panel.open} menu={menu} presentMenu={presentMenu} present={() => present(slide)}
       onUndo={actions.undo} onRedo={actions.redo} onRetry={retry} onInsert={insert} onShare={web ? open('share') : null}
       onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }}
-      onDesign={() => panel.toggle('design')} onPanel={panel.flip} />
+      onDesign={() => panel.toggle('design')} onAi={() => panel.toggle('ai')} aiOpen={ai.open.length} onPanel={panel.flip} />
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
     {state.notice && <div class="banner" role="alert"><span>{state.notice}</span></div>}
     {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
-    <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
-      <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} />
+    <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}${reviewing && ai.items.length ? ' is-reviewing' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
+      <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, show: item => { panel.show('ai'); ai.show(item) } } : null} />
       <Preview source={state.source} overrides={overrides} selection={{ index: selectedIndex, slideId: slide?.id ?? null }} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
-        cover={<PictureDrop onFiles={addPictures} />} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
+        cover={<>
+          {ai.proposal && <ProposalStage proposal={ai.proposal} look={ai.look} onLook={ai.setLook} label={nameOf(ai.shown, ai.slideOf(ai.shown))} page={drawing.page} index={ai.shown.key === null ? null : ai.slideOf(ai.shown)}
+            width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080} reloadKey={previewKey}>
+            <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
+          </ProposalStage>}
+          <PictureDrop onFiles={addPictures} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
         below={<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} />}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />
       {panel.open && <aside class="editor-panel" aria-label="Settings">
         <Resizer onResize={panel.resize} min={260} />
         <SidePanel state={state} view={panel.view} picked={shown} edit={edit} slideEdit={slideEdit} addPictures={addPictures} writePicked={writePicked} pickFile={pickFile} takenRooms={takenRooms}
-          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} />
+          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} onAskAi={askAi} />
       </aside>}
     </div>
     {DeckMenu && <DeckMenu flush={flush} commands={more} />}
     {design && <iframe class="design-layer" title="Themes and palettes" src={design} />}
     {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
-    {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} overrides={overrides} onNewLayout={() => { setPicker(false); setStudio({ open: null }) }} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onInclude={() => { setPicker(false); setInclude(true) }} onClose={() => setPicker(false)} />}
+    {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} overrides={overrides} onNewLayout={() => { setPicker(false); setStudio({ open: null }) }} onAsk={() => { setPicker(false); askAi('new') }} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onInclude={() => { setPicker(false); setInclude(true) }} onClose={() => setPicker(false)} />}
     {include && <IncludeDialog onInsert={text => { actions.insertSlides(text); setInclude(false) }} onClose={() => setInclude(false)} />}
     {outline && <OutlineForm emptyDeck={!deck.slides.length} onInsert={slides => { actions.insertSlides(slides.join('\n---\n')); setOutline(false) }} onClose={() => setOutline(false)} />}
   </div>

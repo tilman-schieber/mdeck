@@ -35,7 +35,7 @@ test('a window that opens later gets the values, but a replay never overrides a 
 })
 
 test('windows that only show the talk do not change shared state', () => {
-  for (const view of ['preview', 'reader', 'follow']) {
+  for (const view of ['preview', 'follow']) {
     resetShared()
     setView(view)
     assert.equal(setShared('a', 1), false, view)
@@ -45,4 +45,16 @@ test('windows that only show the talk do not change shared state', () => {
   setView('audience')
   assert.equal(setShared('a', { when: new Date(0), skip: undefined }), true)
   assert.deepEqual(getShared('a'), { when: '1970-01-01T00:00:00.000Z' }, 'kept as the other windows get it')
+})
+
+test('in the editor and the reader a part can be tried out, and nobody else hears of it', () => {
+  resetShared()
+  const sent = []
+  connectShared(message => sent.push(message))
+  setView('reader', { alone: true })
+  assert.equal(setShared('a', 1), true)
+  assert.equal(getShared('a'), 1)
+  receiveShared({ type: 'shared-ask' })
+  assert.deepEqual(sent, [])
+  resetShared()
 })

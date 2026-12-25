@@ -32,3 +32,17 @@ export const registry = {
   data: Data,
   ...deckComponents,
 }
+
+// The editor shows interactive parts an AI proposed before they are in the
+// deck's folder: components by tag, in place of the registered ones.
+let proposed = {}, version = 0
+const own = { ...registry }
+export const registryVersion = () => version
+export function setProposedParts(next = {}) {
+  const same = Object.keys(next).length === Object.keys(proposed).length && Object.entries(next).every(([tag, part]) => proposed[tag] === part)
+  if (same) return
+  for (const tag of Object.keys(proposed)) if (own[tag]) registry[tag] = own[tag]; else delete registry[tag]
+  proposed = next
+  Object.assign(registry, next)
+  version++
+}

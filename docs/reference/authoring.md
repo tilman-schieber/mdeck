@@ -489,7 +489,7 @@ console.log(fib(10))
 
 | Flag | Effect |
 |---|---|
-| `live` | Adds a Run button; shows the output (`console.log`, `print`) below the block, on the slide: the code gets smaller or scrolls to make room, and long output scrolls |
+| `live` | Adds a Run button; shows the output (`console.log`, `print`) below the block, on the slide: the code gets smaller or scrolls to make room, and long output scrolls. JavaScript and Python only. The code runs in a page of its own and cannot reach the slides |
 | `editable` | Makes the block editable in-browser |
 | `copy` | Adds a clipboard copy button |
 
@@ -1084,7 +1084,8 @@ export default function Counter() {
 - `useView()` says which window the component is in: `presenter` (the
   presenter view's slide), `audience`, `deck`, `follow` (a phone following the
   talk), `preview` (the next-slide preview and the editor) or `reader`.
-  Previews, followers and the reader see shared values but do not change them.
+  The next-slide preview and followers see shared values but do not change them.
+  In the editor and in the reader, what someone tries out stays in that window.
 - Choose names that belong to your component, such as `countdown` or
   `quiz:round`: every component in the deck shares one set of names.
 

@@ -72,7 +72,7 @@ async function init() {
   // and the next-slide preview show what is drawn.
   const drawHere = !audienceMode && !followMode && (!embedded || url.searchParams.get('draw') === '1')
   // What deck components learn from useView() (component.js).
-  setView(audienceMode ? 'audience' : followMode ? 'follow' : readerMode ? 'reader' : embedded ? (drawHere && !editorMode ? 'presenter' : 'preview') : 'deck')
+  setView(audienceMode ? 'audience' : followMode ? 'follow' : readerMode ? 'reader' : embedded ? (drawHere && !editorMode ? 'presenter' : 'preview') : 'deck', { alone: readerMode || (editorMode && embedded) })
 
   injectSpeakerNotes(slides)
   if (presenterMode) startPresenter({ deckConfig, slides })
