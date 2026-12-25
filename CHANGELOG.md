@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The editor on the web opens faster on the first visit: it no longer waits until everything for offline use is downloaded.
-- The editor on the web and the homepage show the tour of mdeck, in place of a talk about a garden.
+- The editor on the web and the homepage show a new example talk, “Why is the sky blue?”, with large pictures, a drawing that builds up, charts, a formula and a poll.
 - **Poll** in the editor opens a menu with every kind of question: multiple choice, scale, number, word cloud, open question and a tap on a picture, and the code to join. They were under **More**.
 - The homepage and the guides use the teal of the mdeck mark for buttons and links, instead of blue.
 

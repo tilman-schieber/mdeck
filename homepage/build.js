@@ -13,7 +13,7 @@ import { homepage } from './page.js'
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..')
 const { version } = createRequire(import.meta.url)('../package.json')
-const example = resolve(root, 'examples/showcase/slides.en.md')
+const example = resolve(root, 'examples/blue-sky/slides.md')
 
 export async function buildHomepage(outDir) {
   await mkdir(outDir, { recursive: true })

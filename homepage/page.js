@@ -40,7 +40,7 @@ export function homepage({ version, appearances = {} }) {
 <section aria-labelledby="try"><h2 id="try">Try a talk here</h2>
 <p>Click through the slides, then pick another look. The content stays the same.</p>
 <figure class="slide-example" data-preview>
-<figcaption><span>A tour of mdeck</span><a href="example.html">Open full size</a></figcaption>
+<figcaption><span>Why is the sky blue?</span><a href="example.html">Open full size</a></figcaption>
 <iframe title="An example talk" src="example.html?embedded=1&amp;controls=1&amp;draw=1&amp;palette=&amp;appearance=" loading="lazy"></iframe>
 <div class="preview-controls"><span>Use the arrow keys, or move over the slide for its buttons.</span><div class="appearance-switch" role="radiogroup" aria-label="Light or dark"><button type="button" role="radio" data-set-appearance="light">Light</button><button type="button" role="radio" data-set-appearance="dark">Dark</button></div></div>
 <div class="theme-picker" role="radiogroup" aria-label="Theme">${picker}</div></figure></section>

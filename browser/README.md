@@ -13,7 +13,7 @@ npm run test:browser-editor                  # go through it in a real Chrome
 npm run test:offline                         # start it, edit and present with the network gone
 ```
 
-It opens with the tour, `examples/showcase`.
+It opens with the example `examples/blue-sky`.
 
 | Where | What it does | On the command line |
 | --- | --- | --- |
