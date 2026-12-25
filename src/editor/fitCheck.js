@@ -14,6 +14,7 @@ export function createFitCheck({ width, height }) {
   const listeners = new Set()
   const hear = event => { if (event.source === frame.contentWindow && event.origin === location.origin) for (const listener of [...listeners]) listener(event.data ?? {}) }
   window.addEventListener('message', hear)
+  // A part gives up on its own first (IsolatedPart.jsx), and says why.
   // The first message that `wanted` takes, or null after `time`.
   const next = (wanted, time) => new Promise(done => {
     const listen = data => { if (wanted(data)) finish(data) }
@@ -28,12 +29,12 @@ export function createFitCheck({ width, height }) {
   async function draw({ source, index, overrides, tag }) {
     if (!await ready) return { problems: [], failure: null }
     const drawn = next(data => data.deckRendered, 15000)
-    const part = tag ? next(data => data.deckPart?.tag === tag, 15000) : null
+    const part = tag ? next(data => data.deckPart?.tag === tag, 25000) : null
     post({ deckSource: { source, overrides, selection: { index, slideId: null } } })
     const { deckRendered } = await drawn ?? {}
     if (!deckRendered || deckRendered.error) return { problems: [], failure: deckRendered?.error ?? null }
     post({ deckControl: { command: 'setState', value: { index, step: 999 } } })
-    if (part) { const { deckPart } = await part ?? {}; if (deckPart?.problem) return { problems: [], failure: deckPart.problem } }
+    if (part) { const { deckPart } = await part ?? { deckPart: { problem: 'it did not appear' } }; if (deckPart.problem) return { problems: [], failure: deckPart.problem } }
     const page = frame.contentWindow
     await Promise.race([Promise.all([page.document.fonts.ready, ...[...page.document.images].map(image => image.decode().catch(() => {}))]), pause(4000)])
     await pause(120)

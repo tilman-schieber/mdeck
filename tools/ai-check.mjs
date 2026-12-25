@@ -93,6 +93,14 @@ const service = createServer(async (request, response) => {
 const portOf = async server => { await new Promise(done => server.listen(0, '127.0.0.1', done)); return server.address().port }
 const serviceAddress = `http://127.0.0.1:${await portOf(service)}`
 
+// Where a part got to that does not show.
+const PARTS = `(async () => {
+  const shown = document.querySelector('.proposal-slide iframe')?.contentDocument
+  const parts = [...shown?.querySelectorAll('.isolated-part') ?? []].map(part => [part.innerText, part.querySelector('iframe')?.style.cssText, !!part.closest('[data-deck-active]')])
+  const start = performance.now(), script = await fetch('./__mdeck/ai/part.js').then(async answer => [answer.status, (await answer.text()).length, Math.round(performance.now() - start)], error => error.message)
+  return JSON.stringify({ proposal: document.querySelector('.proposal')?.innerText, parts, script })
+})()`
+
 // ─── What a person does, the same in both ─────────────────────────────────
 
 async function check(name, page, { address, source, files, secrets }) {
@@ -101,7 +109,7 @@ async function check(name, page, { address, source, files, secrets }) {
   const until = async (what, met) => {
     for (const end = Date.now() + 25000; Date.now() < end;) { if (await met()) return; await delay(50) }
     await picture('failed')
-    throw new Error(`${name}: ${what} did not happen. The slides:\n${await source()}\nThe panel:\n${await page.evaluate("document.querySelector('.editor-panel')?.innerText")}`)
+    throw new Error(`${name}: ${what} did not happen. The slides:\n${await source()}\nThe panel:\n${await page.evaluate("document.querySelector('.editor-panel')?.innerText")}\nOver the slide:\n${await page.evaluate(PARTS)}`)
   }
   const shows = expression => until(expression, () => page.evaluate(`(() => { try { return !!(${expression}) } catch { return false } })()`))
   const button = (words, within = 'document') => `[...${within}.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(words)} && b.offsetParent && !b.disabled)`
@@ -227,7 +235,7 @@ async function inEdit(browser) {
     await check('edit', page, { address, source: async () => file('slides.md'),
       files: async () => Object.fromEntries(['components/BedPlanner.jsx', 'extensions/heading-aside/extension.toml'].flatMap(path => file(path) === undefined ? [] : [[path, file(path)]])),
       secrets: async () => read(home)('ai-connections.json') ?? '' })
-  } finally { editor.kill() }
+  } catch (error) { console.error(`mdeck edit said:\n${log}`); throw error } finally { editor.kill() }
 }
 
 async function inBrowser(browser) {
