@@ -20,10 +20,8 @@ for (const mode of ['production', 'reader']) await build({ configFile: resolve(r
 
 // A site that can go away: then every connection is cut.
 let online = true
-const served = []
 const files = serveDirectory(dist)
 const server = createServer((request, response) => {
-  if (request.url.includes('files-worker')) served.push(online ? 'worker' : 'cut')
   if (!online) return request.socket.destroy()
   response.setHeader('Cache-Control', 'no-store')
   request.url = request.url.replace(/^\/(?=\?|$)/, '/index.html')
@@ -90,14 +88,10 @@ try {
   change('editor.html', '<html', '<html data-new-version')
   change('files-worker.js', "VERSION = '", "VERSION = 'next-")
   online = true
-  // The first try after the connection returned may fail or stay unanswered.
-  await editor.evaluate(`window.updates = []; window.asking = setInterval(async () => {
-    const registration = await navigator.serviceWorker.getRegistration()
-    if (registration.waiting) return clearInterval(window.asking)
-    const n = window.updates.push('asked') - 1
-    registration.update().then(() => { window.updates[n] = 'answered' }, error => { window.updates[n] = String(error) })
-  }, 1000); true`)
-  await until(editor, 'navigator.serviceWorker.getRegistration().then(registration => !!registration.waiting)').catch(async error => { throw new Error(`${error.message}\nTries: ${await editor.evaluate('window.updates.join("; ")')}\nServed: ${served.join(' ')}`) })
+  // Not awaited, so that a Chrome that gets stuck here is told by the next
+  // line: Debian's Chromium 156 at times never fetches the new version.
+  await editor.evaluate('navigator.serviceWorker.getRegistration().then(registration => { registration.update().catch(() => {}); return true })')
+  await until(editor, 'navigator.serviceWorker.getRegistration().then(registration => !!registration.waiting)')
   await editor.send('Page.reload')
   await until(editor, `!!${preview}`)
   assert.equal(await editor.evaluate("'newVersion' in document.documentElement.dataset"), false, 'an open editor stays at its version')
