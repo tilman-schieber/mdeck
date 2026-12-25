@@ -1,5 +1,6 @@
 // Maps layout property schemas to form controls and back.
 import yaml from 'js-yaml'
+import { readYaml } from '../core/source.js'
 
 export function fieldKind(schema = {}) {
   if (Array.isArray(schema.enum) && schema.enum.length) return 'select'
@@ -22,7 +23,7 @@ export function parseFieldValue(kind, raw, schema = {}) {
   if (kind === 'yaml') {
     if (String(raw).trim() === '') return { value: undefined }
     try {
-      const value = yaml.load(raw)
+      const value = readYaml(raw)
       return { value }
     } catch (error) { return { error: error.reason ?? error.message } }
   }

@@ -1,4 +1,10 @@
 import yaml from 'js-yaml'
+
+// A date stays as it is written (2026-05-12), on a slide as in the file, and
+// does not become a point in time in someone's time zone.
+const SCHEMA = yaml.CORE_SCHEMA.extend({ implicit: [yaml.types.merge], explicit: [yaml.types.binary, yaml.types.omap, yaml.types.pairs, yaml.types.set] })
+export const readYaml = text => yaml.load(text, { schema: SCHEMA })
+
 // All ranges are half-open UTF-16 offsets into the original source string.
 export function sourceLines(source) {
   const lines = []
@@ -106,7 +112,7 @@ export function firstYamlKey(text) {
 // when no keys remain. `leadKeys` moves a recognized key to the top so
 // legacy slide metadata and deck frontmatter keep being detected.
 export function patchYamlMapping(text, patch, { newline = detectNewline(text), leadKeys = null } = {}) {
-  const existing = text.trim() ? yaml.load(text) : null
+  const existing = text.trim() ? readYaml(text) : null
   if (existing != null && (typeof existing !== 'object' || Array.isArray(existing))) throw new Error('Metadata must be a YAML mapping')
   const blocks = [{ key: null, lines: [] }]
   for (const line of sourceLines(text)) {

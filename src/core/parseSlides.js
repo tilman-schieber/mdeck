@@ -1,5 +1,4 @@
-import yaml from 'js-yaml'
-import { sourceLines, fenceState, scanDirectives, diagnostic, isIncludeLine } from './source.js'
+import { readYaml, sourceLines, fenceState, scanDirectives, diagnostic, isIncludeLine } from './source.js'
 export { sourceLines, fenceState } from './source.js'
 
 export const DECK_KEYS = new Set('theme palette appearance params meta width height show lang labels callouts reader components server session bibliography csl nocite hotspots time reactions'.split(' '))
@@ -128,7 +127,7 @@ export function parseSlides(source) {
   const text = segment => source.slice(segment.start, segment.end).trim()
   const readMeta = segment => {
     try {
-      const value = yaml.load(source.slice(segment.start, segment.end))
+      const value = readYaml(source.slice(segment.start, segment.end))
       if (!isPlainObject(value)) throw new Error('Metadata must be a YAML mapping')
       return value
     } catch (error) {

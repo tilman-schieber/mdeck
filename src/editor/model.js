@@ -1,7 +1,7 @@
 // Read-only helpers that derive editor views from the parsed deck and the
 // extension manifests.
 import { marked } from 'marked'
-import { findSlide, removeRegion, setRegion, setSlideMeta } from '../core/editDeck.js'
+import { findSlide, removeRegion, setRegion, setSlideMeta, setDeckConfig } from '../core/editDeck.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { insertPictures } from './markdownText.js'
 import { readBlocks } from './canvas/source.js'
@@ -151,10 +151,11 @@ const replacePicture = (text, path) => text.replace(/(!\[[^\]]*\]\()(?:<[^>]*>|[
 
 /**
  * A change made on the slide itself (canvas/canvas.js): new text for some of
- * the slide's regions, and settings. Does nothing when the slide is no longer
+ * the slide's regions, and settings; `config` has some of the whole talk's,
+ * such as { meta: { author } }, where null takes one away. Does nothing when the slide is no longer
  * the one the change was made to.
  */
-export function applyCanvasEdit(deck, { index, changes, meta, props }) {
+export function applyCanvasEdit(deck, { index, changes, meta, props, config }) {
   let next = deck
   const slide = () => next.slides[index]
   if (!slide()) return deck.source
@@ -162,6 +163,10 @@ export function applyCanvasEdit(deck, { index, changes, meta, props }) {
   for (const { region, content } of changes) next = parseSlides(setRegion(next, slide().id, region, content))
   if (meta) next = parseSlides(setSlideMeta(next, slide().id, Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, metaValue(key, value)]))))
   for (const [key, value] of Object.entries(props ?? {})) next = parseSlides(setSlideProp(next, slide().id, key, value ?? undefined))
+  for (const [group, values] of Object.entries(config ?? {})) {
+    const kept = Object.entries({ ...(next.deckConfig[group] ?? {}), ...values }).filter(([, value]) => value != null)
+    next = parseSlides(setDeckConfig(next, { [group]: kept.length ? Object.fromEntries(kept) : undefined }))
+  }
   return next.source
 }
 const metaValue = (key, value) => value == null ? undefined : key === 'number' && /^(?:0|[1-9]\d*)$/.test(value) ? Number(value) : value

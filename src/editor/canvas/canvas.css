@@ -15,6 +15,8 @@ mdeck-t[data-mdeck-editing] { display: inline-block; vertical-align: baseline; }
 mdeck-t:empty { display: inline-block; min-width: 0.6em; }
 /* Also what a theme lets presses through, such as a large chapter number. */
 deck-stage[data-canvas] [data-meta] { pointer-events: auto !important; }
+/* What the frame around a slide shows of the talk: author, organization, section. */
+deck-stage[data-canvas] :is([data-deck], [data-section]) { pointer-events: auto !important; cursor: text; }
 /* A press on an online video selects it instead of playing it. */
 deck-stage[data-canvas] iframe { pointer-events: none; }
 /* The empty areas of a layout, which show nowhere else (layouts/AreaLayout.jsx). */
