@@ -9,6 +9,7 @@ import { deckZip } from '../src/core/deckFiles.js'
 import { EXAMPLES } from '../src/start/newTalk.js'
 import { baseConfig } from '../src/build/config.js'
 import { slidesPlugin } from '../src/build/slidesPlugin.js'
+import { partScript } from '../src/build/partScript.js'
 import { builtinExtensionsRoot, frameworkRoot, runtimeRoot } from '../src/paths.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -27,7 +28,7 @@ const VIRTUAL = Object.fromEntries(Object.entries({
 const READER_NODE = { sucrase: 'node/none.js' }
 const NODE = { fs: 'node/fs.js', path: 'node/path.js', crypto: 'node/crypto.js', os: 'node/os.js', 'sync-fetch-undici': 'node/no-fetch.js' }
 // Modules that need a server or a disk, and what stands in for them.
-const SWAPPED = new Map([[resolve(frameworkRoot, 'src/runtime/deckWrites.js'), 'deckWrites.js'], [resolve(frameworkRoot, 'src/runtime/presenter/computer.js'), 'computer.js'], [resolve(frameworkRoot, 'src/editor/api.js'), 'api.js'], [resolve(frameworkRoot, 'src/paths.js'), 'paths.js']])
+const SWAPPED = new Map([[resolve(frameworkRoot, 'src/runtime/deckWrites.js'), 'deckWrites.js'], [resolve(frameworkRoot, 'src/runtime/presenter/computer.js'), 'computer.js'], [resolve(frameworkRoot, 'src/editor/api.js'), 'api.js'], [resolve(frameworkRoot, 'src/ai/client.js'), 'ai.js'], [resolve(frameworkRoot, 'src/runtime/isolated/scriptAddress.js'), 'partScript.js'], [resolve(frameworkRoot, 'src/paths.js'), 'paths.js']])
 
 // The manifests and starters of mdeck's extensions; of other files, only
 // that they are there.
@@ -65,7 +66,7 @@ function browserDeck({ reader }) {
       const node = NODE[id.replace(/^node:/, '')] ?? (reader ? READER_NODE[id] : null)
       if (node) return resolve(here, node)
       if (reader && /\/build\/bibliography\.js$/.test(id) && importer?.startsWith(here)) return resolve(here, 'node/none.js')
-      if (!/\/(api|paths|deckWrites|computer)\.js$/.test(id)) return
+      if (!/\/(api|paths|deckWrites|computer|client|scriptAddress)\.js$/.test(id)) return
       const found = await this.resolve(id, importer, { ...options, skipSelf: true })
       return SWAPPED.has(found?.id) ? resolve(here, SWAPPED.get(found.id)) : found
     },
@@ -74,8 +75,9 @@ function browserDeck({ reader }) {
       if (id !== '\0virtual:browser-deck') return
       return `export const example = ${JSON.stringify(readFileSync(deck, 'utf8'))}\nexport const extensions = ${JSON.stringify(extensionFiles())}\nexport const version = ${JSON.stringify(version)}`
     },
-    generateBundle() {
+    async generateBundle() {
       if (reader) return
+      this.emitFile({ type: 'asset', fileName: '_mdeck/part.js', source: await partScript() })
       this.emitFile({ type: 'asset', fileName: '_mdeck/write-slides.md', source: readFileSync(resolve(frameworkRoot, 'skills/write-slides/SKILL.md')) })
       for (const example of EXAMPLES) this.emitFile({ type: 'asset', fileName: `_mdeck/examples/${example.id}.zip`, source: exampleZip(example) })
     },

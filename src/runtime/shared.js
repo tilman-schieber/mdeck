@@ -25,12 +25,13 @@ export function currentView() { return view }
 
 function notify(name) {
   for (const listener of listeners.get(name) ?? []) listener(values.get(name))
+  for (const listener of everyListener) listener(name, values.get(name))
 }
 
 // Asks the others once, when this window has both a bus and a component
 // that uses shared state.
 function ask() {
-  if (asked || !send || !listeners.size) return
+  if (asked || !send || !(listeners.size || everyListener.size)) return
   asked = true
   send({ type: 'shared-ask' })
 }
@@ -53,6 +54,11 @@ export function receiveShared(message) {
   notify(message.name)
 }
 
+/** Every value there is, and each that changes: for parts in frames of their own (isolated/). */
+export const sharedValues = () => [...values]
+const everyListener = new Set()
+export function subscribeAllShared(listener) { everyListener.add(listener); ask(); return () => everyListener.delete(listener) }
+
 export function getShared(name) { return values.get(name) }
 
 /** Sets a value here and in every other window; ignored where the talk is only shown. */
@@ -74,4 +80,4 @@ export function subscribeShared(name, listener) {
 }
 
 /** For tests: forget everything. */
-export function resetShared() { values.clear(); listeners.clear(); send = null; asked = false; view = 'deck' }
+export function resetShared() { values.clear(); listeners.clear(); everyListener.clear(); send = null; asked = false; view = 'deck' }

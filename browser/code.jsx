@@ -1,14 +1,23 @@
-// The deck's own code (components, layouts, dataviews), run in the page. It
-// runs only when the person who opened the deck allowed it (DeckMenu.jsx),
-// and each file only once a slide needs it. A file may import mdeck's
-// modules, Preact, files of the deck, and packages from npm once those were
-// fetched for it (npm.js).
+// The deck's own code (components, layouts, dataviews). It runs only when the
+// person who opened the deck allowed it (DeckMenu.jsx), and each file only
+// once a slide needs it. A file may import mdeck's modules, Preact, files of
+// the deck, and packages from npm once those were fetched for it (npm.js).
+// At the editor's address it runs in frames of its own (src/runtime/isolated),
+// away from the decks and keys kept here. A file for readers has nothing to
+// keep it from: there it runs in the page.
 import { h } from 'preact'
+import { useEffect, useState } from 'preact/hooks'
 import { deck, base, embedded } from './deck.js'
 import { deckRoot } from './paths.js'
 import { files, existsSync } from './node/fs.js'
 import { resolve, dirname } from './node/path.js'
 import { fileUrl, PACKAGES } from './store.js'
+import { IsolatedPart } from '../src/runtime/isolated/IsolatedPart.jsx'
+import { IsolatedLayout } from '../src/runtime/isolated/IsolatedLayout.jsx'
+import { importsOf } from '../src/runtime/isolated/partBundle.js'
+
+// Only a file for readers holds its deck itself (readerFile.js).
+const ALONE = !!document.getElementById('mdeck-deck')
 
 let transform = null
 let host = {}
@@ -99,14 +108,83 @@ function importFrom(from, name) {
   return { __esModule: true, default: urlOf(file) }
 }
 
+// ─── In a frame of its own ────────────────────────────────────────────────
+
+const dataUrlOf = blob => new Promise((done, fail) => { const reader = new FileReader(); reader.onload = () => done(reader.result); reader.onerror = () => fail(reader.error); reader.readAsDataURL(blob) })
+// The frame cannot load a file, so what the code names goes along whole.
+async function dataUrl(file) {
+  const url = urlOf(file)
+  if (url.startsWith('data:')) return url
+  const answer = await fetch(url)
+  if (!answer.ok) throw new Error(`${file.slice(deckRoot.length + 1)} was not found`)
+  return dataUrlOf(await answer.blob())
+}
+async function styleWhole(file) {
+  let text = styleText(file)
+  for (const [, , url] of text.matchAll(/url\(\s*(["']?)([^"')]+)\1\s*\)/g)) if (url.startsWith(base)) text = text.replaceAll(url, await dataUrl(resolve(deckRoot, decodeURIComponent(url.slice(base.length)))).catch(() => 'data:,'))
+  return text
+}
+
+/** A file with everything it needs, for a frame: { entry, styles, bundle }. */
+async function bundleOf(entry, styles) {
+  const bundle = {}
+  const packaged = id => {
+    if (bundle[id]) return id
+    const { code, imports = {}, json, css } = ofPackages().files[id]
+    bundle[id] = { ...(json ? { value: JSON.parse(json) } : {}), ...(css ? { css } : {}), ...(code ? { code, imports: Object.fromEntries(Object.entries(imports).filter(([, target]) => target)) } : {}) }
+    for (const target of Object.values(bundle[id].imports ?? {})) if (target !== 'none') packaged(target)
+    return id
+  }
+  async function add(file, query = '') {
+    const id = query ? `${file}?${query}` : file
+    if (bundle[id]) return id
+    if (query === 'raw') bundle[id] = { value: files.get(file), wrapped: true }
+    else if (query !== 'url' && /\.jsx?$/.test(file)) {
+      const own = bundle[id] = { code: embedded?.compiled?.[file.slice(deckRoot.length + 1)] ?? compile(file), imports: {} }
+      for (const name of new Set(importsOf(own.code))) {
+        if (Object.hasOwn(host, name)) continue
+        if (!/^\.{0,2}\//.test(name)) {
+          const root = ofPackages().roots[name.split('?')[0]]
+          if (!root) throw new Error(`"${name}" is a package from npm. Get it under Files.`)
+          own.imports[name] = packaged(root)
+          continue
+        }
+        const [ref, wanted] = name.split('?')
+        const target = find(file, ref)
+        if (!target) throw new Error(`"${name}" was not found`)
+        own.imports[name] = await add(target, wanted)
+      }
+    } else if (query !== 'url' && /\.json$/.test(file)) bundle[id] = { value: JSON.parse(files.get(file)), wrapped: true }
+    else if (query !== 'url' && /\.css$/.test(file)) bundle[id] = { css: await styleWhole(file) }
+    else bundle[id] = { value: await dataUrl(file), wrapped: true }
+    return id
+  }
+  if (!existsSync(entry)) throw new Error('The file was not found')
+  await add(entry)
+  for (const style of styles) await add(style)
+  return { entry, styles, bundle }
+}
+const bundles = new Map()
+const bundled = (file, styles) => { if (!bundles.has(file)) bundles.set(file, bundleOf(file, styles)); return bundles.get(file) }
+
+function DeckPart({ file, styles, props }) {
+  const [part, setPart] = useState(null)
+  useEffect(() => { let gone = false; bundled(file, styles).then(value => { if (!gone) setPart(value) }, error => { if (!gone) setPart({ problem: error.message }) }); return () => { gone = true } }, [file])
+  if (!part) return <div data-part-waiting />
+  if (part.problem) return <Problem file={file} message={part.problem} />
+  return <IsolatedPart {...part} props={props} title={file.split('/').pop().replace(/\.jsx$/, '')} />
+}
+
 const Problem = ({ file, message }) => <div class="dataview-problem" role="alert"><strong>{file.slice(deckRoot.length + 1)}</strong><ul><li>{message}</li></ul></div>
 
 // The default export of one of the deck's files, as a component that stands
 // in for it until it is first drawn; `otherwise` is drawn where the deck's
 // code may not run.
-export function deckComponent(file, { styles = [], otherwise = null } = {}) {
+export function deckComponent(file, { styles = [], otherwise = null, layout = false } = {}) {
+  const loadPart = () => bundled(file, styles)
   return function DeckCode(props) {
     if (!deck.trusted) return otherwise ? h(otherwise, props) : <Problem file={file} message="This part is code that came with the deck. It was not allowed to run when the deck was opened." />
+    if (!ALONE) return layout ? <IsolatedLayout {...props} load={loadPart} name={file.slice(deckRoot.length + 1)} /> : <DeckPart file={file} styles={styles} props={props} />
     let Component
     try {
       if (!existsSync(file)) throw new Error('The file was not found')

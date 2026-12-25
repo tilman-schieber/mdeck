@@ -79,13 +79,13 @@
     "prismjs": "^1.30.0",
     "qrcode": "^1.5.4",
     "smol-toml": "^1.9.0",
+    "sucrase": "^3.35.1",
     "vite": "^8.3.1",
     "vite-plugin-singlefile": "^2.3.3",
     "ws": "^8.22.0"
   },
   "devDependencies": {
     "parse5": "^8.0.1",
-    "semver": "^7.8.6",
-    "sucrase": "^3.35.1"
+    "semver": "^7.8.6"
   }
 }

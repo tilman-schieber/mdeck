@@ -9,6 +9,7 @@ import { resolve, dirname } from 'node:path'
 import { mdeckHome } from '../extensions/discover.js'
 import { shownConnection, withConnection } from '../ai/connections.js'
 import { AiError, complete, listModels } from '../ai/providers.js'
+import { partScript } from './partScript.js'
 import { isAllowedRequest, readJson, send } from './editorPlugin.js'
 
 export const connectionsFile = () => resolve(mdeckHome(), 'ai-connections.json')
@@ -80,6 +81,12 @@ export function aiMiddleware(deckFile, { store = createConnectionStore(), design
       if (is('POST', 'connections')) return send(response, 200, { connection: shownConnection(store.save(await readJson(request) ?? {})) })
       if (is('DELETE', 'connections')) { store.remove(id); return send(response, 200, {}) }
       if (is('GET', 'models')) return send(response, 200, { models: await listModels(store.find(id), { signal: stopped.signal }) })
+      // The script inside the frames of proposed parts (src/runtime/isolated).
+      if (is('GET', 'part.js')) {
+        const script = await partScript()
+        response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
+        return response.end(script)
+      }
       if (is('GET', 'parts')) return send(response, 200, { parts: designOnly ? {} : deckParts(deckFile) })
       if (is('PUT', 'parts')) {
         if (designOnly) return send(response, 403, { error: 'There is no deck to add a part to' })

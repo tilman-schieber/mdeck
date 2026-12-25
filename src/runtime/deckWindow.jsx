@@ -76,7 +76,9 @@ async function startEditorPreview(control, { canvas: wanted }) {
     const { createCanvas } = await import('../editor/canvas/canvas.js')
     canvas = createCanvas({ post: toParent, mount: context => mountDeck({ ...context, editor: true }) })
   }
+  const { partOverrides } = await import('./isolated/proposed.jsx')
   const bridge = createEditorBridge({
+    setProposedParts: partOverrides(toParent),
     parse: parseSlides, validate: deck => validateDeck(deck, { layouts: currentManifests() }), loadTheme, setExtensionOverrides, setLayoutOverrides,
     setCalloutLabels: config => { setCalloutLabels(config); setDeckLanguage(config); document.documentElement.lang = deckLanguage() },
     applyOverrides: withConfigOverrides, mount: context => canvas ? canvas.mount(context) : mountDeck({ ...context, editor: true }), post: toParent,
