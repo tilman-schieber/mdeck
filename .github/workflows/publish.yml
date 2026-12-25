@@ -35,11 +35,15 @@ jobs:
       - run: npm run test:server
       - run: npm run test:docs
       - run: npm run test:offline
-      - run: npm publish --provenance --access public
+      # A beta (v4.0.0-beta.1) goes to `mdeck@next`; `npm install mdeck` stays at the last full release.
+      - run: |
+          case "$GITHUB_REF_NAME" in *-*) tag=next;; *) tag=latest;; esac
+          npm publish --provenance --access public --tag "$tag"
       - run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          case "$GITHUB_REF_NAME" in *-*) beta=--prerelease;; *) beta=;; esac
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --verify-tag \
+            gh release create "$GITHUB_REF_NAME" --verify-tag $beta \
               --title "mdeck ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
         env:
           GH_TOKEN: ${{ github.token }}
