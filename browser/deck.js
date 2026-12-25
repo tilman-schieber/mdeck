@@ -36,9 +36,25 @@ export async function loadFiles() {
     return
   }
   await openFiles(deck.id)
+  await bringExample()
   if (globalThis.caches) window.addEventListener('pagehide', () => { if (opened) holdFiles(deck.id) })
   await readFiles()
   files.set(deckPath, deck.source)
+}
+
+// The example that the editor opens with has pictures beside it, in the zip
+// file that the menu opens it from. Without a network its text is there alone.
+const BROUGHT = 'mdeck-browser-example'
+async function bringExample() {
+  if (deck.hash !== 'example' || !globalThis.caches) return
+  try {
+    if (localStorage.getItem(BROUGHT) === deck.id && await caches.has(cacheName(deck.id))) return
+    const [{ readZip, deckFrom }, answer] = await Promise.all([import('../src/core/deckFiles.js'), fetch(new URL(`_mdeck/examples/${example.id}.zip`, base))])
+    if (!answer.ok) return
+    const { files: beside } = deckFrom(readZip(new Uint8Array(await answer.arrayBuffer())), `${example.id}/${deck.file}`)
+    for (const [path, data] of Object.entries(beside)) await putFile(await openCache(), path, data, { base })
+    localStorage.setItem(BROUGHT, deck.id)
+  } catch (error) { console.warn(error) }
 }
 
 // Themes and palettes installed for every deck, all in one entry, under the

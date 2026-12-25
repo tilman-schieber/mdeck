@@ -16,7 +16,9 @@ import { builtinExtensionsRoot, frameworkRoot, runtimeRoot } from '../src/paths.
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { version } = JSON.parse(readFileSync(resolve(here, '../package.json'), 'utf8'))
-const deck = resolve(frameworkRoot, 'examples/project-update/slides.md')
+// The talk the editor opens with: the tour, which shows what mdeck can do.
+const tour = EXAMPLES.find(({ id }) => id === 'showcase')
+const deck = resolve(frameworkRoot, 'examples', tour.id, tour.file)
 // Only what comes with mdeck, whatever is installed on the building computer.
 process.env.MDECK_HOME = resolve(here, 'no-user-extensions')
 
@@ -80,7 +82,7 @@ function browserDeck({ reader }) {
     load(id) {
       if (id === '\0virtual:browser-theme-styles') return `export default ${JSON.stringify(themeStyles())}`
       if (id !== '\0virtual:browser-deck') return
-      return `export const example = ${JSON.stringify(readFileSync(deck, 'utf8'))}\nexport const extensions = ${JSON.stringify(extensionFiles())}\nexport const version = ${JSON.stringify(version)}`
+      return `export const example = ${JSON.stringify({ source: readFileSync(deck, 'utf8'), id: tour.id, file: tour.file })}\nexport const extensions = ${JSON.stringify(extensionFiles())}\nexport const version = ${JSON.stringify(version)}`
     },
     async generateBundle() {
       if (reader) return
