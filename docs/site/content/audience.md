@@ -171,6 +171,10 @@ The phones never load your slides. A small **server** connects your screen and t
 
 So you present from your own computer with `mdeck run`, always with the slides as they are right now, and nothing needs to be uploaded. Only the server has to be reachable by the phones.
 
+## From the editor on the web
+
+Choose **Phones and polls…** beside **Present** and enter the address and code of an mdeck server. Polls then work as described here, and your talk stays in your browser. Without a server, a poll shows its question but nobody can answer.
+
 ## Try it on your computer
 
 `mdeck run` has a server built in:

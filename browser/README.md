@@ -1,14 +1,16 @@
-# Browser-only editor (prototype)
+# The editor on the web
 
 `mdeck edit` without a command line: the same editor and deck runtime, built
-as plain files. It is not published, not part of the npm package, and not
-linked from the documentation.
+as plain files, for <https://app.mdeck.tilmans.ch>. It is not part of the npm
+package. Each release on GitHub has it as `mdeck-editor.tar.gz`. The guide for
+the people who use it is `docs/site/content/web-editor.md`.
 
 ```sh
 npm run browser-editor                       # build and open it
 npm run build:browser-editor                 # only build, into browser/dist
 node bin/mdeck.js server --editor browser/dist   # hand it out at /edit/, with live polls
 npm run test:browser-editor                  # go through it in a real Chrome
+npm run test:offline                         # start it, edit and present with the network gone
 ```
 
 It opens the example `examples/project-update`.
@@ -69,6 +71,37 @@ MDeck server must pass WebSockets on.
 published and as long as the deck here has the same ones.
 
 Service workers need `https://`, except on `localhost`.
+
+## Without a network
+
+The service worker (`public/files-worker.js`) keeps every file of the editor
+when it is first opened, so it starts, edits and presents offline, and can be
+installed as an app. The build writes the list of files and a version into it.
+A new version is fetched beside the old one and takes over when all windows of
+the editor are closed, so nothing changes during a talk. Fonts are kept once a
+deck has used them.
+
+## A link with a theme
+
+`editor.html?theme=glass&palette=lagoon&appearance=dark` asks whether to use
+that look in the open deck or in a new one, and installs what is missing from
+the theme repository. The gallery's **Use in the editor** makes these links.
+
+## Putting it online
+
+`hosting/Caddyfile` has the entries for <https://mdeck.tilmans.ch> (homepage,
+guides and gallery, passed on from GitHub Pages) and for the editor's own
+address. `hosting/update-editor.sh` fetches the newest release into
+`/srv/mdeck-editor`, checks it and switches `current` to it; the versions
+before stay there, to go back to. On another host, mind that
+
+- the editor needs an address of its own. Other pages there could read the
+  decks and the keys of AI services.
+- `/` without a query leads to `/editor.html`; `/?view=…` is the deck itself.
+- only `_mdeck/*-<hash>.*` may be cached for long, never `files-worker.js`.
+- the pages bring their own `Content-Security-Policy`. One from the web server
+  with `script-src` or `connect-src` breaks code on slides and asking an AI.
+  `frame-ancestors 'self'` is right.
 
 ## A deck's own code
 

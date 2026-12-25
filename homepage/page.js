@@ -2,6 +2,8 @@
 // guides lie beside it in docs/, the theme gallery in themes/. It uses the
 // guides' stylesheet, preview and pictures.
 const REPO = 'https://github.com/tilman-schieber/mdeck'
+// At an address of its own: it keeps people's talks and keys, which other pages must not reach.
+const EDITOR = 'https://app.mdeck.tilmans.ch/'
 
 const FEATURES = [
   ['polls', 'Ask the room', 'A poll slide with live bars and a QR code, and a phone with one answer picked', 'People scan a code and answer on their phones. The bars on your slide grow as the votes come in.', 'audience.html'],
@@ -14,13 +16,7 @@ const FEATURES = [
 const THEMES = [['editorial', 'Editorial'], ['bauhaus', 'Bauhaus'], ['cinema', 'Cinema'], ['terminal', 'Terminal'], ['sketch', 'Sketch'], ['bento', 'Bento'], ['riso', 'Riso'], ['wayfinding', 'Wayfinding']]
 const TRY = [['work', 'Work', 'light'], ['neue', 'Neue', 'light'], ['academic', 'Academic', 'light'], ['minimal', 'Minimal', 'light'], ['plain', 'Plain', 'light'], ['glass', 'Glass', 'light']]
 
-// `editor` is the address of the web editor, once it is online. Until then
-// the page leads to installing mdeck and claims nothing it cannot do.
-export function homepage({ version, editor = null, appearances = {} }) {
-  const start = editor ? `<a class="button" href="${editor}">Open the editor</a>` : '<a class="button" href="docs/getting-started.html">Get started</a>'
-  const lead = editor
-    ? 'MDeck runs in your browser. There is no account and nothing to install, and your talks stay on your computer.'
-    : 'MDeck runs on your computer and presents in your browser. There is no account, and your talks are files that belong to you.'
+export function homepage({ version, appearances = {} }) {
   const features = FEATURES.map(([picture, title, alt, text, href]) => `<li><a href="docs/${href}"><img src="docs/images/features/${picture}.webp" alt="${alt}" width="900" height="500" loading="lazy"><h3>${title}</h3></a><p>${text}</p></li>`).join('\n')
   const themes = THEMES.map(([id, title]) => `<li><a href="themes/?theme=${id}"><img src="themes/previews/themes/${id}.webp" alt="" width="640" height="360" loading="lazy"><span>${title}</span></a></li>`).join('\n')
   const picker = TRY.map(([id, title], i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-theme="${id}" data-appearance="${appearances[id] ?? 'light'}"><img src="docs/images/themes/${id}-thumb.webp" alt="" width="160" height="90"><span>${title}</span></button>`).join('')
@@ -35,11 +31,11 @@ export function homepage({ version, editor = null, appearances = {} }) {
 <body class="home">
 <a class="skip-link" href="#main">Skip to the content</a>
 <header class="site-header"><a class="brand" href="./" aria-label="MDeck home"><img src="docs/assets/favicon.svg" alt="" width="30" height="30"><span>mdeck</span></a>
-<nav aria-label="Site"><a href="docs/">Guides</a><a href="themes/">Themes</a><a href="${REPO}">GitHub</a></nav></header>
+<nav aria-label="Site"><a href="${EDITOR}">Editor</a><a href="docs/">Guides</a><a href="themes/">Themes</a><a href="${REPO}">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
 <section class="hero"><h1>Make slides, present them, and let the room take part.</h1>
-<p>${lead}</p>
-<div class="actions">${start}<a class="button quiet" href="example.html">See an example talk</a></div></section>
+<p>MDeck runs in your browser. There is nothing to install and no account to make, and your talks stay on your computer.</p>
+<div class="actions"><a class="button" href="${EDITOR}">Open the editor</a><a class="button quiet" href="example.html">See an example talk</a></div></section>
 
 <section aria-labelledby="try"><h2 id="try">Try a talk here</h2>
 <p>Click through the slides, then pick another look. The content stays the same.</p>
@@ -61,11 +57,11 @@ ${themes}
 </ul></section>
 
 <section aria-labelledby="bring"><h2 id="bring">Bring what you have</h2>
-<p>Open a PowerPoint file and carry on with its text, tables, charts, pictures and notes. Or paste an outline, and every line becomes a slide.</p></section>
+<p>Open a PowerPoint file and carry on with its text, tables, charts, pictures and notes. Or paste an outline, and every line becomes a slide. <a href="docs/web-editor.html">Make a talk in your browser</a></p></section>
 
 <section class="files" aria-labelledby="files"><div><h2 id="files">Prefer files and a terminal?</h2>
 <p>A talk is a plain text file. Edit it in any editor, keep it in Git, or let an AI assistant such as Claude Code write it with you. The command line does everything and works offline.</p>
-<p><a href="docs/install.html">Install MDeck</a> · <a href="docs/commands.html">All commands</a> · <a href="docs/claude-skill.html">Work with an assistant</a></p></div>
+<p><a href="docs/install.html">Install it</a> · <a href="docs/commands.html">All commands</a> · <a href="docs/claude-skill.html">Work with an assistant</a></p></div>
 <pre><code>npm install -g mdeck
 mdeck</code></pre></section>
 </main>

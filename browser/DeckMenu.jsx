@@ -194,7 +194,7 @@ export function DeckMenu({ flush, commands }) {
           {shelf.length > 0 && <><p class="section-title">Your other decks</p><ul class="deck-list">{shelf.map(row)}</ul></>}
           <p class="section-title">Start from an example</p>
           <ul class="deck-list">{EXAMPLES.map(item => <li key={item.id}><button class="btn" title={item.description} onClick={() => example(item)}><span>{item.title}</span></button></li>)}</ul>
-          <p class="hint-text deck-help"><a href="https://gh.tschieber.de/mdeck/" target="_blank" rel="noopener">Guides</a> · <a href="./_mdeck/write-slides.md" download="SKILL.md" title="Instructions with which an AI assistant writes slides for mdeck">Slide-writing skill for AI assistants</a></p>
+          <p class="hint-text deck-help"><a href="https://mdeck.tilmans.ch/docs/" target="_blank" rel="noopener">Guides</a> · <a href="./_mdeck/write-slides.md" download="SKILL.md" title="Instructions with which an AI assistant writes slides for mdeck">Slide-writing skill for AI assistants</a></p>
         </>}
         {step.name === 'look' && <>
           <p class="hint-text">Use the theme “{step.look.theme}”{step.look.palette && ` with the palette “${step.look.palette}”`} in “{about(store.read()).title}”, or start a new talk with it? Your slides keep their content.</p>

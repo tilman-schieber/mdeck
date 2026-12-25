@@ -1,6 +1,6 @@
 # Views, commands and servers
 
-mdeck has a few commands that start a server or make files, and a few views of the same slides that you choose in the browser. This page puts them side by side.
+In [the editor on the web](web-editor.html) the views are under the arrow beside **Present**, and you need none of the commands below. The command line has a few commands that start a server or make files, and the same views, which you choose in the browser. This page puts them side by side.
 
 ## Views
 

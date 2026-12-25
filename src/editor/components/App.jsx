@@ -29,7 +29,7 @@ import { nameOf } from './ChangeCard.jsx'
 import { roomsIn } from '../../live/roomTag.js'
 import { designUrl, launchPageUrl } from '../designLink.js'
 
-const GUIDES = 'https://gh.tschieber.de/mdeck/'
+const GUIDES = 'https://mdeck.tilmans.ch/docs/'
 // Slides that were copied, also for another talk in another tab.
 const COPIED = 'mdeck-copied-slides'
 const copied = () => { try { return localStorage.getItem(COPIED) } catch { return null } }

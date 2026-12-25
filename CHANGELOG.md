@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+- **The editor is on the web**, at <https://app.mdeck.tilmans.ch>: make a talk, present and share it, with nothing to install and no account. Your talks stay in your browser. After the first visit it also starts and presents without a connection, and it can be installed as an app.
 - mdeck gets a homepage, <https://mdeck.tilmans.ch>, with the guides and the theme gallery beside it. The addresses at gh.tschieber.de stay.
+- **Use in the editor** in the theme gallery opens the editor with that theme and palette.
+- The guides start with the editor on the web, and then cover the command line in full.
 - **Ask AI** in the editor, in `mdeck edit` and in the browser editor: describe what you want, and an AI writes new slides, corrects spelling, rearranges a slide, makes a new layout or an interactive part. Nothing changes until you accept it: every change is shown on the slide first, with before and after, and accepted or rejected one by one or all together. It works with a key for Anthropic, OpenAI, OpenRouter and other services that speak OpenAI's format, and with Ollama and LM Studio on your computer; mdeck picks a fitting model, or you do. `mdeck edit` keeps the keys in `~/.mdeck/ai-connections.json`, the browser editor in the browser.
 - A component that keeps its state with `useShared` can be tried out in the editor and in the reader; what is set there stays in that window. Drawings in components may write attributes as React has them, such as `textAnchor`.
 - Code that runs on a slide (`js live`, `python live`) runs in a page of its own, closed off from the slides, your keys and your other decks. JavaScript there can no longer change the slide.

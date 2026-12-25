@@ -5,7 +5,7 @@
   "description": "Write slides as a plain text file, present them in the browser, share them as one HTML file or PDF.",
   "license": "MIT",
   "author": "Tilman Schieber",
-  "homepage": "https://gh.tschieber.de/mdeck/",
+  "homepage": "https://mdeck.tilmans.ch/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tilman-schieber/mdeck.git"
