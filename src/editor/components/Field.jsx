@@ -28,8 +28,16 @@ export function NumberInput({ value, onChange, ...rest }) {
 
 export function Field({ label, required, hint, error, children }) {
   return <div class="field">
-    {label && <label>{label}{required && <span class="req">required</span>}{hint && <span class="hint">{hint}</span>}</label>}
+    {label && <label>{label}{required && <span class="req">required</span>}</label>}
     {children}
+    {hint && <span class="hint">{hint}</span>}
     {error && <span class="error">{error}</span>}
   </div>
+}
+
+/** Settings that are needed less often: folded, and as they were left the next time. */
+const opened = new Set()
+export function Fold({ title, open = false, children }) {
+  const [start] = useState(() => open || opened.has(title))
+  return <details class="more" open={start} onToggle={event => { if (event.currentTarget.open) opened.add(title); else opened.delete(title) }}><summary>{title}</summary><div class="form">{children}</div></details>
 }

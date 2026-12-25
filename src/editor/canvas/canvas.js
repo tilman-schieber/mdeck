@@ -760,7 +760,7 @@ export function createCanvas({ post, mount }) {
     const items = []
     const kind = edits.kindOf(block)
     if (kind) items.push({ title: 'Kind of text', options: block.depth > 3 ? [...KINDS, [kind, 'Smallest heading']] : KINDS, value: kind, run: act.kind })
-    else items.push(block.kind === 'component' ? block.name[0].toUpperCase() + block.name.slice(1) : NAMES[block.kind] ?? 'Block')
+    else items.push(block.kind === 'component' ? objects.nameOf(block.name, contentOf(selected.region).slice(block.start, block.end)) : NAMES[block.kind] ?? 'Block')
     if (session?.leaf) {
       const range = rich.selection(session.host) ?? { from: 0, to: 0 }
       const cells = cellsNow()
@@ -1032,6 +1032,7 @@ export function createCanvas({ post, mount }) {
       closeText({ redraw: false })
       return key(name === 'y' || event.shiftKey ? 'redo' : 'undo')(event)
     }
+    if (mod && name === '/') return key('markdown')(event)
     if (session?.code) { codeKey(event, { mod, name, take }); return event.stopPropagation() }
     if (session && !session.meta) { if (textKey(event, { mod, name, take })) return } else if (session) {
       if (name === 'enter' || name === 'escape') take(() => { closeText(); tell() })

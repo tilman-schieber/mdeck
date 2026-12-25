@@ -21,8 +21,7 @@ const SAMPLE = sampleDeck(sampleDataUrl())
 
 // The design page: makes and changes the deck's own themes and palettes,
 // previewed on a sample deck with every kind of slide, or on the deck itself.
-// Layouts are code, written by hand or by an assistant, not here. Choosing the deck's look happens in the editor's Deck
-// settings; here a finished theme or palette can be put to use in one step.
+// Layouts are code, written by hand or by an assistant, not here. Choosing the deck's look happens in the editor, under Design; here a finished theme or palette can be put to use in one step.
 export function DesignApp() {
   const [current, setCurrent] = useState(null) // { kind, id, source, files, dirty: {} }
   const currentRef = useRef(current)
@@ -30,7 +29,7 @@ export function DesignApp() {
   // The open theme or palette reaches the preview as an override, so its
   // files changing on disk (its own autosave, mostly) need no reload.
   const inOpen = file => { const dir = currentRef.current?.dir; return Boolean(dir && file?.startsWith(dir) && /[\\/]/.test(file[dir.length])) }
-  const { state, dispatch, edit, resolve, loadError, reload, previewKey, extensionsKey } = useDeckDocument({ isLive: inOpen })
+  const { state, dispatch, edit, resolve, loadError, reload, flush: flushDeck, previewKey, extensionsKey } = useDeckDocument({ isLive: inOpen })
   const [status, setStatus] = useState('saved')
   const [error, setError] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -99,6 +98,10 @@ export function DesignApp() {
     clearTimeout(timer.current)
     timer.current = setTimeout(flush, SAVE_DELAY)
   }
+
+  // Opened over the editor (App.jsx), the page is closed by it.
+  const inside = window.parent !== window
+  const back = async () => { await flush(); await flushDeck(); window.parent.postMessage({ designClosed: true }, location.origin) }
 
   const existing = new Set(Object.values(manifests).flatMap(byId => Object.keys(byId)))
   const freeId = base => { let id = base, n = 2; while (existing.has(id)) id = `${base}-${n++}`; return id }
@@ -240,8 +243,8 @@ export function DesignApp() {
       <span class="spacer" />
       {state.designOnly
         ? <span class="muted" title={`${state.path}/extensions`}>Saved in {state.name}/extensions</span>
-        : <a class="btn is-small" href="./editor.html">Back to the slides</a>}
-      {home && <a class="btn is-small" href={home}>Launch page</a>}
+        : inside ? <button class="btn is-small is-primary" onClick={back}>Back to the slides</button> : <a class="btn is-small" href="./editor.html">Back to the slides</a>}
+      {home && !inside && <a class="btn is-small" href={home}>Launch page</a>}
     </header>
     {state.status === 'conflict' && <ConflictBanner onReload={() => resolve('reload')} onOverwrite={() => resolve('overwrite')} />}
     <div class="editor-main" style={{ gridTemplateColumns: `290px minmax(0, 1fr) ${inspectorWidth}px` }}>
@@ -251,7 +254,7 @@ export function DesignApp() {
       <aside class="editor-panel">
         <Resizer onResize={resize} />
         {!current
-          ? <div class="form"><p class="empty">Choose one of {state.designOnly ? "this folder's" : "this deck's"} themes and palettes on the left to change it, or start from a built-in one. What you change is saved as you type, in the <code>extensions</code> folder {state.designOnly ? 'of this folder, where decks in it find them' : "beside the deck. The deck's look is chosen in the editor's Deck settings"}.{error ? ` ${error}` : ''}</p></div>
+          ? <div class="form"><p class="empty">Choose one of {state.designOnly ? "this folder's" : "this deck's"} themes and palettes on the left to change it, or start from a built-in one. What you change is saved as you type, in the <code>extensions</code> folder {state.designOnly ? 'of this folder, where decks in it find them' : "beside the deck. The deck's look is chosen in the editor, under Design"}.{error ? ` ${error}` : ''}</p></div>
           : current.source === 'local'
             ? <>{usage}<ExtensionEditor extension={current} palettes={manifests.palettes} status={status} error={error} note={note} onFiles={onFiles} onDelete={remove} onCopy={() => copyDialog(current.kind, current.id)} /></>
             : <BuiltInCard extension={current} manifest={manifests[`${current.kind}s`][current.id]} onCopy={() => copyDialog(current.kind, current.id)} onRemove={removeOnline} />}

@@ -28,11 +28,11 @@ function PropControl({ name, schema, value, authored, onChange, onPictures, pict
     onDrop={event => { const files = pictureFiles(event.dataTransfer); if (files.length) { event.preventDefault(); onPictures(files) } }}
     onPaste={event => { const files = pictureFiles(event.clipboardData); if (files.length) { event.preventDefault(); onPictures(files) } }}>
     <PictureButton onFiles={onPictures}><Icon name="picture" size={15} />{value ? 'Replace picture' : 'Choose a picture'}</PictureButton>
-    <input type="text" aria-label="Path of the picture" placeholder="or drop, paste or type its path" value={value ?? ''} onInput={e => commit(e.currentTarget.value)} />
+    {value && <span class="muted">{String(value).split('/').at(-1)}</span>}
   </div>
   else if (name === 'position' && picture) control = <FocalPoint picture={picture} value={value} onChange={onChange} />
   else control = <input type="text" value={value ?? ''} onInput={e => commit(e.currentTarget.value)} />
-  return <Field label={schema.title ?? TITLES[name] ?? name} required={schema.required} hint={schema.description} error={shown}>
+  return <Field label={schema.title ?? TITLES[name] ?? name} required={schema.required} hint={HINTS[name] ?? schema.description} error={shown}>
     <div class="row">{control}{authored && <button class="btn is-small is-icon" title="Back to the default" aria-label="Back to the default" onClick={() => onChange(undefined)}><Icon name="close" size={14} /></button>}</div>
   </Field>
 }
@@ -70,6 +70,7 @@ function FocalPoint({ picture, value, onChange }) {
 }
 
 const TITLES = { image: 'Picture', alt: 'Description of the picture', fit: 'Size of the picture', position: 'Part in view', overlay: 'Darker behind the text', ratio: 'Widths' }
+const HINTS = { image: '', alt: 'For people who cannot see it.', fit: '', position: 'Press on the part that must stay in view.', overlay: '', ratio: '' }
 const FITS = { cover: 'fills its place', contain: 'shown whole' }
 
 export function PropsForm({ slide, manifest, slideEdit, addPictures }) {
@@ -78,9 +79,8 @@ export function PropsForm({ slide, manifest, slideEdit, addPictures }) {
   const values = resolveLayoutProps(manifest, slide.meta)
   const write = (key, value) => slideEdit((deck, id) => setSlideProp(deck, id, key, value), { group: `prop:${key}` })
   // How a picture is shown matters once there is one.
-  const unused = name => ['alt', 'fit', 'position', 'overlay'].includes(name) && 'image' in properties && !values.image && !propSource(slide.authoredMeta, name)
+  const unused = name => 'image' in properties && !propSource(slide.authoredMeta, name) && (name === 'position' ? !values.image || values.fit === 'contain' : ['alt', 'fit', 'overlay'].includes(name) && !values.image)
   return <>
-    <p class="section-title">Settings</p>
     {Object.entries(properties).filter(([name]) => !unused(name)).map(([name, schema]) => <PropControl key={name} name={name} schema={schema} value={values[name]} authored={Boolean(propSource(slide.authoredMeta, name))} onChange={value => write(name, value)} picture={name === 'position' && values.fit !== 'contain' ? pictureOf(properties, values) : null} onPictures={files => addPictures(files, { prop: name })} />)}
   </>
 }

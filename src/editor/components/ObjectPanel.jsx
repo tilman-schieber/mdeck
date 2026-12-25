@@ -6,16 +6,15 @@ import { parseTarget, targetOn } from '../../components/pinpoint.js'
 import { CALLOUT_LABELS } from '../../core/labels.js'
 import { sharesOf } from '../../core/sizes.js'
 import { fieldKind } from '../schema.js'
-import { plainNumber } from '../insert.js'
+import { plainNumber, unclearNumber } from '../insert.js'
 import * as objects from '../objects.js'
-import { Field, TextArea } from './Field.jsx'
+import { Field, Fold, TextArea } from './Field.jsx'
 import { DataGrid } from './DataGrid.jsx'
 import { PictureButton, pictureFiles } from './Pictures.jsx'
 
-const TITLES = { data: 'Numbers', poll: 'Poll', scale: 'Scale question', numeric: 'Number question', wordcloud: 'Word cloud', question: 'Open question', pinpoint: 'Tap on a picture', qrcode: 'QR code', videoplayer: 'Video', bibliography: 'References' }
 const KINDS = { code: 'Code', blockKatex: 'Formula', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', table: 'Table', quote: 'Quote', 'layout-picture': 'Picture' }
 
-const titleOf = ({ kind, name, pictures }) => pictures ? 'Picture' : kind === 'component' ? TITLES[name] ?? `<${name}>` : KINDS[kind] ?? null
+export const titleOf = ({ kind, name, pictures, text }) => pictures ? 'Picture' : kind === 'component' ? objects.nameOf(name, text) : KINDS[kind] ?? null
 
 /** Whether there is a form for what is selected on the slide. */
 export const hasPanel = picked => !!picked && (picked.pictures || picked.kind === 'component' || ['code', 'blockKatex', 'callout', 'columns'].includes(picked.kind))
@@ -29,7 +28,6 @@ export function ObjectPanel({ picked, write, registry, pickFile, bibliography })
   const props = { text, write: put, registry, pickFile, bibliography }
   const Form = picked.pictures ? PicturesForm : picked.kind === 'component' ? FORMS[picked.name] ?? TagForm : { code: CodeForm, blockKatex: FormulaForm, callout: BoxForm, columns: ColumnsForm }[picked.kind]
   return <section class="object-panel" aria-label={titleOf(picked)}>
-    <p class="section-title">{titleOf(picked)}</p>
     <Form key={`${picked.slide}:${picked.region}:${picked.kind}:${picked.name}:${picked.start}`} {...props} />
   </section>
 }
@@ -220,7 +218,7 @@ function QrForm(props) {
 }
 
 const ReferencesForm = props => <>
-  <p class="hint-text">{props.bibliography ? 'Lists the works your slides cite.' : 'Choose a reference file under Deck first.'}</p>
+  <p class="hint-text">{props.bibliography ? 'Lists the works your slides cite.' : 'Choose a reference file first: menu at the top left, Details of the talk.'}</p>
   <ChoiceSetting of={props} name="part" label="Show" options={[['', 'The whole list'], ['1/2', 'The first half'], ['2/2', 'The second half'], ['1/3', 'The first third'], ['2/3', 'The second third'], ['3/3', 'The last third']]} />
 </>
 
@@ -248,27 +246,32 @@ function DataForm(props) {
     if (attrs.steps && !views.find(item => item.id === id)?.steps?.includes(attrs.steps)) next = objects.setAttribute(next, 'steps', null)
     write(next, 'show')
   }
+  const unclear = view?.id !== 'table' && cells && unclearNumber(cells)
+  const own = Object.entries(view?.properties ?? {})
   return <>
     <Field label="Show as" hint={view?.description}><select aria-label="Show as" value={show} onChange={event => choose(event.currentTarget.value)}>{views.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
+    {cells ? <Field label="Numbers" hint="The first row names the columns. You can paste cells from a spreadsheet."><DataGrid rows={cells} onChange={change} /></Field>
+      : <p class="hint-text">The numbers are in the file <strong>{attrs.src}</strong> beside the slides. <button type="button" class="btn is-small" onClick={() => change([['Name', 'Value'], ['First', '1']])}>Write them here instead</button></p>}
+    {unclear && <p class="note">{unclear} is read as {unclear.replace(',', '.')}, with a decimal comma. If you mean thousands, write {unclear.replace(',', '')}.</p>}
     <TextSetting of={props} name="title" label="Title" />
-    {cells ? <Field label="Numbers" hint="the first row names the columns; you can paste cells from a spreadsheet"><DataGrid rows={cells} onChange={change} /></Field>
-      : <p class="hint-text">The numbers are in the file <strong>{attrs.src}</strong> beside the deck. <button type="button" class="btn is-small" onClick={() => change([['Name', 'Value'], ['First', '1']])}>Write them here instead</button></p>}
-    {cells && <Several label="Pick out" hint="the other rows fade" names={[...new Set(cells.slice(1).map(row => row[0]).filter(Boolean))]} value={attrs.highlight} onChange={value => write(objects.setAttribute(text, 'highlight', value), 'highlight')} />}
-    {columns.length > 2 && <>
-      <Several label="Columns shown" hint="none ticked: every column of numbers" names={columns.slice(1)} value={attrs.y} onChange={value => write(objects.setAttribute(text, 'y', value), 'y')} />
-      <ChoiceSetting of={props} name="x" label="Names of the rows" options={[['', 'the first column'], ...columns.map(name => [name, name])]} />
-    </>}
-    {(cells?.length > 4 || attrs.rows) && <Field label="Rows shown" hint="such as 1-5; empty: all, in the order below"><input type="text" aria-label="Rows shown" value={attrs.rows ?? ''} onInput={event => { const value = event.currentTarget.value.trim(); if (!value || /^\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*$/.test(value)) write(objects.setAttribute(text, 'rows', value || null), 'rows') }} /></Field>}
-    <div class="grid-2">
+    {cells && <Several label="Pick out" hint="The other rows fade." names={[...new Set(cells.slice(1).map(row => row[0]).filter(Boolean))]} value={attrs.highlight} onChange={value => write(objects.setAttribute(text, 'highlight', value), 'highlight')} />}
+    <Fold title="Labels">
       <TextSetting of={props} name="unit" label="Unit" placeholder="kg" />
+      <TextSetting of={props} name="caption" label="Line below" placeholder="Source: …" />
+    </Fold>
+    <Fold title="Rows, order and size">
       <Field label="Order"><select aria-label="Order" value={attrs.sort ?? ''} onChange={event => write(objects.setAttribute(text, 'sort', event.currentTarget.value || null), 'sort')}>
-        <option value="">as written</option>{columns.flatMap(name => [[`${name} desc`, `${name}, largest first`], [name, `${name}, smallest first`]]).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+        <option value="">As written</option>{columns.flatMap(name => [[`${name} desc`, `${name}, largest first`], [name, `${name}, smallest first`]]).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
         {attrs.sort && !columns.some(name => [name, `${name} desc`].includes(attrs.sort)) && <option value={attrs.sort}>{attrs.sort}</option>}</select></Field>
-    </div>
-    <TextSetting of={props} name="caption" label="Line below" placeholder="Source: …" />
-    {view?.steps?.length > 0 && <ChoiceSetting of={props} name="steps" label="While presenting" options={[['', 'all at once'], ...view.steps.map(mode => [mode, mode === 'rows' ? 'one row at a time' : 'one column of numbers at a time'])]} />}
-    <TextSetting of={props} name="height" label="Height" type="number" min="100" step="20" placeholder="as much as there is" />
-    {Object.entries(view?.properties ?? {}).map(([name, schema]) => <PropertySetting key={name} of={props} name={name} schema={schema} columns={columns} />)}
+      {(cells?.length > 4 || attrs.rows) && <Field label="Rows shown" hint="Such as 1-5. Empty: all, in the order above."><input type="text" aria-label="Rows shown" value={attrs.rows ?? ''} onInput={event => { const value = event.currentTarget.value.trim(); if (!value || /^\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*$/.test(value)) write(objects.setAttribute(text, 'rows', value || null), 'rows') }} /></Field>}
+      {columns.length > 2 && <>
+        <Several label="Columns shown" hint="None ticked: every column of numbers." names={columns.slice(1)} value={attrs.y} onChange={value => write(objects.setAttribute(text, 'y', value), 'y')} />
+        <ChoiceSetting of={props} name="x" label="Names of the rows" options={[['', 'The first column'], ...columns.map(name => [name, name])]} />
+      </>}
+      <TextSetting of={props} name="height" label="Height" type="number" min="100" step="20" placeholder="as much as there is" />
+    </Fold>
+    {own.length > 0 && <Fold title={view.id === 'table' ? 'Columns' : 'Axis and values'}>{own.map(([name, schema]) => <PropertySetting key={name} of={props} name={name} schema={schema} columns={columns} />)}</Fold>}
+    {view?.steps?.length > 0 && <Fold title="While presenting"><ChoiceSetting of={props} name="steps" label="Appears" options={[['', 'All at once'], ...view.steps.map(mode => [mode, mode === 'rows' ? 'One row at a time' : 'One column of numbers at a time'])]} /></Fold>}
   </>
 }
 
@@ -366,7 +369,7 @@ function PicturesForm({ text, write, pickFile }) {
     </div>)}
     <div class="row"><PictureButton class="is-small" onFiles={copy(src => write(`${text} ![](${src})`))}><Icon name="add" size={13} />Picture beside it</PictureButton></div>
     {error && <p class="insert-error" role="alert">{error}</p>}
-    <p class="hint-text">Drag a picture's edge on the slide to change its size; it always fits. To crop one or let it fill the slide, choose a layout with a picture above.</p>
+    <p class="hint-text">Drag a picture's edge on the slide to change its size; it always fits. To crop one or let it fill the slide, choose a layout with a picture.</p>
   </>
 }
 

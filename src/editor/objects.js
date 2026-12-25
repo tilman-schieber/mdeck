@@ -32,6 +32,13 @@ export function setAttribute(text, name, value) {
   return text.slice(0, tag.index) + next + text.slice(tag.end)
 }
 
+const NAMES = { poll: 'Poll', scale: 'Scale question', numeric: 'Number question', wordcloud: 'Word cloud', question: 'Open question', pinpoint: 'Tap on a picture', qrcode: 'QR code', videoplayer: 'Video', bibliography: 'References', svg: 'Drawing' }
+/** What a tag is called, by its name and its text. */
+export function nameOf(name, text) {
+  if (name === 'data') return (readTag(text)?.attrs.show || 'table') === 'table' ? 'Table of numbers' : 'Chart'
+  return NAMES[name] ?? `<${name}>`
+}
+
 // ─── Polls ───────────────────────────────────────────────────────────────
 
 /** A poll's answers, from its list or its attributes: [{ text, right }]. */
@@ -161,6 +168,9 @@ export function setPicture(text, index, change) {
 
 /** What a new one is written as; `room(name)` finds a free name for a question. */
 export const NEW = {
+  poll: room => `<poll room="${room('poll')}">\n\n- Yes\n- No\n- Not sure\n\n</poll>`,
+  chart: () => '<data show="bar">\nYear, Number\n2024, 12\n2025, 18\n2026, 27\n</data>',
+  numbers: () => '<data show="table">\nName, Number\nFirst, 12\nSecond, 18\n</data>',
   scale: room => `<scale room="${room('scale')}" question="How is the pace?" min="1" max="5" low="Too slow" high="Too fast" />`,
   numeric: room => `<numeric room="${room('number')}" question="How many?" />`,
   wordcloud: room => `<wordcloud room="${room('words')}" question="One word about today?" placeholder="One word" />`,

@@ -11,6 +11,7 @@ export function installShortcuts(handlers, target = window) {
     const key = event.key.toLowerCase()
     if (mod && key === 'z') { event.preventDefault(); return event.shiftKey ? handlers.redo?.() : handlers.undo?.() }
     if (mod && key === 'y') { event.preventDefault(); return handlers.redo?.() }
+    if (mod && key === '/') { event.preventDefault(); return handlers.markdown?.() }
     if (event.target?.closest?.(EDITABLE)) return
     if (mod && key === 'enter') { event.preventDefault(); return handlers.add?.() }
     if (mod && key === 'backspace') { event.preventDefault(); return handlers.remove?.() }

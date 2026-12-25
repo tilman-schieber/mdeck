@@ -1,5 +1,6 @@
-// What the editor shows over the slide: outlines, the bar above the selected
-// thing, the grip to drag it by and the line where it would land.
+// What the editor shows over the slide: outlines, the grip to drag the selected
+// thing by and the line where it would land; and in the strip above the slide
+// (canvas.css) the bar for the selected thing, which so never covers any of it.
 import { iconSvg } from '../../core/icons.js'
 
 const STYLE = `
@@ -10,7 +11,9 @@ const STYLE = `
 .selected { border: 2px solid #3b82f6; }
 .selected.is-text { border: 1.5px solid #3b82f6; }
 .line { position: fixed; pointer-events: none; height: 4px; border-radius: 2px; background: #3b82f6; }
-.bar { position: fixed; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; background: #1c1c1e; color: #eee; box-shadow: 0 4px 18px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.12); white-space: nowrap; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 12px); }
+.bar, .hint { position: fixed; top: 6px; left: 6px; right: 6px; margin: 0 auto; width: fit-content; }
+.bar { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; background: #1c1c1e; color: #eee; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); white-space: nowrap; flex-wrap: wrap; justify-content: center; }
+.hint { padding: 7px 0; color: #8e8e93; pointer-events: none; }
 .bar button, .bar select { appearance: none; border: 0; border-radius: 5px; background: transparent; color: inherit; height: 28px; min-width: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
 .bar select { background: #2c2c2f url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23aaa" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>') no-repeat right 6px center / 13px; padding: 0 24px 0 8px; }
 .bar select option { background: #2c2c2f; color: #eee; }
@@ -45,8 +48,8 @@ export function createTools({ onGrip, onEdge }) {
   host.setAttribute('data-no-tap', '')
   Object.assign(host.style, { position: 'fixed', zIndex: 2147483000, left: 0, top: 0 })
   const root = host.attachShadow({ mode: 'open' })
-  root.innerHTML = `<style>${STYLE}</style><div class="box hover" hidden></div><div class="box selected" hidden></div><div class="line" hidden></div><div class="prompt" hidden></div><div class="grip" title="Drag to move" hidden>${iconSvg('grip')}</div><div class="edges"></div><div class="size" hidden></div><div class="bar" role="toolbar" aria-label="Selected part of the slide" hidden></div>`
-  const [hover, selected, line, grip, bar, edges, size, prompt] = ['.hover', '.selected', '.line', '.grip', '.bar', '.edges', '.size', '.prompt'].map(name => root.querySelector(name))
+  root.innerHTML = `<style>${STYLE}</style><div class="box hover" hidden></div><div class="box selected" hidden></div><div class="line" hidden></div><div class="prompt" hidden></div><div class="grip" title="Drag to move" hidden>${iconSvg('grip')}</div><div class="edges"></div><div class="size" hidden></div><div class="hint">Click a text to write in it, or anything else to change it</div><div class="bar" role="toolbar" aria-label="Selected part of the slide" hidden></div>`
+  const [hover, selected, line, grip, bar, edges, size, prompt, hint] = ['.hover', '.selected', '.line', '.grip', '.bar', '.edges', '.size', '.prompt', '.hint'].map(name => root.querySelector(name))
   document.documentElement.append(host)
   // A press on a button must not take the selection from the text.
   bar.addEventListener('pointerdown', event => event.stopPropagation())
@@ -76,6 +79,7 @@ export function createTools({ onGrip, onEdge }) {
     // ({ options, value, run }), '-' for a gap, or a name.
     select(rect, items, { text = false, movable = false } = {}) {
       selected.hidden = bar.hidden = !rect
+      hint.hidden = !!rect
       grip.hidden = !rect || !movable
       if (!rect) { shown = ''; return }
       selected.classList.toggle('is-text', text)
@@ -104,10 +108,6 @@ export function createTools({ onGrip, onEdge }) {
           return button
         }))
       }
-      const width = bar.offsetWidth, height = bar.offsetHeight
-      const left = Math.max(6, Math.min(innerWidth - width - 6, rect.left - 6))
-      const top = rect.top - height - 14 >= 4 ? rect.top - height - 14 : rect.bottom + height + 18 < innerHeight ? rect.bottom + 14 : 6
-      Object.assign(bar.style, { left: `${left}px`, top: `${top}px` })
       Object.assign(grip.style, { left: `${Math.max(2, rect.left - 36)}px`, top: `${rect.top + Math.min(rect.height, 44) / 2 - 14}px` })
     },
     // Asks for something in the bar, such as a link's address. `fields`:
@@ -142,9 +142,8 @@ export function createTools({ onGrip, onEdge }) {
         input.addEventListener('blur', event => { if (!bar.contains(event.relatedTarget)) finish(true) })
       }
       bar.hidden = false
+      hint.hidden = true
       bar.replaceChildren(...inputs, ok)
-      // The fields may need more room than the buttons did.
-      bar.style.left = `${Math.max(6, Math.min(parseFloat(bar.style.left) || 6, innerWidth - bar.offsetWidth - 6))}px`
       inputs[0].focus()
       if (inputs[0].select) inputs[0].select()
     },

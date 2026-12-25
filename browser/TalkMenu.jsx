@@ -1,5 +1,5 @@
 // What the launch page of `mdeck run` has beside presenting: a check of the
-// deck, a rehearsal, and the answers and drawings kept with it.
+// deck, and the answers and drawings kept with it.
 import { useState } from 'preact/hooks'
 import { Diagnostics } from '../src/editor/components/Diagnostics.jsx'
 import { deck, readAgain, deckPath, expanded } from './deck.js'
@@ -14,7 +14,7 @@ import { parseSlides } from '../src/core/parseSlides.js'
 
 const shownItems = items => items.map(d => ({ ...d, message: d.file ? `${d.file}: ${d.message}` : d.message }))
 
-export function TalkMenu({ flush }) {
+export function TalkMenu({ flush, commands }) {
   const [talk, setTalk] = useState(null)
   const load = async () => {
     await flush()
@@ -38,6 +38,7 @@ export function TalkMenu({ flush }) {
       say({ measured: await shownProblems(), measuring: null })
     } catch (error) { console.warn(error); say({ measuring: null, failed: error.message }) }
   }
+  commands.current.talk = load
   const name = nameFrom(deck) || 'talk'
   // A byte order mark, so that Excel reads the words as UTF-8.
   const csv = (part, text) => saveFile(`${name}-${part}.csv`, new Blob([`\uFEFF${text}`], { type: 'text/csv' }))
@@ -51,16 +52,9 @@ export function TalkMenu({ flush }) {
   }
 
   return <>
-    <button class="btn is-small" onClick={load} title="Check the deck, rehearse, and see the answers from the talk">Talk</button>
     {talk && <div class="modal-scrim">
-      <div class="modal talk-form" role="dialog" aria-modal="true" aria-label="Talk">
-        <h2>Talk</h2>
-        <div class="polls-actions">
-          <a class="btn is-small" href="./?view=presenter&rehearse=1" target="_blank" rel="noopener" title="Each slide is timed, and the times can be saved into the deck">Rehearse</a>
-          <a class="btn is-small" href="./?view=audience" target="_blank" rel="noopener">Audience window</a>
-          <a class="btn is-small" href="./?view=reader" target="_blank" rel="noopener">Reader view</a>
-        </div>
-        {talk.loading ? <p class="hint-text">Checking…</p> : <>
+      <div class="modal talk-form" role="dialog" aria-modal="true" aria-label="Check, answers and drawings">
+                {talk.loading ? <p class="hint-text">Checking…</p> : <>
           <h2>Check</h2>
           {talk.problems.length ? <Diagnostics items={shownItems(talk.problems)} /> : <p class="hint-text talk-ok">No mistakes found.</p>}
           <div class="polls-actions"><button class="btn is-small" onClick={measure} disabled={!!talk.measuring} title="Shows every slide, out of sight, and looks for content that does not fit, is cut off or hard to read">Look at every slide</button><span class="hint-text" role="status">{talk.measuring}{talk.measured?.length === 0 && 'Everything fits and can be read.'}</span></div>

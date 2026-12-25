@@ -77,7 +77,18 @@ try {
   const picture = async (page, name) => { if (pictures) writeFileSync(resolve(pictures, name), await page.screenshot()) }
   // The preview's slide shown; undefined while the frame loads.
   const slide = "document.querySelector('.preview iframe')?.contentDocument?.querySelector('[data-deck-active]')"
+  const labelled = label => `document.querySelector('[aria-label=${JSON.stringify(label)}]')`
   const button = text => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(text)})`
+  // Something from the menu at the top left, or the one beside Present.
+  const choose = async (page, label, opener = '.talk-menu') => {
+    await page.evaluate(`document.querySelector(${JSON.stringify(opener)}).click()`)
+    const item = `[...document.querySelectorAll('[role=menuitem]')].find(item => item.querySelector('.menu-label').textContent.startsWith(${JSON.stringify(label)}))`
+    await until(page, `!!${item}`)
+    await page.evaluate(`${item}.click()`)
+  }
+  const PRESENT = '[aria-label="More ways to present"]'
+  const area = "document.querySelector('.panel-scroll textarea')"
+  const asMarkdown = async page => { await until(page, "!!document.querySelector('.talk-menu')"); if (!await page.evaluate(`!!${area}`)) await choose(page, 'Show the slide as Markdown'); await until(page, `!!${area}`) }
   // Opening: the example is there, drawn by the deck runtime.
   const page = await browser.open(`${address}editor.html`)
   await page.resize(1440, 860)
@@ -85,7 +96,8 @@ try {
   await picture(page, 'open.png')
 
   // Editing: typed text shows on the slide, is saved and survives a reload.
-  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = area.value.replace('The city garden', 'Our garden'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await asMarkdown(page)
+  await page.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = area.value.replace('The city garden', 'Our garden'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, `${slide}?.textContent.includes('Our garden after one season')`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
 
@@ -106,12 +118,13 @@ try {
   // Another tab's edit arrives in this one.
   const other = await browser.open(`${address}editor.html`)
   await until(other, `!!${slide}?.textContent.includes('Our garden')`)
-  await other.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = area.value.replace('Our garden', 'Your garden'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await asMarkdown(other)
+  await other.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = area.value.replace('Our garden', 'Your garden'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, `${slide}?.textContent.includes('Your garden')`)
   await other.close()
 
-  // Themes: a choice in the deck settings restyles the slide.
-  await page.evaluate(`${button('Deck')}.click()`)
+  // Themes: a choice under Design restyles the slide.
+  await page.evaluate(`${button('Design')}.click()`)
   await until(page, "document.querySelectorAll('.theme-choice').length > 3")
   const look = `getComputedStyle(${slide}).fontFamily + getComputedStyle(${slide}).backgroundColor + ${slide}.ownerDocument.documentElement.outerHTML.length`
   const before = await page.evaluate(look)
@@ -121,11 +134,11 @@ try {
   await picture(page, 'theme.png')
 
   // Presenting starts from the selected slide, right after an edit, over the editor.
-  await page.evaluate(`${button('Slide')}.click()`)
-  await page.evaluate("document.querySelector('.preview-tools button:nth-of-type(2)').click()")
+  await asMarkdown(page)
+  await page.evaluate("document.querySelectorAll('.outline-item')[1].click()")
   await until(page, `${slide}?.textContent.includes('This season in figures')`)
-  await until(page, "document.querySelector('.editor-panel textarea')?.value.includes('This season in figures')")
-  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = area.value.replace('This season', 'One season'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await until(page, "document.querySelector('.panel-scroll textarea')?.value.includes('This season in figures')")
+  await page.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = area.value.replace('This season', 'One season'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, `${button('Present')} && !document.querySelector('.editor-status').classList.contains('is-saved')`)
   // A real click: only that lets a page go full screen.
   await page.click(button('Present'))
@@ -149,7 +162,7 @@ try {
   // Downloading: the edited example with its picture.
   const downloaded = async () => {
     await page.evaluate("window.__zip = null; HTMLAnchorElement.prototype.click = function () { window.__zip = { name: this.download, href: this.href } }")
-    await page.evaluate(`${button('Download')}.click()`)
+    await choose(page, 'Download')
     await until(page, '!!window.__zip')
     const { name, data } = await page.evaluate("(async () => { const bytes = new Uint8Array(await (await fetch(window.__zip.href)).arrayBuffer()); let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return { name: window.__zip.name, data: btoa(text) } })()")
     return { name, files: readZip(new Uint8Array(Buffer.from(data, 'base64'))) }
@@ -163,7 +176,7 @@ try {
   // Opening: a zipped folder that uses all a deck folder can hold. Its code waits for a yes.
   const openZip = async (data, answer) => {
     await page.evaluate("window.__before = true")
-    await page.evaluate(`${button('Decks')}.click()`)
+    await choose(page, 'New, open')
     await until(page, "!!document.querySelector('.modal .deck-choices')")
     await page.evaluate(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(data.toString('base64'))}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'deck.zip')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await until(page, `!!${button(answer)}`)
@@ -195,8 +208,9 @@ try {
   await shows('more-slide-1', "slide.querySelector('img[src*=dot]')?.naturalWidth === 1")
 
   // The preview formats a citation once it is saved; an edit comes along in the download.
-  await until(page, `!!${slide} && !!document.querySelector('.editor-panel textarea')`)
-  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value += '\\n\\nAs said by [see @doe2020, p. 3].\\n\\n<poll room=\"tea\" options=\"Tea|Coffee\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await until(page, `!!${slide}`)
+  await asMarkdown(page)
+  await page.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value += '\\n\\nAs said by [see @doe2020, p. 3].\\n\\n<poll room=\"tea\" options=\"Tea|Coffee\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, `${slide}?.querySelector('cite')?.textContent.includes('see Doe, 2020, p. 3')`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   const second = await downloaded()
@@ -208,7 +222,7 @@ try {
   // Several decks: a new one from an outline, an example, and back to the one before.
   const decks = async work => {
     await page.evaluate("window.__before = true")
-    await page.evaluate(`${button('Decks')}.click()`)
+    await choose(page, 'New, open')
     await until(page, "!!document.querySelector('.deck-list')")
     await work()
     await until(page, "!window.__before && document.readyState === 'complete' && !!document.querySelector('.editor-topbar')")
@@ -228,7 +242,7 @@ try {
   assert.equal(await page.evaluate("fetch('./bilder/sch%C3%B6n.png').then(r => r.status)"), 404, 'the other deck\'s files are not mixed in')
   await decks(() => page.evaluate(`${listed('Opened from a zip')}?.click() ?? ${listed('Übung')}.click()`))
   await until(page, `${slide}?.querySelector('img[src*=bilder]')?.naturalWidth === 1`)
-  await page.evaluate(`${button('Decks')}.click()`)
+  await choose(page, 'New, open')
   await until(page, `!!${listed('Größe zählt')}`)
   const [before3, gone] = [await page.evaluate('caches.keys().then(names => names.length)'), "document.querySelector('[aria-label=\"Delete Größe zählt\"]')"]
   await page.evaluate(`${gone}.click()`)
@@ -239,7 +253,7 @@ try {
   await page.evaluate(`${button('Cancel')}.click()`)
 
   // Handing out: what a page can make itself, saved as files.
-  const openMenu = async (menu, ready) => { await page.evaluate(`${button(menu)}.click()`); await until(page, ready) }
+  const openMenu = async (menu, ready, opener) => { await (menu === 'Share' ? page.evaluate(`${button('Share')}.click()`) : choose(page, menu, opener)); await until(page, ready) }
   const made = async label => {
     await page.evaluate("window.__zip = null; HTMLAnchorElement.prototype.click = function () { window.__zip = { name: this.download, href: this.href } }")
     await page.evaluate(`${button(label)}.click()`)
@@ -275,13 +289,15 @@ try {
   await hosted.close()
 
   // Every slide looked at, as `mdeck check --render` does.
-  await openMenu('Talk', `!!${button('Look at every slide')}`)
+  await openMenu('Check, answers', `!!${button('Look at every slide')}`, PRESENT)
   await page.evaluate(`${button('Look at every slide')}.click()`)
   // Firefox draws the picture of one pixel large, and this finds it.
   await until(page, "/Everything fits|slide 1 .*taller than its place/.test(document.querySelector('.talk-form').textContent)")
   await page.evaluate(`${button('Close')}.click()`)
 
   // A layout of one's own, without the permission to run the deck's code; it goes along in the file for readers.
+  if (await page.evaluate(`!!${labelled('Back to the slide')}`)) await page.evaluate(`${labelled('Back to the slide')}.click()`)
+  await until(page, `!!${button('Make my own from it')}`)
   await page.evaluate(`${button('Make my own from it')}.click()`)
   await until(page, "document.querySelectorAll('.area-box').length > 0 && !!document.querySelector('.studio-slide iframe').contentDocument?.querySelector('.slide-area')")
   await page.evaluate("document.querySelector('.studio-add [title=\"Add the same words to every slide\"]').click()")
@@ -299,13 +315,12 @@ try {
   const withLayout = await browser.open(`${address}site/own-layout.html`)
   await until(withLayout, "[...document.querySelectorAll('.area-words')].some(words => words.textContent === 'From the layout')")
   await withLayout.close()
-  await page.evaluate(`${button('Undo')}.click()`)
+  await page.evaluate(`${labelled('Undo')}.click()`)
   await until(page, `!!${slide} && !${slide}.querySelector('.area-words')`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
 
   // The files beside the slides: a table changed, a component written, one put in, one deleted.
   const type = (selector, text) => page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-  const labelled = label => `document.querySelector('[aria-label=${JSON.stringify(label)}]')`
   await openMenu('Files', "document.querySelectorAll('.files-list li').length > 5")
   await picture(page, 'files.png')
   await page.evaluate(`${labelled('Edit data/yields.csv')}.click()`)
@@ -340,7 +355,8 @@ try {
   await page.evaluate(`${button('Copy the slides to translate them')}.click()`)
   await until(page, "!window.__before && document.querySelector('.editor-topbar h1')?.title.includes('slides.de.md')")
   await until(page, `!!${slide}`)
-  await page.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = area.value.replace('Opened from a zip', 'Aus einem Zip'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await asMarkdown(page)
+  await page.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = area.value.replace('Opened from a zip', 'Aus einem Zip'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   await deck.reload()
   await shows('start', "slide.textContent.includes('Aus einem Zip')")
@@ -354,7 +370,7 @@ try {
 
   // A PowerPoint file becomes a deck; what stayed behind is said first.
   await page.evaluate("window.__before = true")
-  await openMenu('Decks', "!!document.querySelector('.modal .deck-choices')")
+  await openMenu('New, open', "!!document.querySelector('.modal .deck-choices')")
   await page.evaluate(`(() => { const files = new DataTransfer(); files.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pptx.toString('base64'))}), c => c.charCodeAt(0))], 'Our Plan.pptx')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   await until(page, `!!${button('Open the deck')} || !window.__before`)
   if (await page.evaluate(`!!${button('Open the deck')}`)) { await picture(page, 'powerpoint.png'); await page.evaluate(`${button('Open the deck')}.click()`) }
@@ -366,10 +382,10 @@ try {
   const design = await browser.open(`${address}design.html`)
   await design.resize(1440, 860)
   const text = "document.body.textContent"
-  await until(design, `!!${slide} && document.querySelectorAll('.outline-item').length > 3`)
-  await design.evaluate("document.querySelector('.outline-item').click()")
+  await until(design, `!!${slide} && document.querySelectorAll('.extension-item').length > 3`)
+  await design.evaluate("document.querySelector('.extension-item').click()")
   await until(design, "[...document.querySelectorAll('button')].some(b => /copy/i.test(b.textContent))")
-  await until(design, "document.querySelector('.outline-item iframe')?.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('trying themes')")
+  await until(design, "document.querySelector('.extension-item iframe')?.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('trying themes')")
   await until(design, `!!${slide} && ${slide}.ownerDocument.body.textContent.includes('Measuring how slides are read')`)
   await picture(design, 'design.png')
   await design.evaluate("[...document.querySelectorAll('button')].find(b => /copy/i.test(b.textContent)).click()")
@@ -389,14 +405,14 @@ try {
   await design.evaluate(`${button('Install')}.click()`)
   await until(design, `${text}.includes('Installed for every deck') || !!document.querySelector('.online-error')`)
   assert.equal(await design.evaluate("document.querySelector('.online-error')?.textContent ?? null"), null)
-  await page.evaluate(`${button('Deck')}.click()`)
+  await page.evaluate(`${button('Design')}.click()`)
   await until(page, "[...document.querySelectorAll('.theme-choice')].some(b => b.textContent.includes('Club'))")
   await page.evaluate("[...document.querySelectorAll('.theme-choice')].find(b => b.textContent.includes('Club')).click()")
   await until(page, `!!${slide} && getComputedStyle(${slide}.ownerDocument.documentElement).getPropertyValue('--club').trim() === 'yes'`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   await picture(design, 'design-installed.png')
   assert.ok(Object.keys((await downloaded()).files).includes('Übung/extensions/themes/club/extension.toml'), 'an installed theme goes along with the deck')
-  await page.evaluate(`${button('Slide')}.click()`)
+  await page.evaluate(`${labelled('Back to the slide')}.click()`)
   await design.close()
 
   // From `mdeck server --editor`: a poll written there gets answers from a phone.
@@ -404,18 +420,19 @@ try {
   try {
     const writer = await browser.open(`${live.url}/edit/`)
     await until(writer, `location.pathname === '/edit/editor.html' && !!${slide}?.textContent.includes('The city garden')`)
-    await writer.evaluate("(() => { const area = document.querySelector('.editor-panel textarea'); area.value = '# Lunch\\n\\n<poll room=\"lunch\" options=\"Thai|Pizza\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+    await asMarkdown(writer)
+    await writer.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = '# Lunch\\n\\n<poll room=\"lunch\" options=\"Thai|Pizza\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
     await until(writer, `${slide}?.textContent.includes('Pizza') && document.querySelector('.editor-status').classList.contains('is-saved')`)
     const connect = async (key, from = writer) => {
-      await from.evaluate(`(() => { const input = document.querySelector('.polls-form [name=key]'); input.value = ${JSON.stringify(key)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-      await until(from, `document.querySelector('.polls-form [name=key]').value === ${JSON.stringify(key)}`)
+      await from.evaluate(`(() => { const input = document.querySelector('.server-form [name=key]'); input.value = ${JSON.stringify(key)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+      await until(from, `document.querySelector('.server-form [name=key]').value === ${JSON.stringify(key)}`)
       await from.evaluate(`${button('Connect')}.click()`)
     }
-    await writer.evaluate(`${button('Polls')}.click()`)
-    await until(writer, `document.querySelector('.polls-form [name=address]')?.value === ${JSON.stringify(live.url)}`)
+    await choose(writer, 'Phones and polls', PRESENT)
+    await until(writer, `document.querySelector('.server-form [name=address]')?.value === ${JSON.stringify(live.url)}`)
     await picture(writer, 'server-code.png')
     await connect('wrong code')
-    await until(writer, "document.querySelector('.polls-form [role=alert]')?.textContent.includes('does not accept')")
+    await until(writer, "document.querySelector('.server-form [role=alert]')?.textContent.includes('does not accept')")
     await writer.evaluate('window.__before = true')
     await connect('right code')
     await until(writer, `!window.__before && ${slide}?.textContent.includes('Pizza')`)
@@ -431,7 +448,7 @@ try {
 
     // The answer is kept with the deck, and the check finds no mistakes.
     await until(writer, "(async () => { for (const name of await caches.keys()) if ((await (await caches.open(name)).keys()).some(key => key.url.endsWith('.results.json'))) return true; return false })()")
-    await writer.evaluate(`${button('Talk')}.click()`)
+    await choose(writer, 'Check, answers', PRESENT)
     await until(writer, "/1 phone/.test(document.querySelector('.talk-answers')?.textContent) && !!document.querySelector('.talk-ok')")
     await picture(writer, 'talk.png')
 
@@ -484,13 +501,11 @@ try {
     for (const done of [rehearsal, speaker, writer]) await done.close()
 
     // Published from another address: the opened deck with its code, pictures and references, without its notes.
-    await page.evaluate(`${button('Polls')}.click()`)
-    await until(page, "!!document.querySelector('.polls-form [name=address]')")
-    await page.evaluate(`(() => { const input = document.querySelector('.polls-form [name=address]'); input.value = ${JSON.stringify(live.url)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    await page.evaluate('window.__before = true')
-    await connect('right code', page)
-    await until(page, `!window.__before && !!${button('Share')}`)
+    // The server and its code are asked for right there.
     await page.evaluate(`${button('Share')}.click()`)
+    await until(page, "!!document.querySelector('.share-form .server-form [name=address]')")
+    await page.evaluate(`(() => { const input = document.querySelector('.server-form [name=address]'); input.value = ${JSON.stringify(live.url)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    await connect('right code', page)
     await until(page, `!!${button('Publish')}`)
     await picture(page, 'share.png')
     await page.evaluate(`${button('Publish')}.click()`)

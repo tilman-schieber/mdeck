@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks'
 import { ago, publish, unpublish } from './publish.js'
 import { DECK_NAME_RE, nameFrom } from '../src/core/deckFiles.js'
 import { hasKey, keepPublished, liveSession } from './live.js'
-import { deckServer } from './PollsMenu.jsx'
+import { ServerForm, deckServer } from './PollsMenu.jsx'
 import { deck } from './deck.js'
 import { saveFile, saveFiles } from './saveFile.js'
 import { parseSlideNumbers } from '../src/cli/args.js'
@@ -16,7 +16,7 @@ const CHOICES = [
   ['drawings', 'Drawings'],
 ]
 
-export function ShareMenu({ flush }) {
+export function ShareMenu({ flush, commands }) {
   const [form, setForm] = useState(null)
   const show = async () => {
     await flush()
@@ -79,10 +79,12 @@ export function ShareMenu({ flush }) {
     return { warnings, done: { text: 'Published. Anyone with this link can open it:', url, follow: whole } }
   })
   const takeDown = run('Taking it down…', async () => { await unpublish(form.server, form.name); keepPublished(); return { done: { text: `${form.name} is no longer on the server.` } } })
+  // Polls on the slides start again with a server that is new here.
+  const close = () => { if (form.connected) location.reload(); else setForm(null) }
+  commands.current.share = show
   const nameFits = form && DECK_NAME_RE.test(form.name)
 
   return <>
-    <button class="btn is-small" onClick={show} title="Send the deck as one file, save a PDF or publish it">Share</button>
     {form && <div class="modal-scrim">
       <div class="modal share-form" role="dialog" aria-modal="true" aria-label="Share">
         <h2>Share</h2>
@@ -121,14 +123,14 @@ export function ShareMenu({ flush }) {
               <button class="btn is-small" onClick={takeDown} disabled={!!form.busy || !nameFits}>Take it down</button>
             </div>
           </>
-          : <p class="hint-text">Enter the server and its code under Polls first.</p>}
+          : <ServerForm onConnected={server => set({ server, connected: true })} />}
         <div role="status">
           {form.busy && <p class="hint-text">{form.busy}</p>}
           {form.done && <p class="share-done">{form.done.text} {form.done.url && <a href={form.done.url} target="_blank" rel="noopener">{form.done.url}</a>}{form.done.follow && ' Phones that join the talk can follow the slides there, too. Publish again after changing the slides.'}</p>}
           {(form.warnings ?? []).map(warning => <p key={warning} class="hint-text">{warning}</p>)}
         </div>
         {form.error && <p class="online-error" role="alert">{form.error}</p>}
-        <div class="polls-actions"><button class="btn is-small" onClick={() => setForm(null)}>Close</button></div>
+        <div class="polls-actions"><button class="btn is-small" onClick={close}>Close</button></div>
       </div>
     </div>}
   </>

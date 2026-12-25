@@ -1,4 +1,7 @@
 /* The editor's marks on the slide itself; its tools have a shadow root of their own (tools.js). */
+/* A strip above the slide for the bar, and room beside it for what is dragged. */
+deck-stage[data-canvas] { inset: 44px 0 0 0; margin: 0 20px 14px; background: none; }
+html:has(> body > deck-stage[data-canvas]), html > body:has(> deck-stage[data-canvas]) { background: #0b0b0b !important; }
 deck-stage[data-canvas] [data-step]:not([data-step-visible]) { opacity: 0.45 !important; }
 deck-stage[data-canvas] .slide { cursor: default; }
 deck-stage[data-canvas] a { cursor: text; }

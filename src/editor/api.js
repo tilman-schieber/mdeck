@@ -1,10 +1,8 @@
 // Talks to the editing API served by src/build/editorPlugin.js.
 
 // What the page around this API offers. The browser-only editor
-// (browser/api.js) has no design page, presents over the editor, and opens
-// and downloads decks from a menu of its own.
-export const canDesign = true
-export const presentHere = null
+// (browser/api.js) also opens, downloads and shares decks: its DeckMenu has
+// the dialogs, and puts what opens them into `commands`.
 export const DeckMenu = null
 
 export class ConflictError extends Error {

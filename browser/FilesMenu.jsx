@@ -44,7 +44,7 @@ async function look() {
   }
 }
 
-export function FilesMenu({ flush }) {
+export function FilesMenu({ flush, commands }) {
   const [view, setView] = useState(null)
   const input = useRef(null), into = useRef(null)
   const show = async (more = {}) => { try { setView({ name: 'list', ...await look(), ...more }) } catch (error) { console.warn(error); setView({ name: 'list', list: [], missing: [], packages: [], languages: [], now: store.read(), error: error.message }) } }
@@ -112,9 +112,9 @@ export function FilesMenu({ flush }) {
     await put({ [PACKAGES]: bytes(JSON.stringify(got)) }, `Got ${Object.entries(got.versions).map(([name, version]) => `${name} ${version}`).join(', ')} from npm.`)
   })
   const close = () => setView(null)
+  commands.current.files = async () => { await flush(); show() }
 
   return <>
-    <button class="btn is-small" onClick={async () => { await flush(); show() }} title="Data, references, videos and other files of the deck, and its languages">Files</button>
     <input ref={input} type="file" multiple hidden onChange={chosen} />
     {view && <div class="modal-scrim">
       <div class="modal is-wide files-form" role="dialog" aria-modal="true" aria-label="Files">

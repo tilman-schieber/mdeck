@@ -69,7 +69,9 @@ function about({ source, folder }) {
 }
 const day = time => time ? new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' }) : ''
 
-export function DeckMenu({ flush }) {
+// The dialogs of the browser editor. What opens them stands in the bar above the
+// slides (App.jsx): `commands` gets decks, download, files, share, talk and polls.
+export function DeckMenu({ flush, commands }) {
   const [step, setStep] = useState(null)
   const zip = useRef(null), folder = useRef(null)
   const guarded = work => async (...given) => {
@@ -121,6 +123,8 @@ export function DeckMenu({ flush }) {
   const back = guarded(async id => { setStep({ name: 'busy' }); await takeUp(id) })
   const remove = guarded(async id => { await drop(id); setStep({ name: 'choose' }) })
   const picked = event => { const list = [...event.currentTarget.files]; event.currentTarget.value = ''; chosen(list) }
+  commands.current.decks = async () => { await flush(); setStep({ name: 'choose' }) }
+  commands.current.download = save
   const shelf = step?.name === 'choose' ? store.shelf() : []
   const row = kept => {
     const { title, slides } = about(kept)
@@ -132,12 +136,10 @@ export function DeckMenu({ flush }) {
   }
 
   return <>
-    <button class="btn is-small" onClick={async () => { await flush(); setStep({ name: 'choose' }) }} title="Your decks, a new one, or one from this computer">Decks</button>
-    <button class="btn is-small" onClick={save} title="Download the deck with its pictures, layouts and theme as one .mdeck file, to open again under Decks">Download</button>
-    <FilesMenu flush={flush} />
-    <ShareMenu flush={flush} />
-    <TalkMenu flush={flush} />
-    <PollsMenu flush={flush} />
+    <FilesMenu flush={flush} commands={commands} />
+    <ShareMenu flush={flush} commands={commands} />
+    <TalkMenu flush={flush} commands={commands} />
+    <PollsMenu flush={flush} commands={commands} />
     {/* No `accept`: phones and tablets do not know .mdeck and would grey it out. */}
     <input ref={zip} class="deck-file" type="file" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
