@@ -72,6 +72,16 @@ Jul, 80
 # A picture
 
 ![Dots](./dots.svg)
+
+---
+# In order
+
+1. Dig
+2. Sow
+
+\`\`\`python
+if sun
+\`\`\`
 `
 writeFileSync(resolve(folder, 'dots.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400"><circle cx="400" cy="200" r="150" fill="#1f3fd1"/></svg>')
 writeFileSync(file, deck)
@@ -195,6 +205,36 @@ try {
   await page.press('Backspace')
   await page.type(' soon!')
   await file('Come and *dig* with us soon!')
+  await page.press('Escape')
+
+  // Code: typed where it stands, with its form beside it saying the same.
+  // (On the last slide, so that the ones above stay as they are.)
+  await goTo(6)
+  const code = `${slide}.querySelector('.code-block > code')`
+  await click(code, 0.1)
+  await shows(`${code}.isContentEditable`)
+  await page.press('End')
+  await page.type(':')
+  await page.press('Enter')
+  await page.type('grow()')
+  await file('```python\nif sun:\n  grow()\n```')
+  await shows(`document.querySelector('.object-panel [aria-label="Code"]').value === 'if sun:\\n  grow()'`)
+  await page.press('Escape')
+
+  // A numbered list: the prompt of an empty point is beside its number, and
+  // Tab puts it below the point before.
+  await click(text('Dig'))
+  await page.press('End')
+  await page.press('Enter')
+  const prompt = `${tools}.querySelector('.prompt')`
+  await shows(`!${prompt}.hidden && Math.abs(${prompt}.getBoundingClientRect().left - (() => { const range = ${inFrame}.createRange(); range.selectNodeContents(${text('Sow')}); return range.getBoundingClientRect().left })()) < 3`)
+  await picture('numbers.png')
+  await page.press('Tab')
+  await page.type('Deep')
+  await file('1. Dig\n   1. Deep\n2. Sow')
+  await shows(`${prompt}.hidden`)
+  await page.press('Tab', ['Shift'])
+  await file('1. Dig\n2. Deep\n3. Sow')
   await page.press('Escape')
 
   // A point dragged to the other side of a split slide.

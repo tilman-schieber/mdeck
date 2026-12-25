@@ -18,6 +18,7 @@ import { createRichText } from './richText.js'
 import { createTools } from './tools.js'
 import { betweenColumns, componentEdges, pictureEdges } from './resize.js'
 import * as objects from '../objects.js'
+import { hl } from '../../components/CodeBlock.jsx'
 import './canvas.css'
 
 const opaque = new Set([...Object.keys(registry), 'svg', 'style', 'script', 'iframe', 'video', 'audio', 'table'])
@@ -224,6 +225,7 @@ export function createCanvas({ post, mount }) {
   // A change made on the slide: `result` from edits.js, for one region.
   function apply(region, result, { edit = false, kind = null } = {}) {
     if (!result) return false
+    result = edits.renumber(result, read, docOf(region))
     applyAll({ [region]: result.content }, { region, at: result.at }, { edit, caret: result.caret, kind })
     return true
   }
@@ -295,6 +297,115 @@ export function createCanvas({ post, mount }) {
     changed()
   }
 
+  // ─── Editing code ───────────────────────────────────────────────────────
+
+  // The code is drawn in its colors again after each change, so the selection
+  // is counted in characters. A line break after the last line, which is not
+  // part of the code, lets the caret stand on an empty one.
+  const isCode = ref => blockOf(ref)?.kind === 'code'
+  const codeNow = () => session.host.textContent.replace(/\n$/, '')
+  function drawCode(code, language) {
+    session.host.innerHTML = hl(code, language)
+    session.host.append('\n')
+  }
+  function openCode(ref, { focus = true, from = null, to = from } = {}) {
+    closeText()
+    const block = blockOf(ref), host = elementOf(ref)?.querySelector('pre.code-block > code')
+    if (!host) return false
+    const content = contentOf(ref.region)
+    const code = objects.readCode(objects.plainCode(content.slice(block.start, block.end), block))
+    const nodes = [...host.childNodes]
+    begin(host, { ref, region: ref.region, block, code, content, placeholder: 'Code',
+      restore: () => { host.replaceChildren(...nodes); for (const name of ['contenteditable', 'data-mdeck-editing', 'data-mdeck-empty', 'spellcheck']) host.removeAttribute(name) } })
+    // Without support for it, what a browser puts in is still read as text.
+    try { host.contentEditable = 'plaintext-only' } catch {}
+    host.setAttribute('spellcheck', 'false')
+    // Drawn as it is already, it keeps the element that is being pressed.
+    if (host.textContent === code.code) host.append('\n')
+    else drawCode(code.code, code.language)
+    if (focus) { host.focus({ preventScroll: true }); selectCode(from ?? code.code.length, to ?? code.code.length) }
+    changed()
+    tell()
+    return true
+  }
+  function codeSelection() {
+    const current = document.getSelection()
+    if (!current.rangeCount || !session.host.contains(current.anchorNode)) return null
+    const range = current.getRangeAt(0), before = document.createRange()
+    before.selectNodeContents(session.host)
+    const count = (node, offset) => { before.setEnd(node, offset); return Math.min(before.toString().length, codeNow().length) }
+    return { from: count(range.startContainer, range.startOffset), to: count(range.endContainer, range.endOffset) }
+  }
+  function selectCode(from, to = from) {
+    const place = wanted => {
+      const walker = document.createTreeWalker(session.host, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(), left = wanted; node; left -= node.length, node = walker.nextNode()) if (left <= node.length) return [node, left]
+      return [session.host, session.host.childNodes.length]
+    }
+    const range = document.createRange()
+    range.setStart(...place(from))
+    range.setEnd(...place(to))
+    const current = document.getSelection()
+    current.removeAllRanges()
+    current.addRange(range)
+  }
+  // `text` in place of the selection, or of what stands from `from` to `to`.
+  function putCode(text, { from, to } = codeSelection() ?? { from: codeNow().length, to: codeNow().length }, caret = null) {
+    const code = codeNow()
+    drawCode(code.slice(0, from) + text + code.slice(to), session.code.language)
+    selectCode(...(caret ?? [from + text.length]))
+    codeTyped()
+  }
+  function codeTyped({ composing = false } = {}) {
+    session.dirty = true
+    const code = codeNow(), { block, region, content } = session
+    if (!composing) {
+      const at = codeSelection()
+      drawCode(code, session.code.language)
+      if (at) selectCode(at.from, at.to)
+    }
+    const text = objects.placeCode(objects.writeCode({ ...session.code, code }), block.prefix)
+    session.latest = content.slice(0, block.start) + text + content.slice(block.end)
+    send({ [region]: session.latest }, { group: `${region}:${block.start}` })
+    // More lines may need the slide fitted again, or the code scrolled.
+    session.host.dispatchEvent(new CustomEvent('mdeck:refit', { bubbles: true }))
+    followCaret()
+    changed()
+    tell()
+  }
+  function followCaret() {
+    const pre = session.host.closest('pre'), selection = document.getSelection()
+    if (!selection.rangeCount || (pre.scrollHeight <= pre.clientHeight && pre.scrollWidth <= pre.clientWidth)) return
+    const caret = selection.getRangeAt(0).getClientRects()[0], box = pre.getBoundingClientRect()
+    if (!caret?.height) return
+    const scale = box.height / pre.offsetHeight || 1, room = caret.height
+    const beyond = (low, high, from, to) => low < from ? low - from : high > to ? high - to : 0
+    pre.scrollTop += beyond(caret.top - room, caret.bottom + room, box.top, box.bottom) / scale
+    pre.scrollLeft += beyond(caret.left - room, caret.right + room, box.left, box.right) / scale
+  }
+  function codeKey(event, { mod, name, take }) {
+    if (name === 'escape') return take(() => { closeText(); tell() })
+    if (mod || event.altKey) return
+    if (name === 'enter') return take(newLine)
+    if (name !== 'tab') return
+    take(() => {
+      const code = codeNow(), { from, to } = codeSelection() ?? { from: 0, to: 0 }
+      if (from === to && !event.shiftKey) return putCode('  ')
+      // The lines of the selection move as a whole.
+      const start = code.lastIndexOf('\n', from - 1) + 1
+      const lines = code.slice(start, to).split('\n')
+      const moved = lines.map(line => event.shiftKey ? line.replace(/^(?: {1,2}|\t)/, '') : line && `  ${line}`)
+      const text = moved.join('\n')
+      putCode(text, { from: start, to }, [Math.max(start, from + moved[0].length - lines[0].length), start + text.length])
+    })
+  }
+  // The next line starts below this one, a step further after a colon or a bracket.
+  function newLine() {
+    const { from } = codeSelection() ?? { from: codeNow().length }
+    const line = codeNow().slice(0, from).split('\n').at(-1)
+    putCode(`\n${/^[ \t]*/.exec(line)[0]}${/[:{[(]\s*$/.test(line) ? '  ' : ''}`)
+  }
+
   const labelOf = raw => /^\[\^([^\]\s]+)\]$/.exec(raw ?? '')?.[1]
   const refersTo = (content, label) => content.split(`[^${label}]`).slice(1).some(after => !after.startsWith(':'))
   const cellsNow = () => rich.read(session.host, { hardSpaces: session.leaf?.text.includes('\u00a0') })
@@ -308,7 +419,8 @@ export function createCanvas({ post, mount }) {
     return { ...result, text }
   }
 
-  function typing() {
+  function typing(event) {
+    if (session.code) return codeTyped({ composing: !!event?.isComposing })
     session.dirty = true
     if (session.meta) {
       const text = session.host.textContent.replace(/\s+/g, ' ').trim()
@@ -342,8 +454,9 @@ export function createCanvas({ post, mount }) {
   function changed() {
     if (!session) return show()
     const empty = !session.host.textContent.trim() && !session.host.querySelector('[data-c]')
-    if (empty) session.host.setAttribute('data-mdeck-empty', session.placeholder)
-    else session.host.removeAttribute('data-mdeck-empty')
+    session.host.toggleAttribute('data-mdeck-empty', empty)
+    // Holds the line open, and says where the text will be.
+    if (empty && !session.host.querySelector('br') && !session.code) session.host.append(document.createElement('br'))
     show()
   }
 
@@ -352,7 +465,7 @@ export function createCanvas({ post, mount }) {
     if (!session) return
     const { latest, region, restore, dirty } = session
     // The place of the block, which may be gone when nothing was written.
-    const at = session.leaf && { region, at: session.leaf.start }
+    const at = session.code ? { region, at: session.block.start, kind: 'code' } : session.leaf && { region, at: session.leaf.start }
     const clean = edits.withoutEmpty(latest ?? session.content ?? '', read)
     restore()
     session = null
@@ -391,7 +504,8 @@ export function createCanvas({ post, mount }) {
     tell()
   }
   const run = (change, options) => {
-    if (selected?.kind !== 'block') return
+    if (session?.code) closeText()
+    if (selected?.kind !== 'block' || blockOf(selected)?.within) return
     // With a text open, work on what is typed so far.
     const { region } = selected
     if (session) {
@@ -414,6 +528,7 @@ export function createCanvas({ post, mount }) {
     down: () => run((c, d, b) => edits.moveBlock(c, d, b, 1), { edit: false }),
     copy: () => run((c, d, b) => edits.duplicateBlock(c, d, b), { edit: false }),
     remove: () => {
+      if (session?.code) closeText()
       if (selected?.kind === 'part') return
       if (selected?.kind === 'picture') return post({ canvasPicture: { remove: true } })
       if (selected?.kind === 'meta') { const { key } = selected; closeText(); return send({}, { meta: { [key]: null } }) }
@@ -561,11 +676,12 @@ export function createCanvas({ post, mount }) {
     const move = all.length > 1 ? [{ icon: 'up', title: 'Move up (⌥↑)', run: act.up, disabled: at === 0 }, { icon: 'down', title: 'Move down (⌥↓)', run: act.down, disabled: at === all.length - 1 }] : []
     const leaf = session?.leaf ?? (['item', 'heading', 'paragraph'].includes(block.kind) ? leavesIn(selected)[0] : null)
     if (leaf?.kind === 'pictures') return [{ icon: 'picture', text: 'Replace', title: 'Replace the picture', run: () => replacePicture() }, '-', ...move, ...both]
+    if (block.within) return [NAMES[block.kind], '-', both[1]]
     const items = []
     const kind = edits.kindOf(block)
     if (kind) items.push({ title: 'Kind of text', options: block.depth > 3 ? [...KINDS, [kind, 'Smallest heading']] : KINDS, value: kind, run: act.kind })
     else items.push(block.kind === 'component' ? block.name[0].toUpperCase() + block.name.slice(1) : NAMES[block.kind] ?? 'Block')
-    if (session) {
+    if (session?.leaf) {
       const range = rich.selection(session.host) ?? { from: 0, to: 0 }
       const cells = cellsNow()
       const on = type => isMarked(cells, range.from === range.to ? Math.max(0, range.from - 1) : range.from, Math.max(range.to, range.from), type)
@@ -583,11 +699,24 @@ export function createCanvas({ post, mount }) {
     return [...items, ...move, ...both]
   }
 
+  // Where the first letter will stand. The theme may draw a number or a sign in
+  // the element's own ::before, so the prompt is not drawn there.
+  function emptyPlace() {
+    const { host } = session, style = getComputedStyle(host)
+    const mark = host.querySelector('br') ?? host
+    const box = mark.getBoundingClientRect(), around = host.getBoundingClientRect()
+    const rect = box.height ? box : around
+    const scale = host.offsetHeight ? around.height / host.offsetHeight : 1
+    return { left: rect.left, top: rect.top, height: rect.height, size: parseFloat(style.fontSize) * scale, family: style.fontFamily, weight: style.fontWeight, color: style.color, align: style.textAlign, rtl: style.direction === 'rtl' }
+  }
+
   function show() {
+    tools.placeholder(null)
     const rect = selected && rectOf(selected)
     if (!resizing) tools.edges(document.documentElement.hasAttribute('data-canvas-dragging') ? [] : edges())
     if (!rect || document.documentElement.hasAttribute('data-canvas-dragging')) return tools.select(null)
     if (asking) return
+    tools.placeholder(session?.host.hasAttribute('data-mdeck-empty') ? { text: session.placeholder, ...emptyPlace() } : null)
     tools.select(rect, barItems(), { text: !!session, movable: selected.kind === 'block' })
   }
 
@@ -642,8 +771,10 @@ export function createCanvas({ post, mount }) {
   // The editor shows a form for what is selected.
   let told = null
   function tell() {
-    const block = !session && blockOf(selected)
-    const about = block ? { slide: slideIndex(), region: selected.region, kind: block.kind, name: block.name ?? null, start: block.start, end: block.end, text: contentOf(selected.region).slice(block.start, block.end), pictures: leavesIn(selected)[0]?.kind === 'pictures' && block.kind !== 'list' }
+    // While code is typed, its form stays there and shows it.
+    const content = session?.latest ?? (selected?.region && contentOf(selected.region))
+    const block = session?.code ? read(content).blocks[session.block.index] : !session && blockOf(selected)
+    const about = block ? { slide: slideIndex(), region: selected.region, kind: block.kind, name: block.name ?? null, start: block.start, end: block.end, text: content.slice(block.start, block.end), ...(block.kind === 'code' && { prefix: block.prefix, fenced: block.fenced }), pictures: leavesIn(selected)[0]?.kind === 'pictures' && block.kind !== 'list' }
       : selected?.kind === 'picture' ? { slide: slideIndex(), kind: 'layout-picture' } : null
     const described = JSON.stringify(about)
     if (described !== told) { told = described; post({ canvasSelection: about }) }
@@ -667,12 +798,12 @@ export function createCanvas({ post, mount }) {
     if (selected?.kind !== 'block') return
     closeText()
     const source = selected, block = blockOf(source)
-    if (!block) return
+    if (!block || block.within) return
     const targets = []
     for (const [region, { doc }] of Object.entries(docs[slideIndex()] ?? {})) {
       for (const other of doc.blocks) {
         const within = region === source.region && other.start >= block.start && other.end <= block.end
-        if (within || (block.kind === 'item') !== (other.kind === 'item')) continue
+        if (within || other.within || (block.kind === 'item') !== (other.kind === 'item')) continue
         const rect = rectOf({ kind: 'block', region, index: other.index })
         if (rect?.height) targets.push({ region, block: other, rect })
       }
@@ -743,6 +874,13 @@ export function createCanvas({ post, mount }) {
         return
       }
     }
+    if (isCode(found.ref) && event.target.closest('.code-block')) {
+      const { clientX: x, clientY: y } = event
+      if (openCode(found.ref, { focus: false })) {
+        if (!event.target.isConnected || !session.host.contains(event.target)) { event.preventDefault(); session.host.focus({ preventScroll: true }); caretAt(x, y) }
+        return
+      }
+    }
     select(found.ref)
     // A thing is dragged by itself; a text has the grip.
     const from = { x: event.clientX, y: event.clientY }
@@ -775,6 +913,7 @@ export function createCanvas({ post, mount }) {
     const range = position ? null : document.caretRangeFromPoint?.(x, y)
     const [node, offset] = position ? [position.offsetNode, position.offset] : range ? [range.startContainer, range.startOffset] : []
     if (node && session.host.contains(node)) document.getSelection().collapse(node, offset)
+    else if (session.code) selectCode(codeNow().length)
     else rich.select(session.host, cellsNow().length)
   }
 
@@ -806,10 +945,11 @@ export function createCanvas({ post, mount }) {
     const take = action => { event.preventDefault(); event.stopPropagation(); action() }
     if (mod && (name === 'z' || name === 'y')) {
       // Undo is the deck's, also in a text: it takes the last change back.
-      resume = session?.leaf ? { region: session.region, at: session.leaf.start, caret: rich.selection(session.host)?.from } : null
+      resume = session?.code ? { region: session.region, at: session.block.start, code: codeSelection()?.from ?? 0 } : session?.leaf ? { region: session.region, at: session.leaf.start, caret: rich.selection(session.host)?.from } : null
       closeText({ redraw: false })
       return key(name === 'y' || event.shiftKey ? 'redo' : 'undo')(event)
     }
+    if (session?.code) { codeKey(event, { mod, name, take }); return event.stopPropagation() }
     if (session && !session.meta) { if (textKey(event, { mod, name, take })) return } else if (session) {
       if (name === 'enter' || name === 'escape') take(() => { closeText(); tell() })
       event.stopPropagation()
@@ -826,7 +966,7 @@ export function createCanvas({ post, mount }) {
       if (!mod && (name === 'arrowup' || name === 'arrowdown')) return take(() => neighbour(name === 'arrowup' ? -1 : 1))
       if (name === 'enter') {
         const leaf = leavesIn(selected)[0]
-        return take(() => { if (selected.kind === 'meta') openMeta(selected.key, elementOf(selected), true); else if (leaf) openText({ region: selected.region, leaf }) })
+        return take(() => { if (selected.kind === 'meta') openMeta(selected.key, elementOf(selected), true); else if (isCode(selected)) openCode(selected); else if (leaf) openText({ region: selected.region, leaf }) })
       }
     }
     if (mod && name === 'backspace') return key('remove')(event)
@@ -907,8 +1047,10 @@ export function createCanvas({ post, mount }) {
     if (!session?.host.contains(event.target)) return
     // The browser's own formatting and line breaks go through ours.
     if (/^(?:format|insertParagraph|insertLineBreak|history)/.test(event.inputType)) event.preventDefault()
+    if (session.code && /^insert(?:Paragraph|LineBreak)/.test(event.inputType)) newLine()
   }, true)
-  document.addEventListener('input', event => { if (session?.host.contains(event.target)) typing() }, true)
+  document.addEventListener('input', event => { if (session?.host.contains(event.target)) typing(event) }, true)
+  document.addEventListener('compositionend', event => { if (session?.code && session.host.contains(event.target)) codeTyped() }, true)
   document.addEventListener('selectionchange', () => { if (session && !asking) show() })
   document.addEventListener('focusout', () => {
     // Into another window or the editor around the frame: what is typed is
@@ -939,6 +1081,7 @@ export function createCanvas({ post, mount }) {
       closeText()
       return post({ canvasPicture: { files, place } })
     }
+    if (session?.code) return text && putCode(text)
     if (!text.trim()) return
     if (!session) return insert(bulletsToLists(text.trim()))
     const cells = cellsNow(), at = rich.selection(session.host) ?? { from: cells.length, to: cells.length }
@@ -983,11 +1126,13 @@ export function createCanvas({ post, mount }) {
     if (!docs[slideIndex()]) return
     const region = selected?.region ?? lastRegion()
     let block = blockOf(selected)
-    if (block?.kind === 'item') while (block.kind === 'item') block = docOf(region).blocks[containerOf({ kind: 'block', region, index: block.index })?.index]
+    while (block?.kind === 'item' || block?.within) block = docOf(region).blocks[containerOf({ kind: 'block', region, index: block.index })?.index]
     closeText()
     block = block && docOf(region).blocks.find(other => other.start === block.start && other.kind === block.kind)
     const content = contentOf(region)
-    apply(region, edits.insertBlock(content, block, text), { edit, kind: read(text).blocks[0]?.kind ?? null })
+    const kind = read(text).blocks[0]?.kind ?? null
+    apply(region, edits.insertBlock(content, block, text), { edit, kind })
+    if (kind === 'code' && isCode(selected)) openCode(selected, { from: 0, to: Infinity })
   }
   function insertHeading() {
     const slide = docs[slideIndex()]
@@ -1041,8 +1186,10 @@ export function createCanvas({ post, mount }) {
       known = {}
       draw(incoming)
       if (resume) {
-        const { region, at, caret } = resume
+        const { region, at, caret, code } = resume
         resume = null
+        const block = code != null && docOf(region).blocks.find(other => other.kind === 'code' && other.start === at)
+        if (block) return void openCode({ kind: 'block', region, index: block.index }, { from: code })
         const leaf = docOf(region).leaves.find(leaf => leaf.start === at)
         if (leaf) openText({ region, leaf }, { caret: Math.min(caret ?? Infinity, readInline(leaf.text).length) })
       }
