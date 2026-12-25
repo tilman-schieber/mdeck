@@ -1,6 +1,7 @@
 import { h } from 'preact'
+import { useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
-import { fillCells, pastedCells } from '../insert.js'
+import { fillCells, isTable, pastedCells } from '../insert.js'
 
 // Enter goes to the next field of the same kind instead of sending the form.
 export function enterMovesOn(event, selector, step = 1) {
@@ -11,13 +12,37 @@ export function enterMovesOn(event, selector, step = 1) {
   next?.focus()
 }
 
-// Cells to type into or paste from a spreadsheet; the first row names the columns.
-export function DataGrid({ rows, example = [], onChange }) {
+// Spreadsheets copy their cells as a table in HTML, too.
+const cellsIn = data => pastedCells(data.getData('text/plain'), { copied: /<table[\s>]/i.test(data.getData('text/html')) })
+
+// A place to paste a whole table, which goes to `onTable`.
+export function TablePaste({ onTable }) {
+  const [error, setError] = useState(null)
+  return <>
+    <textarea class="table-paste" rows={3} value="" aria-label="Paste a table" placeholder="Click here and paste CSV, or cells from Excel or Google Sheets"
+      onInput={event => { event.currentTarget.value = '' }}
+      onPaste={event => {
+        event.preventDefault()
+        const cells = cellsIn(event.clipboardData)
+        if (!isTable(cells)) return setError('This is not a table. It needs a row with the names of the columns, and rows of values below.')
+        setError(null)
+        onTable(cells)
+      }} />
+    {error && <span class="error" role="alert">{error}</span>}
+  </>
+}
+
+// Cells to type into or paste from a spreadsheet; the first row names the
+// columns. A table pasted into the first cell goes to `onTable`.
+export function DataGrid({ rows, example = [], onChange, onTable }) {
   const width = rows[0].length
   const set = (r, c, cells) => onChange(fillCells(rows, r, c, cells))
   const paste = (event, r, c) => {
-    const cells = pastedCells(event.clipboardData.getData('text/plain'))
-    if (cells) { event.preventDefault(); set(r, c, cells) }
+    const cells = cellsIn(event.clipboardData)
+    if (!cells) return
+    event.preventDefault()
+    if (onTable && !r && !c && isTable(cells)) onTable(cells)
+    else set(r, c, cells)
   }
   return <>
     <div class="insert-grid" onKeyDown={event => enterMovesOn(event, 'input', width)}>
