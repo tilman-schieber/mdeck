@@ -1,0 +1,54 @@
+# https://mdeck.tilmans.ch and https://app.mdeck.tilmans.ch, for Caddy 2.6 or
+# newer. browser/README.md says how they are set up.
+
+# The homepage and the guides (.github/workflows/pages.yml) and the theme
+# gallery (mdeck-themes) come from GitHub Pages, so a push to either shows up
+# here by itself.
+(mdeck_pages) {
+	reverse_proxy https://gh.tschieber.de {
+		header_up Host gh.tschieber.de
+		header_down Location ^https?://gh\.tschieber\.de/mdeck/home/ https://mdeck.tilmans.ch/
+		header_down Location ^https?://gh\.tschieber\.de/mdeck/ https://mdeck.tilmans.ch/docs/
+		header_down Location ^https?://gh\.tschieber\.de/mdeck-themes/ https://mdeck.tilmans.ch/themes/
+	}
+}
+
+mdeck.tilmans.ch {
+	redir /docs /docs/ permanent
+	redir /themes /themes/ permanent
+	handle_path /docs/* {
+		rewrite * /mdeck{uri}
+		import mdeck_pages
+	}
+	handle_path /themes/* {
+		rewrite * /mdeck-themes{uri}
+		import mdeck_pages
+	}
+	handle {
+		rewrite * /mdeck/home{uri}
+		import mdeck_pages
+	}
+}
+
+# The editor has an address of its own: it keeps people's talks and keys,
+# which no other page may reach. update-editor.sh puts its files there.
+app.mdeck.tilmans.ch {
+	root * /srv/mdeck-editor/current
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "frame-ancestors 'self'"
+	}
+	# The built scripts and styles change their names with their content.
+	@named path_regexp ^/_mdeck/[^/]+-[\w-]{8}\.(js|css|woff2?|ttf)$
+	header @named Cache-Control "public, max-age=31536000, immutable"
+	@others not path_regexp ^/_mdeck/[^/]+-[\w-]{8}\.(js|css|woff2?|ttf)$
+	header @others Cache-Control no-cache
+	@manifest path *.webmanifest
+	header @manifest Content-Type application/manifest+json
+	# The address by itself; the editor opens slides with ?view=….
+	@start expression `{http.request.uri} == "/"`
+	redir @start /editor.html
+	file_server
+}

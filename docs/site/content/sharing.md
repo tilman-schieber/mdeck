@@ -1,6 +1,8 @@
 # Send, host or print your slides
 
-The launch page that `mdeck run my-talk.md` opens has buttons for the most common results: a folder to host, one file to send, a PDF, and one file to edit. The hosted folder and sent file open in the reader view and omit speaker notes. Each is made next to your slide file. The commands below do the same from the terminal and offer more options.
+In the editor on the web, **Share** makes all of these: one file to send, a PDF, pictures of the slides, a folder for a website, or a link on an mdeck server. **Download** in the menu makes the file to go on editing.
+
+With the command line, the launch page that `mdeck run my-talk.md` opens has buttons for the most common results: a folder to host, one file to send, a PDF, and one file to edit. The hosted folder and sent file open in the reader view and omit speaker notes. Each is made next to your slide file. The commands below do the same from the terminal and offer more options.
 
 | You want | Command | You get |
 |---|---|---|

@@ -32,3 +32,5 @@ jobs:
       - run: npm run test:themes
       - run: npm run test:server
       - run: npm run test:docs
+      - run: npm run test:offline
+      - run: npm run test:browser-editor

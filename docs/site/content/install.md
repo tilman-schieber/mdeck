@@ -1,4 +1,6 @@
-# Install mdeck
+# Install the command line
+
+You do not need this to make a talk: [the editor](web-editor.html) runs in your browser. Install the command line to keep talks as files in a folder, to let an AI assistant such as Claude Code write them, or to use mdeck in scripts.
 
 Three commands in a terminal, a few minutes in all. mdeck is published on npm, the package registry for JavaScript tools, as [mdeck](https://www.npmjs.com/package/mdeck).
 
@@ -34,7 +36,7 @@ mdeck skill --install claude
 
 This installs a *skill*: instructions that tell your assistant how mdeck slides are written, which layouts and looks exist, and how to check its work. Write `codex`, `cursor`, `copilot` or `gemini` instead of `claude` for those assistants; for Cursor, Copilot and Gemini, run it in your talk's folder. `mdeck skill` shows the list, and [Work with an AI assistant](claude-skill.html) says more.
 
-Then [make your first presentation](getting-started.html).
+Then [make a talk with your assistant](getting-started.html).
 
 ## Update, check or remove
 

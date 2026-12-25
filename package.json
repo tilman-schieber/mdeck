@@ -5,7 +5,7 @@
   "description": "Write slides as a plain text file, present them in the browser, share them as one HTML file or PDF.",
   "license": "MIT",
   "author": "Tilman Schieber",
-  "homepage": "https://gh.tschieber.de/mdeck/",
+  "homepage": "https://mdeck.tilmans.ch/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tilman-schieber/mdeck.git"
@@ -47,6 +47,7 @@
     "test:themes": "node tools/theme-check.mjs",
     "docs": "node bin/mdeck.js docs",
     "docs:build": "node docs/site/build.js",
+    "homepage": "node homepage/build.js --open",
     "start": "node bin/mdeck.js run",
     "edit": "node bin/mdeck.js edit",
     "build": "node bin/mdeck.js build",
@@ -54,6 +55,7 @@
     "test:canvas": "node tools/canvas-check.mjs",
     "test:ai": "node tools/ai-check.mjs",
     "test:browser-editor": "node tools/browser-editor-check.mjs",
+    "test:offline": "node tools/offline-check.mjs",
     "build:browser-editor": "vite build --config browser/vite.config.js && vite build --config browser/vite.config.js --mode reader",
     "browser-editor": "npm run build:browser-editor && vite preview --config browser/vite.config.js --open /editor.html",
     "playground": "vite --config playground/vite.config.js",

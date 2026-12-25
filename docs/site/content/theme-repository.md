@@ -1,6 +1,8 @@
 # Install, remove or share a theme
 
-mdeck comes with six themes, `neue`, `plain`, `academic`, `minimal`, `work` and `glass`, and six palettes, `swiss`, `nordic`, `cobalt`, `greyscale`, `paper` and `lagoon`. They work right away, also without an internet connection. More themes and palettes are in the **theme repository**; try every one on a sample deck, light and dark, at <https://gh.tschieber.de/mdeck-themes/>.
+mdeck comes with six themes, `neue`, `plain`, `academic`, `minimal`, `work` and `glass`, and six palettes, `swiss`, `nordic`, `cobalt`, `greyscale`, `paper` and `lagoon`. They work right away, also without an internet connection. More themes and palettes are in the **theme repository**; try every one on a sample deck, light and dark, in the [theme gallery](https://mdeck.tilmans.ch/themes/).
+
+In the editor on the web, press **Use in the editor** in the gallery, or choose **Design**, then **All themes and palettes**, then **Show what you can install**. The rest of this page is about the command line.
 
 ## Find and install one
 

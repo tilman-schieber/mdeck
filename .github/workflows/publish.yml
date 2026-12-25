@@ -34,11 +34,20 @@ jobs:
       - run: npm run test:themes
       - run: npm run test:server
       - run: npm run test:docs
+      - run: npm run test:offline
       - run: npm publish --provenance --access public
       - run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --verify-tag \
               --title "mdeck ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # The browser editor of this version, for https://app.mdeck.tilmans.ch (browser/hosting/).
+      - run: |
+          npm run build:browser-editor
+          tar -czf mdeck-editor.tar.gz -C browser/dist .
+          sha256sum mdeck-editor.tar.gz > mdeck-editor.tar.gz.sha256
+          gh release upload "$GITHUB_REF_NAME" mdeck-editor.tar.gz mdeck-editor.tar.gz.sha256 --clobber
         env:
           GH_TOKEN: ${{ github.token }}
