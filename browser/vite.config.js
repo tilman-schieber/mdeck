@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,6 +7,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import preact from '../src/build/preact.js'
 import { DECK_HERE } from './readerFile.js'
 import { deckZip } from '../src/core/deckFiles.js'
+import { FRAME_SCRIPT } from '../src/components/codeFrame.js'
 import { EXAMPLES } from '../src/start/newTalk.js'
 import { baseConfig } from '../src/build/config.js'
 import { slidesPlugin } from '../src/build/slidesPlugin.js'
@@ -42,9 +44,10 @@ function extensionFiles() {
 
 // A deck from elsewhere can hold any HTML. Only the page's own scripts run,
 // not ones written into it; the deck's code runs through `new Function`
-// (code.jsx), after the person allowed it. Python on a slide comes from
-// where CodeBlock.jsx gets it.
-const POLICY = "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net/pyodide/; object-src 'none'; base-uri 'none'"
+// (code.jsx), after the person allowed it. Code that a slide lets one run has
+// a frame of its own, which inherits these rules: its script is known by its
+// hash, and Python comes from where codeFrame.js gets it.
+const POLICY = `script-src 'self' 'unsafe-eval' 'sha256-${createHash('sha256').update(FRAME_SCRIPT).digest('base64')}' https://cdn.jsdelivr.net/pyodide/; object-src 'none'; base-uri 'none'`
 
 const themeStyles = () => Object.fromEntries(readdirSync(resolve(builtinExtensionsRoot, 'themes')).map(id => [`themes/${id}/styles.css`, resolve(builtinExtensionsRoot, 'themes', id, 'styles.css')]).filter(([, file]) => existsSync(file)).map(([path, file]) => [path, readFileSync(file, 'utf8')]))
 

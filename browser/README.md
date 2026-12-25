@@ -80,7 +80,9 @@ dataview runs in a sandboxed frame without an address, storage or network
 windows, its presenter buttons and the pictures it asks for go through one
 port. The code of a layout runs in such a frame too, once, and what it draws
 is shown on the slide without its scripts. The service worker hands out no file
-of a deck as a script. Scripts written into the slides never run.
+of a deck as a script. Scripts written into the slides never run. Code that a slide
+lets one run (` ```js live `) runs in a sandboxed frame as well
+(`src/components/codeFrame.js`), without asking first.
 
 What this costs: a layout in code cannot react to clicks, and a component cannot
 load anything from the web.

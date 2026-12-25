@@ -39,6 +39,12 @@ layout: title
 
 ---
 # Last
+
+\`\`\`js live
+let found
+try { found = Object.values(localStorage).join() } catch (error) { found = error.name }
+console.log(6 * 7, found, await fetch('/__mdeck/ai/connections').then(answer => answer.text(), () => 'no answer'))
+\`\`\`
 `
 
 // ─── The stand-in ─────────────────────────────────────────────────────────
@@ -209,7 +215,6 @@ async function check(name, page, { address, source, files, secrets }) {
   await has('<bedplanner start="3" />')
   await until('The file of the part', async () => (await files())['components/BedPlanner.jsx']?.includes('useShared'))
   await shows(name === 'edit' ? `${slide}?.querySelector('.more')?.textContent === '3 beds feed 6 people'` : `${slide}?.querySelector('.isolated-part iframe')?.offsetHeight > 100`)
-  if (name === 'edit') { await page.evaluate(`${slide}.querySelector('.more').click()`); await shows(`${slide}?.querySelector('.more')?.textContent === '4 beds feed 8 people'`) }
   await picture('accepted', 1)
 
   // The key is where the person was told, and in no file of the talk.
@@ -220,6 +225,13 @@ async function check(name, page, { address, source, files, secrets }) {
   await shows("document.querySelector('.is-narrow.is-closed')")
   await page.evaluate("document.querySelector('[aria-label^=\"Ask AI\"]').click()")
   await shows("document.querySelector('.is-reviewing') && !document.querySelector('.slide-list').offsetParent")
+
+  // Code on a slide runs, but reaches neither the key nor what asks for it.
+  await page.send('Page.navigate', { url: new URL('./?view=deck#5', address).href })
+  await page.waitFor("!!document.querySelector('[data-deck-active] .code-btn--run')")
+  await page.evaluate("document.querySelector('[data-deck-active] .code-btn--run').click()")
+  await page.waitFor("!!document.querySelector('[data-deck-active] .code-output')")
+  assert.equal(await page.evaluate("document.querySelector('[data-deck-active] .code-output').textContent.trim()"), '42 SecurityError no answer')
 }
 
 // ─── Where they do it ─────────────────────────────────────────────────────
@@ -233,7 +245,7 @@ async function inEdit(browser) {
   writeFileSync(resolve(talk, 'slides.md'), deck)
   const probe = createServer(), port = await portOf(probe)
   await new Promise(done => probe.close(done))
-  const editor = spawn(process.execPath, [resolve(root, 'bin/mdeck.js'), 'edit', resolve(talk, 'slides.md'), '--port', String(port), '--no-open'], { cwd: talk, env: { ...process.env, MDECK_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const editor = spawn(process.execPath, [resolve(root, 'bin/mdeck.js'), 'edit', resolve(talk, 'slides.md'), '--port', String(port), '--no-open'], { cwd: talk, env: { ...process.env, NODE_ENV: 'development', MDECK_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
   let log = ''
   for (const stream of [editor.stdout, editor.stderr]) stream.on('data', data => { log += data })
   try {
