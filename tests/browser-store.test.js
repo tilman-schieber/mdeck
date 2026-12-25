@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore, keepPicture, fileUrl, filePath, DECK_KEY } from '../browser/store.js'
 
+const example = { source: '# Example\n', id: 'tour', file: 'slides.en.md' }
 function memoryStorage() {
   const items = new Map()
   return { getItem: key => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value) }, removeItem: key => { items.delete(key) }, key: n => [...items.keys()][n], get length() { return items.size } }
@@ -9,12 +10,12 @@ function memoryStorage() {
 
 test('the browser store starts with the example and refuses stale writes', () => {
   const storage = memoryStorage()
-  const store = createStore({ example: '# Example\n', storage })
+  const store = createStore({ example, storage })
   const first = store.read()
   assert.equal(first.source, '# Example\n')
   const saved = store.write('# Mine\n', first.hash)
   assert.ok(saved.ok)
-  assert.deepEqual((({ source, hash, id, kept }) => ({ source, hash, id, kept }))(createStore({ example: '# Example\n', storage }).read()), { source: '# Mine\n', hash: saved.hash, id: 'example', kept: 'example' })
+  assert.deepEqual((({ source, hash, id, kept }) => ({ source, hash, id, kept }))(createStore({ example, storage }).read()), { source: '# Mine\n', hash: saved.hash, id: 'example-tour', kept: 'example' })
   assert.deepEqual(store.write('# Late\n', first.hash), { ok: false, source: '# Mine\n', hash: saved.hash })
   store.open({ source: '# Other\n', file: 'talk.md', folder: 'talk', trusted: true, id: 'two' })
   assert.equal(store.write('# Late\n', saved.hash).ok, false, 'an edit of the deck before does not reach the one opened')
@@ -25,7 +26,7 @@ test('the browser store starts with the example and refuses stale writes', () =>
 })
 
 test('decks make room for each other and come back as they were', () => {
-  const store = createStore({ example: '# Example\n', storage: memoryStorage() })
+  const store = createStore({ example, storage: memoryStorage() })
   const open = id => store.open({ source: `# ${id}\n`, file: 'slides.md', folder: id, trusted: id === 'one', id })
   open('one')
   assert.deepEqual(store.shelf(), [], 'the untouched example is not kept')

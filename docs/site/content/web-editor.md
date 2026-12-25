@@ -4,7 +4,7 @@ The mdeck editor is a web page. There is nothing to install and no account to ma
 
 [Open the editor](https://app.mdeck.tilmans.ch/)
 
-It opens with a short example talk, so you can try everything right away. When you want your own, open the menu at the top left and choose **New, open, your talks…**:
+It opens with an example talk, “Why is the sky blue?”: change what you like and try everything right away. When you want your own, open the menu at the top left and choose **New, open, your talks…**:
 
 - **New deck…** asks for a title. Paste an outline too, if you have one, and each line becomes a slide with its points.
 - **mdeck, PowerPoint or slides file…** opens a `.mdeck` file, or brings the text, tables, charts, pictures and notes of a `.pptx` file. The design comes from mdeck's own themes.

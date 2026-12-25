@@ -13,7 +13,7 @@ npm run test:browser-editor                  # go through it in a real Chrome
 npm run test:offline                         # start it, edit and present with the network gone
 ```
 
-It opens the example `examples/project-update`.
+It opens with the example `examples/blue-sky`.
 
 | Where | What it does | On the command line |
 | --- | --- | --- |
@@ -74,12 +74,13 @@ Service workers need `https://`, except on `localhost`.
 
 ## Without a network
 
-The service worker (`public/files-worker.js`) keeps every file of the editor
-when it is first opened, so it starts, edits and presents offline, and can be
-installed as an app. The build writes the list of files and a version into it.
-A new version is fetched beside the old one and takes over when all windows of
-the editor are closed, so nothing changes during a talk. Fonts are kept once a
-deck has used them.
+The service worker (`public/files-worker.js`) keeps every file of the editor.
+On the first visit it fetches them once the editor has opened. From then on the
+editor starts, edits and presents offline, and it can be installed as an app.
+The build writes the list of files and a version into the worker. A new version
+is fetched beside the old one and takes over when all windows of the editor are
+closed, so nothing changes during a talk. Fonts are kept once a deck has used
+them.
 
 ## A link with a theme
 

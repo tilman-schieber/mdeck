@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 640" role="img" aria-label="White sunlight meets air: blue light is thrown in all directions, red light passes straight on">
+  <defs>
+    <linearGradient id="white-light" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#e5484d"/><stop offset=".22" stop-color="#f2a33a"/><stop offset=".42" stop-color="#f5d94e"/><stop offset=".62" stop-color="#58b86b"/><stop offset=".84" stop-color="#3f8cff"/><stop offset="1" stop-color="#7a5cf0"/>
+    </linearGradient>
+    <marker id="blue-tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#3f8cff"/></marker>
+    <marker id="orange-tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#f2a33a"/></marker>
+    <marker id="yellow-tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#eec62f"/></marker>
+    <marker id="red-tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#e5484d"/></marker>
+  </defs>
+  <g font-family="inherit" font-size="34" style="fill: var(--ink, #16181d)">
+    <g>
+      <circle cx="120" cy="300" r="84" fill="#f7b733"/>
+      <rect x="236" y="264" width="464" height="72" rx="6" fill="url(#white-light)"/>
+      <text x="236" y="400">White sunlight</text>
+    </g>
+    <g data-step="1">
+      <circle cx="850" cy="300" r="120" fill="none" stroke-width="3" stroke-dasharray="4 12" stroke-linecap="round" style="stroke: var(--muted, #6b7280)"/>
+      <g style="fill: var(--ink, #16181d)">
+        <circle cx="833" cy="300" r="25"/><circle cx="869" cy="300" r="25"/>
+      </g>
+      <text x="850" y="610" text-anchor="middle">Air: molecules far smaller than a light wave</text>
+    </g>
+    <g data-step="2" fill="none" stroke="#3f8cff" stroke-width="9" stroke-linecap="round">
+      <path d="M850 158V60" marker-end="url(#blue-tip)"/>
+      <path d="M850 442v98" marker-end="url(#blue-tip)"/>
+      <path d="M950 200l92-92" marker-end="url(#blue-tip)"/>
+      <path d="M950 400l92 92" marker-end="url(#blue-tip)"/>
+      <path d="M750 200l-92-92" marker-end="url(#blue-tip)"/>
+      <path d="M750 400l-92 92" marker-end="url(#blue-tip)"/>
+      <text x="1080" y="104" stroke="none" style="fill: var(--ink, #16181d)">Blue is thrown in all directions</text>
+    </g>
+    <g data-step="3">
+      <g fill="none" stroke-width="9" stroke-linecap="round">
+        <path d="M1000 248h590" stroke="#e5484d" marker-end="url(#red-tip)"/>
+        <path d="M1000 300h590" stroke="#f2a33a" marker-end="url(#orange-tip)"/>
+        <path d="M1000 352h590" stroke="#eec62f" marker-end="url(#yellow-tip)"/>
+      </g>
+      <text x="1080" y="424">Red and yellow mostly fly straight on</text>
+    </g>
+  </g>
+</svg>

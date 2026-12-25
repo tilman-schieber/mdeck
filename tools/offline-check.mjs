@@ -20,12 +20,16 @@ for (const mode of ['production', 'reader']) await build({ configFile: resolve(r
 
 // A site that can go away: then every connection is cut.
 let online = true
+// One of the files that are only kept for later comes when `release` is called.
+let release
+const held = new Promise(done => { release = done })
 const files = serveDirectory(dist)
 const server = createServer((request, response) => {
   if (!online) return request.socket.destroy()
   response.setHeader('Cache-Control', 'no-store')
   request.url = request.url.replace(/^\/(?=\?|$)/, '/index.html')
-  files.emit('request', request, response)
+  if (/icon-512/.test(request.url)) held.then(() => files.emit('request', request, response))
+  else files.emit('request', request, response)
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
 const address = `http://127.0.0.1:${server.address().port}/`
@@ -45,13 +49,16 @@ const until = async (page, expression) => {
 }
 const button = text => `[...document.querySelectorAll('button, [role=menuitem]')].find(b => b.textContent.trim().startsWith(${JSON.stringify(text)}))`
 const versions = "caches.keys().then(names => names.filter(name => name.startsWith('mdeck-browser-app:')))"
+const isKept = "caches.match('editor.html').then(answer => !!answer)"
 const preview = "document.querySelector('.preview iframe')?.contentDocument?.querySelector('[data-deck-active]')"
 
 try {
   // One visit, with a deck that has a picture and a component.
   const first = await browser.open(`${address}editor.html`)
   await until(first, `!!${preview}`)
-  await until(first, `navigator.serviceWorker.ready.then(async () => (await ${versions}).length === 1)`)
+  assert.ok(!await first.evaluate(isKept), 'the editor opens before all its files are kept')
+  release()
+  await until(first, isKept)
   await first.evaluate("document.querySelector('.talk-menu').click()")
   await until(first, `!!${button('New, open')}`)
   await first.evaluate(`${button('New, open')}.click()`)

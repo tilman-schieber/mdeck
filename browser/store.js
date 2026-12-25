@@ -19,7 +19,7 @@ export const OPEN_CACHE = 'mdeck-browser-open'
 // whether its own code may run; `kept` the version last opened or downloaded;
 // `changed` when it was last opened or written.
 export function createStore({ example, storage = globalThis.localStorage, newHash = () => crypto.randomUUID() }) {
-  const first = { source: example, hash: 'example', id: 'example', file: 'slides.md', folder: 'example-talk', trusted: false, kept: 'example' }
+  const first = { source: example.source, hash: 'example', id: `example-${example.id}`, file: example.file, folder: 'example-talk', trusted: false, kept: 'example' }
   const read = () => {
     try {
       const saved = JSON.parse(storage.getItem(DECK_KEY))

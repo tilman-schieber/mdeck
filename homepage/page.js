@@ -14,7 +14,7 @@ const FEATURES = [
   ['reader', 'Send one file', 'A talk on a laptop with an outline of its slides, and on a phone in reading mode', 'Your talk becomes a single file that opens in any browser, also offline, with a PDF inside.', 'sharing.html'],
 ]
 const THEMES = [['editorial', 'Editorial'], ['bauhaus', 'Bauhaus'], ['cinema', 'Cinema'], ['terminal', 'Terminal'], ['sketch', 'Sketch'], ['bento', 'Bento'], ['riso', 'Riso'], ['wayfinding', 'Wayfinding']]
-const TRY = [['work', 'Work', 'light'], ['neue', 'Neue', 'light'], ['academic', 'Academic', 'light'], ['minimal', 'Minimal', 'light'], ['plain', 'Plain', 'light'], ['glass', 'Glass', 'light']]
+const TRY = [['neue', 'Neue', 'light'], ['work', 'Work', 'light'], ['academic', 'Academic', 'light'], ['minimal', 'Minimal', 'light'], ['plain', 'Plain', 'light'], ['glass', 'Glass', 'light']]
 
 export function homepage({ version, appearances = {} }) {
   const features = FEATURES.map(([picture, title, alt, text, href]) => `<li><a href="docs/${href}"><img src="docs/images/features/${picture}.webp" alt="${alt}" width="900" height="500" loading="lazy"><h3>${title}</h3></a><p>${text}</p></li>`).join('\n')
@@ -40,7 +40,7 @@ export function homepage({ version, appearances = {} }) {
 <section aria-labelledby="try"><h2 id="try">Try a talk here</h2>
 <p>Click through the slides, then pick another look. The content stays the same.</p>
 <figure class="slide-example" data-preview>
-<figcaption><span>The city garden after one season</span><a href="example.html">Open full size</a></figcaption>
+<figcaption><span>Why is the sky blue?</span><a href="example.html">Open full size</a></figcaption>
 <iframe title="An example talk" src="example.html?embedded=1&amp;controls=1&amp;draw=1&amp;palette=&amp;appearance=" loading="lazy"></iframe>
 <div class="preview-controls"><span>Use the arrow keys, or move over the slide for its buttons.</span><div class="appearance-switch" role="radiogroup" aria-label="Light or dark"><button type="button" role="radio" data-set-appearance="light">Light</button><button type="button" role="radio" data-set-appearance="dark">Dark</button></div></div>
 <div class="theme-picker" role="radiogroup" aria-label="Theme">${picker}</div></figure></section>

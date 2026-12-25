@@ -223,6 +223,7 @@ complete folder.
 
 | Example | Theme | What it demonstrates |
 |---|---|---|
+| [Why is the sky blue?](examples/blue-sky/slides.md) | Neue | A talk as you would give it: large pictures, a drawing that builds up, charts, a formula with code to run, a poll and a table |
 | [Tour](examples/showcase/slides.en.md) | Neue | Start here: each slide shows the Markdown beside what it becomes, from headings to layouts, live code, citations, notes, drawing, zooming into a part, timing the talk, a poll, a word cloud and reactions from the room, and sharing; in English, [German](examples/showcase/slides.de.md) and [Arabic](examples/showcase/slides.ar.md) |
 | [Python](examples/python/slides.en.md) | Academic | A real lesson: live code to try out, points revealed step by step, notes on every slide, a poll to check understanding; in English, [German](examples/python/slides.de.md), [Hindi](examples/python/slides.hi.md) and [Farsi](examples/python/slides.fa.md), switched in the presenter view |
 | [Project update](examples/project-update/slides.md) | Work | A short talk for a team, to copy and change: key figures, a bar chart, two columns and a poll |

@@ -29,7 +29,7 @@ const at = (content, words) => {
 }
 const change = (content, words, edit) => { const { doc, leaf, block } = at(content, words); return edit(content, doc, block, leaf)?.content }
 
-const examples = ['project-update', 'showcase', 'custom-layouts', 'python'].flatMap(name => {
+const examples = ['blue-sky', 'project-update', 'showcase', 'custom-layouts', 'python'].flatMap(name => {
   const folder = new URL(`../examples/${name}/`, import.meta.url)
   return readdirSync(folder).filter(file => file.endsWith('.md') && file !== 'README.md').map(file => [`${name}/${file}`, readFileSync(new URL(file, folder), 'utf8')])
 })

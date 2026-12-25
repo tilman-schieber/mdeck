@@ -78,6 +78,7 @@ try {
       try { if (await page.waitFor(expression, { attempts, interval: 50 })) return; break } catch (error) { if (!/context was destroyed|navigation/i.test(error.message)) throw error }
     }
     await picture(page, 'failed.png')
+    console.error('The page:', await page.evaluate("JSON.stringify([location.href, document.readyState, document.body?.innerText.slice(0, 300)])").catch(error => error.message))
     await picture(page, 'failed.png')
     throw new Error(`Condition did not become true: ${expression}`)
   }
@@ -96,9 +97,15 @@ try {
   const PRESENT = '[aria-label="More ways to present"]'
   const area = "document.querySelector('.panel-scroll textarea')"
   const asMarkdown = async page => { await until(page, "!!document.querySelector('.talk-menu')"); if (!await page.evaluate(`!!${area}`)) await choose(page, 'Show the slide as Markdown'); await until(page, `!!${area}`) }
-  // Opening: the example is there, drawn by the deck runtime.
+  // A short talk to work on, in place of the example that the editor opens with.
+  const project = JSON.stringify(JSON.stringify({ source: readFileSync(resolve(root, 'examples/project-update/slides.md'), 'utf8'), hash: 'project', id: 'project', file: 'slides.md', folder: 'example-talk', trusted: false, kept: 'project' }))
+  const begin = page => page.evaluate(`localStorage.setItem('mdeck-browser-deck', ${project}); location.reload()`)
+  // Opening: the example is there with its pictures, drawn by the deck runtime.
   const page = await browser.open(`${address}editor.html`)
   await page.resize(1440, 860)
+  await until(page, `!!${slide}?.textContent.includes('Why is the sky blue?') && !!${slide}.querySelector('.slide-bg[style*="day.jpg"]')`)
+  assert.equal(await page.evaluate("fetch('./img/day.jpg').then(r => r.headers.get('Content-Type'))"), 'image/jpeg', 'the example has its pictures')
+  await begin(page)
   await until(page, `!!${slide}?.textContent.includes('The city garden after one season')`)
   await picture(page, 'open.png')
 
@@ -448,7 +455,9 @@ try {
   const live = await startLiveServer({ port: 0, key: 'right code', editor: dist, decks: resolve(dist, 'published') })
   try {
     const writer = await browser.open(`${live.url}/edit/`)
-    await until(writer, `location.pathname === '/edit/editor.html' && !!${slide}?.textContent.includes('The city garden')`)
+    await until(writer, `location.pathname === '/edit/editor.html' && !!${slide}?.textContent.includes('Why is the sky blue?')`)
+    await begin(writer)
+    await until(writer, `!!${slide}?.textContent.includes('The city garden')`)
     await asMarkdown(writer)
     await writer.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = '# Lunch\\n\\n<poll room=\"lunch\" options=\"Thai|Pizza\" />'; area.dispatchEvent(new Event('input', { bubbles: true })) })()")
     await until(writer, `${slide}?.textContent.includes('Pizza') && document.querySelector('.editor-status').classList.contains('is-saved')`)
@@ -466,8 +475,8 @@ try {
     await connect('right code')
     await until(writer, `!window.__before && ${slide}?.textContent.includes('Pizza')`)
     const speaker = await browser.open(`${live.url}/edit/?view=presenter`)
-    await until(speaker, "Object.keys(localStorage).some(key => key.startsWith('mdeck-browser-join:')) && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
-    const code = await speaker.evaluate("localStorage[Object.keys(localStorage).find(key => key.startsWith('mdeck-browser-join:'))]")
+    await until(speaker, "!!localStorage['mdeck-browser-join:project'] && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
+    const code = await speaker.evaluate("localStorage['mdeck-browser-join:project']")
     const phone = await browser.open(`${live.url}/${code}`)
     await until(phone, `!!${button('Pizza')}`)
     await phone.evaluate(`${button('Pizza')}.click()`)

@@ -6,6 +6,7 @@ import { DEFAULT_LAYOUTS } from '../core/layoutOrder.js'
 import { newDeckText } from '../cli/newDeck.js'
 
 export const EXAMPLES = [
+  { id: 'blue-sky', title: 'Why is the sky blue?', description: 'A talk for any audience: large pictures, a drawing that builds up, charts, a formula and a poll.', file: 'slides.md' },
   { id: 'project-update', title: 'Project update', description: 'A short talk for a team: figures, a chart, a plan and a poll.', file: 'slides.md' },
   { id: 'python', title: 'Python lesson', description: 'A lesson with code to run, points shown one by one and notes on every slide.', file: 'slides.en.md' },
   { id: 'showcase', title: 'Tour of mdeck', description: 'What mdeck can do: each slide shows the text beside what it becomes.', file: 'slides.en.md' },

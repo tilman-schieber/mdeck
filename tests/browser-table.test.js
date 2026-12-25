@@ -15,7 +15,7 @@ test('another language takes the place of the slides, in the same deck', () => {
   const kept = new Map()
   const storage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: key => kept.delete(key), key: i => [...kept.keys()][i], get length() { return kept.size } }
   let n = 0
-  const store = createStore({ example: '# x', storage, newHash: () => `h${++n}` })
+  const store = createStore({ example: { source: '# x', id: 'x', file: 'slides.md' }, storage, newHash: () => `h${++n}` })
   store.open({ source: '# Hello', file: 'talk.en.md', folder: 'talk', trusted: false, id: 'a' })
   const before = store.read()
   store.turnTo({ file: 'talk.de.md', source: '# Hallo' })
