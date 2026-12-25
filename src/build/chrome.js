@@ -134,7 +134,7 @@ export async function launchChrome({ dir, chrome = findChrome(), timeout = 90000
         send: (method, params) => send(method, params, sessionId),
         async evaluate(expression) {
           const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId)
-          if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
+          if (result.exceptionDetails) throw new Error([result.exceptionDetails.text, result.exceptionDetails.exception?.description ?? result.exceptionDetails.exception?.value].filter(Boolean).join(' '))
           return result.result.value
         },
         async waitFor(expression, { attempts = 600, interval = 100 } = {}) {
