@@ -30,13 +30,18 @@ const server = createServer((request, response) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done))
 const address = `http://127.0.0.1:${server.address().port}/`
 const browser = await launchChrome({ dir: dist, timeout: 45000 })
+// A page that moves on to another address, or to the worker, may take an
+// unanswered question with it: ask again after some seconds.
+const ask = (page, expression) => Promise.race([page.evaluate(expression), new Promise(done => setTimeout(done, 5000, 'no answer'))])
 const until = async (page, expression) => {
-  for (let tries = 0; tries < 400; tries++) {
-    try { if (await page.evaluate(expression)) return } catch (error) { if (!/context|navigat/i.test(error.message)) throw error }
+  let last
+  for (const end = Date.now() + 40000; Date.now() < end;) {
+    try { last = await ask(page, expression); if (last && last !== 'no answer') return } catch (error) { last = error.message; if (!/context|navigat/i.test(last)) throw error }
     await new Promise(done => setTimeout(done, 50))
   }
   if (pictures) writeFileSync(resolve(pictures, 'failed.png'), await page.screenshot())
-  throw new Error(`Condition did not become true: ${expression}`)
+  const state = await ask(page, `Promise.all([${versions}, navigator.serviceWorker.getRegistration()]).then(([kept, worker]) => JSON.stringify({ at: location.href, kept, workers: ['installing', 'waiting', 'active'].map(name => worker?.[name]?.state), controlled: !!navigator.serviceWorker.controller, text: document.body?.innerText.slice(0, 300) }))`).catch(error => error.message)
+  throw new Error(`Condition did not become true: ${expression}\nLast answer: ${last}\nThe page: ${state}`)
 }
 const button = text => `[...document.querySelectorAll('button, [role=menuitem]')].find(b => b.textContent.trim().startsWith(${JSON.stringify(text)}))`
 const versions = "caches.keys().then(names => names.filter(name => name.startsWith('mdeck-browser-app:')))"
