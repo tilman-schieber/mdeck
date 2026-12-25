@@ -13,6 +13,7 @@ import { checkDeck, bibliographyDiagnostics } from './check.js'
 import { sessionCode } from '../live/code.js'
 import { roomsIn } from '../live/roomTag.js'
 import { isAllowedRequest, send, readJson } from './editorPlugin.js'
+import { packName } from './packDeck.js'
 import { findChrome } from './chrome.js'
 import { frameworkRoot } from '../paths.js'
 import { resultsFileFor, normalizeResults } from '../core/results.js'
@@ -35,6 +36,7 @@ export function outputsFor(slidesPath) {
     folder: { title: 'Folder to host', args: ['build', abs, '--reader'], file: resolve(dir, 'dist/index.html') },
     send: { title: 'One file to send', args: ['send', abs, '-o', `${name}.html`], file: resolve(dir, `${name}.html`), chrome: true },
     pdf: { title: 'PDF', args: ['pdf', abs, '-o', `${name}.pdf`], file: resolve(dir, `${name}.pdf`), chrome: true },
+    pack: { title: 'One file to edit', args: ['pack', abs, '-o', `${packName(abs)}.mdeck`], file: resolve(dir, `${packName(abs)}.mdeck`) },
   }
 }
 

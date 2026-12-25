@@ -7,6 +7,7 @@ import { loadRegistry } from '../extensions/discover.js'
 import { ManifestError } from '../extensions/manifest.js'
 import { expandedSource } from '../build/include.js'
 import { shareSlides } from '../core/editDeck.js'
+import { isDeckFile } from '../core/deckFiles.js'
 import { parseSlideNumbers } from './args.js'
 import { c, err, tip } from './ui.js'
 
@@ -46,6 +47,11 @@ export function commandContext(command, parsed) {
     if (statSync(input).isDirectory()) {
       err(`${input} is a folder, not a slides file.`)
       tip(existsSync(resolve(input, 'slides.md')) ? `Usage: mdeck ${cmd} ${resolve(input, 'slides.md')}` : `Usage: mdeck ${cmd} <slides.md>`)
+      process.exit(1)
+    }
+    if (isDeckFile(input)) {
+      err(`${input} is a packed deck.`)
+      tip(`mdeck import ${input} makes a folder from it, to work in`)
       process.exit(1)
     }
     return input

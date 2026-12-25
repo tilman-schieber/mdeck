@@ -11,7 +11,7 @@ export const HELP = `
   ${c.dim}Make and present${c.reset}
 ${cmd('', '', 'Start page: make, open or import a talk, or copy an example')}
 ${cmd('new', '', 'Make a presentation with guided questions')}
-${cmd('import', '<talk.pptx>', 'Make a talk from a PowerPoint file')}
+${cmd('import', '<talk.pptx>', 'Make a talk from a PowerPoint or .mdeck file')}
 ${cmd('run', '[slides.md]', 'Launch page: present, edit, check and send')}
 ${cmd('rehearse', '[slides.md]', 'Present and save how long each slide takes')}
 ${cmd('edit', '[slides.md]', 'Edit slides in the browser')}
@@ -24,6 +24,7 @@ ${cmd('build', '[slides.md]', 'A folder to host')}
 ${cmd('send', '[slides.md]', 'One HTML file to send, without notes, with a PDF inside')}
 ${cmd('publish', '[slides.md]', 'Put the deck on your server, to open with a link')}
 ${cmd('pdf', '[slides.md]', 'A PDF, one page per slide')}
+${cmd('pack', '[slides.md]', 'One .mdeck file to pass on for editing')}
 ${cmd('preview', '[folder]', 'Preview a built folder')}
 
   ${c.dim}Check and look up${c.reset}
@@ -48,9 +49,11 @@ const OUTPUT_OPTIONS = `
 
 export const COMMAND_HELP = {
   import: `
-    ${c.green}mdeck import${c.reset} <talk.pptx>
+    ${c.green}mdeck import${c.reset} <talk.pptx | talk.mdeck>
       Makes a folder with the slides file and its pictures from a PowerPoint file: headings, text,
-      lists, tables, charts, pictures and speaker notes, without the design. Says what stayed behind.`,
+      lists, tables, charts, pictures and speaker notes, without the design. Says what stayed behind.
+      From a .mdeck file (mdeck pack, or Download in the browser editor), or a zip with a deck: the
+      folder with everything in it.`,
   run: `
     ${c.green}mdeck run${c.reset} [slides.md]
       --network              reach the slides from phones and tablets on this network
@@ -92,6 +95,10 @@ export const COMMAND_HELP = {
   pdf: `
     ${c.green}mdeck pdf${c.reset} [slides.md] [-o talk.pdf]
       --no-polls             leave out the slides with polls and join codes${OUTPUT_OPTIONS}`,
+  pack: `
+    ${c.green}mdeck pack${c.reset} [slides.md] [-o talk.mdeck]
+      The deck with its pictures, layouts, theme, code, drawings and kept answers in one file, which
+      mdeck import and the browser editor open again. Speaker notes and hidden slides are in it.`,
   preview: `
     ${c.green}mdeck preview${c.reset} [folder]
       Serves a built folder (default: dist).`,

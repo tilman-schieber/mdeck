@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DECK_HERE, readerHtml } from '../browser/readerFile.js'
-import { nameFrom } from '../browser/deckFiles.js'
+import { nameFrom } from '../src/core/deckFiles.js'
 import { inlineAssets, sharedResults, sharedSource } from '../src/build/shareParts.js'
 import { shownIds, timesInto } from '../src/build/times.js'
 

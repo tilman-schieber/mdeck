@@ -14,6 +14,7 @@ const commands = {
   build: { ...output, '--single-file': flag, '--launchers': flag, '--reader': flag, '--notes': flag, '--no-polls': flag, '--slide': value, max: 1 },
   send: { ...output, '--notes': flag, '--no-polls': flag, '--no-pdf': flag, '--slide': value, max: 1 },
   pdf: { ...output, '--no-polls': flag, '--slide': value, max: 1 },
+  pack: { '--output': value, '-o': '--output', max: 1 },
   preview: { ...common, max: 1 },
   check: { '--strict': flag, '--render': flag, max: 1 },
   snapshot: { ...output, '--slide': value, '--dark': flag, '--light': flag, '--sheet': flag, max: 1 },

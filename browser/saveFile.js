@@ -1,4 +1,4 @@
-import { zipOf } from './deckFiles.js'
+import { zipOf } from '../src/core/deckFiles.js'
 
 export function saveFile(name, blob) {
   const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name })

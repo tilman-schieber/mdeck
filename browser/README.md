@@ -15,8 +15,8 @@ It opens the example `examples/project-update`.
 
 | Button | What it does | On the command line |
 | --- | --- | --- |
-| **Decks** | A new deck, also from an outline; a PowerPoint file, a zip, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
-| **Download** | The deck as a zip, with the theme it uses if that was installed here | |
+| **Decks** | A new deck, also from an outline; a `.mdeck` file (or a zip), a PowerPoint file, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
+| **Download** | The deck as one `.mdeck` file (a zip inside), with the theme it uses if that was installed here | `mdeck pack` |
 | **Files** | What lies beside the slides: data as a table, references, videos, code; the deck in another language; npm packages for its code | the deck's folder, `npm install` |
 | **Share** | One file for readers with a PDF inside, a PDF, pictures of the slides, a folder to host, or a link on an MDeck server | `mdeck send`, `pdf`, `snapshot`, `build`, `publish` |
 | **Talk** | Check, also of what does not fit on a slide; rehearse; answers from the talk as CSV or JSON | `mdeck check`, `check --render`, `rehearse`, `results` |

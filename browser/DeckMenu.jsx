@@ -5,7 +5,7 @@ import './menus.css'
 import { store, deck, base, openCache, installedLook, registry } from './deck.js'
 import { cacheName, keptFiles, putFile } from './store.js'
 import { holdFiles } from './worker.js'
-import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from './deckFiles.js'
+import { readZip, slideFiles, deckFrom, deckZip, cleanPath, isDeckFile } from '../src/core/deckFiles.js'
 import { drawnInk } from './ink.js'
 import { leave } from './leave.js'
 import { FilesMenu } from './FilesMenu.jsx'
@@ -27,7 +27,8 @@ async function download() {
   const files = Object.fromEntries([...look, ...await Promise.all(kept.map(async ([path, response]) => [path, await bytesOf(response)]))])
   const ink = drawnInk(now)
   if (ink) files[inkFileFor(now.file)] = new TextEncoder().encode(JSON.stringify(ink))
-  saveFile(`${now.folder}.zip`, new Blob([deckZip({ ...now, files })], { type: 'application/zip' }))
+  // As application/zip, Safari would unpack it or add .zip to its name.
+  saveFile(`${now.folder}.mdeck`, new Blob([deckZip({ ...now, files })], { type: 'application/octet-stream' }))
   store.markKept(now.hash)
 }
 
@@ -82,7 +83,7 @@ export function DeckMenu({ flush }) {
     else await open(next, false)
   })
   const read = guarded(async (files, name) => {
-    const found = slideFiles(files)
+    const found = slideFiles(files, name)
     if (!found.length) throw new Error('There is no slides file (.md) in it')
     if (found.length === 1) await take(files, found[0], name)
     else setStep({ name: 'pick', files, found, from: name })
@@ -101,7 +102,7 @@ export function DeckMenu({ flush }) {
     setStep({ name: 'busy' })
     const [first] = list
     if (list.length === 1 && /\.(pptx?|ppsx|potx)$/i.test(first.name)) return await bring(first)
-    if (list.length === 1 && !first.webkitRelativePath && /\.zip$/i.test(first.name)) return read(readZip(await bytesOf(first)), first.name)
+    if (list.length === 1 && !first.webkitRelativePath && isDeckFile(first.name)) return read(readZip(await bytesOf(first)), first.name)
     const paths = list.map(file => [cleanPath(file.webkitRelativePath || file.name), file]).filter(([path]) => path)
     await read(Object.fromEntries(await Promise.all(paths.map(async ([path, file]) => [path, await bytesOf(file)]))), first.name)
   })
@@ -132,12 +133,13 @@ export function DeckMenu({ flush }) {
 
   return <>
     <button class="btn is-small" onClick={async () => { await flush(); setStep({ name: 'choose' }) }} title="Your decks, a new one, or one from this computer">Decks</button>
-    <button class="btn is-small" onClick={save} title="Download the deck with its pictures as a zip file">Download</button>
+    <button class="btn is-small" onClick={save} title="Download the deck with its pictures, layouts and theme as one .mdeck file, to open again under Decks">Download</button>
     <FilesMenu flush={flush} />
     <ShareMenu flush={flush} />
     <TalkMenu flush={flush} />
     <PollsMenu flush={flush} />
-    <input ref={zip} type="file" accept=".pptx,.zip,.md,application/zip,text/markdown,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden onChange={picked} />
+    {/* No `accept`: phones and tablets do not know .mdeck and would grey it out. */}
+    <input ref={zip} class="deck-file" type="file" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
     {step && <div class="modal-scrim">
       <div class="modal" role="dialog" aria-modal="true" aria-label="Decks">
@@ -148,7 +150,7 @@ export function DeckMenu({ flush }) {
           <p class="hint-text">Decks stay in this browser. Nothing is uploaded. Download the ones you want to keep.</p>
           <div class="deck-choices">
             <button class="btn is-primary" onClick={() => setStep({ name: 'new' })}>New deck…</button>
-            <button class="btn" onClick={() => zip.current.click()}>PowerPoint, zip or slides file…</button>
+            <button class="btn" onClick={() => zip.current.click()}>mdeck, PowerPoint or slides file…</button>
             <button class="btn" onClick={() => folder.current.click()}>Folder…</button>
           </div>
           {shelf.length > 0 && <><p class="section-title">Your other decks</p><ul class="deck-list">{shelf.map(row)}</ul></>}

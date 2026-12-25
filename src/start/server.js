@@ -44,6 +44,8 @@ export function startHandler(folder, start) {
     chosen = true
     try {
       const { file, ...rest } = await make()
+      // A deck with its own code: the page asks before it is unpacked.
+      if (!file) { chosen = false; return send(response, 200, rest) }
       return send(response, 200, { url: await start(file, { isNew }), ...rest })
     } catch (error) { chosen = false; throw error }
   }
@@ -56,11 +58,11 @@ export function startHandler(folder, start) {
         const body = await readJson(request)
         return await open(response, body?.action === 'new', () => ({ file: choose(body) }))
       }
-      // A PowerPoint file's bytes; its type keeps other pages' forms from sending one.
+      // A PowerPoint or .mdeck file's bytes; its type keeps other pages' forms from sending one.
       if (pathname === '/import' && request.method === 'POST') {
         if (request.headers['content-type'] !== 'application/octet-stream') return send(response, 415, { error: 'Send the file as application/octet-stream' })
         const data = await readBody(request, IMPORT_LIMIT)
-        return await open(response, true, () => importTalk(folder, { name: searchParams.get('name'), data }))
+        return await open(response, true, () => importTalk(folder, { name: searchParams.get('name'), data, trusted: searchParams.has('trusted') }))
       }
       if (request.method === 'GET' && Object.hasOwn(FILES, pathname)) {
         const [type, file] = FILES[pathname]

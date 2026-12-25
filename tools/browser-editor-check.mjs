@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import { startLiveServer } from '../src/live/server.js'
 import { launchChrome, serveDirectory } from '../src/build/chrome.js'
-import { readZip } from '../browser/deckFiles.js'
+import { readZip } from '../src/core/deckFiles.js'
 import { connectWebDriver } from './webdriver.mjs'
 import { bundlePackage } from '../src/extensions/packages.js'
 import { deckZip, files as deckFiles, pptx, smallSums } from './browser-editor-deck.mjs'
@@ -156,7 +156,7 @@ try {
   }
   const textIn = data => Buffer.from(data).toString('utf8')
   const first = await downloaded()
-  assert.equal(first.name, 'example-talk.zip')
+  assert.equal(first.name, 'example-talk.mdeck')
   assert.deepEqual(Object.keys(first.files).sort(), ['example-talk/img/my-garden.png', 'example-talk/slides.md'])
   assert.match(textIn(first.files['example-talk/slides.md']), /Your garden[^]*One season in figures/)
 
@@ -165,7 +165,7 @@ try {
     await page.evaluate("window.__before = true")
     await page.evaluate(`${button('Decks')}.click()`)
     await until(page, "!!document.querySelector('.modal .deck-choices')")
-    await page.evaluate(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(data.toString('base64'))}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'deck.zip')); const input = document.querySelector('input[accept*=".zip"]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    await page.evaluate(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(data.toString('base64'))}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'deck.zip')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await until(page, `!!${button(answer)}`)
     await picture(page, 'opening.png')
     await page.evaluate(`${button(answer)}.click()`)
@@ -200,7 +200,7 @@ try {
   await until(page, `${slide}?.querySelector('cite')?.textContent.includes('see Doe, 2020, p. 3')`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   const second = await downloaded()
-  assert.equal(second.name.normalize('NFC'), 'Übung.zip')
+  assert.equal(second.name.normalize('NFC'), 'Übung.mdeck')
   assert.deepEqual(Object.keys(second.files).sort(), Object.keys(deckFiles).map(path => `Übung/${path}`).sort())
   assert.match(textIn(second.files['Übung/slides.md']), /see @doe2020, p\. 3/)
   assert.deepEqual(Buffer.from(second.files['Übung/bilder/schön.png']), deckFiles['bilder/schön.png'])
@@ -355,7 +355,7 @@ try {
   // A PowerPoint file becomes a deck; what stayed behind is said first.
   await page.evaluate("window.__before = true")
   await openMenu('Decks', "!!document.querySelector('.modal .deck-choices')")
-  await page.evaluate(`(() => { const files = new DataTransfer(); files.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pptx.toString('base64'))}), c => c.charCodeAt(0))], 'Our Plan.pptx')); const input = document.querySelector('input[accept^=".pptx"]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await page.evaluate(`(() => { const files = new DataTransfer(); files.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pptx.toString('base64'))}), c => c.charCodeAt(0))], 'Our Plan.pptx')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   await until(page, `!!${button('Open the deck')} || !window.__before`)
   if (await page.evaluate(`!!${button('Open the deck')}`)) { await picture(page, 'powerpoint.png'); await page.evaluate(`${button('Open the deck')}.click()`) }
   await until(page, `!window.__before && document.querySelector('.editor-topbar h1')?.textContent === 'our-plan' && ${slide}?.textContent.includes('Our Plan')`)
