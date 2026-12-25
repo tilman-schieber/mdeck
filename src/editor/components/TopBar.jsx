@@ -11,12 +11,16 @@ const TYPED = [['heading', 'Heading', 'heading'], ['list', 'List', 'list']]
 const MORE = [
   { title: 'On the slide' }, ...TYPED, ['columns', 'Columns', 'columns'], ['box', 'Box', 'box'], ['quote', 'Quote', 'quote'], ['code', 'Code', 'code'], ['formula', 'Formula', 'formula'], ['numbers', 'Table of numbers', 'table'],
   { title: 'Media' }, ['video', 'Video', 'play'], ['qrcode', 'QR code', 'join'], ['bibliography', 'References', 'reader'],
-  { title: 'Ask the audience' }, ['scale', 'Scale', 'chart'], ['numeric', 'Number', 'numbered-list'], ['wordcloud', 'Word cloud', 'text'], ['question', 'Open question', 'guides'], ['pinpoint', 'Tap on a picture', 'finger'], ['join', 'Code to join', 'phone'],
+]
+const ASK = [
+  ['poll', 'Multiple choice', 'people'], ['scale', 'Scale', 'chart'], ['numeric', 'Number', 'numbered-list'], ['wordcloud', 'Word cloud', 'text'], ['question', 'Open question', 'guides'], ['pinpoint', 'Tap on a picture', 'finger'], ['join', 'Code to join', 'phone'],
 ]
 
 /** What a new thing is written as; `takenRooms` are the names of the questions there are. */
 export const newMarkdown = (what, takenRooms) => ({ heading: '# Heading', list: '- First\n- Second' })[what] ?? NEW[what](wanted => roomFor(wanted, takenRooms))
-export const insertItems = insert => MORE.map(item => item.title ? item : { label: item[1], icon: item[2], run: () => insert(item[0]) })
+const items = (list, insert) => list.map(item => item.title ? item : { label: item[1], icon: item[2], run: () => insert(item[0]) })
+/** Everything there is no button for beside a slide's text. */
+export const insertItems = insert => items([...MORE, { title: 'Ask the audience' }, ...ASK], insert)
 
 // The whole width of the window: the talk on the left, what can be put on the
 // slide in the middle, and what is done with the finished talk on the right.
@@ -36,8 +40,8 @@ export function TopBar({ state, onInsert, onPictures, onUndo, onRedo, onRetry, m
       <PictureButton multiple class="is-quiet" title="Add a picture" onFiles={onPictures}><Icon name="picture" size={16} /><span>Picture</span></PictureButton>
       {tool('chart', 'chart', 'Chart', 'Add a chart; its numbers are on the right')}
       {tool('textTable', 'table', 'Table', 'Add a table to write in')}
-      {tool('poll', 'people', 'Poll', 'Ask the audience, who answer on their phones')}
-      <MenuButton columns items={() => insertItems(onInsert)} title="More to add"><Icon name="add" size={16} /><span>More</span><Icon name="dropdown" size={13} /></MenuButton>
+      <MenuButton items={() => items(ASK, onInsert)} title="Ask the audience, who answer on their phones"><Icon name="people" size={16} /><span>Poll</span><Icon name="dropdown" size={13} /></MenuButton>
+      <MenuButton columns items={() => items(MORE, onInsert)} title="More to add"><Icon name="add" size={16} /><span>More</span><Icon name="dropdown" size={13} /></MenuButton>
     </div>
     <div class="bar-part is-end">
       <button type="button" class="btn is-quiet" aria-pressed={panelOpen && view === 'design'} onClick={onDesign} title="Theme, colors, header and footer, layouts"><Icon name="look" size={16} /><span>Design</span></button>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Poll** in the editor opens a menu with every kind of question: multiple choice, scale, number, word cloud, open question and a tap on a picture, and the code to join. They were under **More**.
 - The homepage and the guides use the teal of the mdeck mark for buttons and links, instead of blue.
 - Charts and tables of numbers in the editor take a whole table at once: paste CSV, or cells copied from Excel or Google Sheets, under **Paste a table**. Commas, semicolons and tabs all work, and so do decimal commas.
 
