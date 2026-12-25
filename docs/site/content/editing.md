@@ -40,6 +40,8 @@ The bar above the text changes what it is (a heading, text, bullets, numbers) an
 
 Code is typed on the slide too: click into it. **Enter** keeps the indentation, **Tab** and **⇧Tab** move lines in and out, and the form beside the slide has the language and the buttons to copy or run it.
 
+The author, date and organization in the header and footer are written the same way. They belong to the whole talk, so a change shows on every slide that has them, and the bar above says where that is: on the title slide, on every slide, or nowhere. A click on an empty footer or header offers what can stand there.
+
 A click on something else selects it, and Escape selects what is around it. The same bar then moves it up or down, copies it or removes it. Drag the handle on its left to put it anywhere else on the slide, also into the other column. The double arrow, **One by one**, makes points appear step by step while you present; what appears later is paler here.
 
 New things come from the buttons above the slide and go below what you selected:

@@ -29,6 +29,14 @@ const INSERTS = [['', 'Add…'], ['formula', 'Formula'], ['footnote', 'Footnote'
 const CITED = [['brackets', '(Name, year)'], ['sentence', 'Name (year)'], ['year', '(year)']]
 const ALIGN = [['left', 'Left'], ['center', 'Centred'], ['right', 'Right']]
 const NAMES = { component: '', table: 'Table', code: 'Code', quote: 'Quote', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', blockKatex: 'Formula', hr: 'Line' }
+// The talk's details in the header and footer of its slides, and where each can be shown.
+const DETAILS = { author: ['Author', 'author'], date: ['Date', 'author'], organization: ['Organization', 'organization'], section: ['Section', 'sections'] }
+const WHERE = {
+  author: [['title', 'on the title slide'], ['all', 'on every slide'], ['none', 'not shown']],
+  organization: [['title', 'on the title slide'], ['all', 'on every slide'], ['none', 'not shown']],
+  sections: [['all', 'on every slide of it'], ['none', 'not shown']],
+  numbers: [['slides', 'Numbers on all but the title'], ['all', 'Numbers on every slide'], ['none', 'No slide numbers']],
+}
 const PLACEHOLDER = { heading: 'Heading', item: 'Point', paragraph: 'Text' }
 
 export function createCanvas({ post, mount }) {
@@ -138,6 +146,8 @@ export function createCanvas({ post, mount }) {
     const slide = section()
     if (!ref || !slide) return null
     if (ref.kind === 'meta') return slide.querySelector(`[data-meta="${ref.key}"]`)
+    if (ref.kind === 'detail') return slide.querySelector(ref.key === 'section' ? '[data-section]' : `[data-deck="${ref.key}"]`)
+    if (ref.kind === 'rail') return slide.querySelector(`:scope > .slide-${ref.part}`)
     if (ref.kind === 'picture') return slide.querySelector('[data-layout-picture]')
     if (ref.kind === 'part') return slide.querySelectorAll('.slide-area')[ref.index] ?? null
     const block = blockOf(ref)
@@ -165,6 +175,8 @@ export function createCanvas({ post, mount }) {
     const element = elementOf(ref)
     if (!element) return null
     const rect = element.getBoundingClientRect()
+    // A footer without anything in it is still a place to press.
+    if (ref.kind === 'rail') return new DOMRect(rect.left, rect.height < 20 ? rect.top + rect.height / 2 - 12 : rect.top, rect.width, Math.max(rect.height, 24))
     // An element without a box of its own has its content's.
     if (rect.width || rect.height) return rect
     const range = document.createRange()
@@ -173,13 +185,16 @@ export function createCanvas({ post, mount }) {
   }
 
   // The block or text under a place on the slide: { ref, leaf }.
-  function under(target) {
+  function under(target, y = null) {
     const slide = section()
     if (!target?.closest || !slide?.contains(target)) return null
     const component = target.closest('[data-mdeck-i]')
     if (component) { const [region, index] = component.dataset.mdeckI.split(':'); return { ref: { kind: 'block', region, index: Number(index) } } }
     const meta = target.closest('[data-meta]')
     if (meta) return { ref: { kind: 'meta', key: meta.dataset.meta }, meta }
+    const detail = target.closest('[data-deck], [data-section]')
+    if (detail) return { ref: { kind: 'detail', key: detail.dataset.deck ?? 'section' }, detail }
+    for (const part of ['footer', 'header']) if (target.closest(`.slide-${part}`)) return { ref: { kind: 'rail', part } }
     let best = null
     for (const [id, { element, nodes }] of texts.get(slide) ?? []) {
       if (!element.contains(target) || (best && !best.element.contains(element))) continue
@@ -204,22 +219,27 @@ export function createCanvas({ post, mount }) {
         if (elementOf(ref)?.contains(target)) return { ref }
       }
     }
+    // Beside everything else, down where the footer is, or up at the header.
+    if (y != null && [null, target].includes(target.closest('[data-region], .slide-area.is-empty')) && !target.matches('.is-empty')) {
+      const ref = [{ kind: 'rail', part: 'footer' }, { kind: 'rail', part: 'header' }].find(ref => { const rect = rectOf(ref); return rect && (ref.part === 'footer' ? y >= rect.top : y <= rect.bottom) })
+      if (ref) return { ref }
+    }
     return slide.querySelector('.slide-bg[data-layout-picture]') ? { ref: { kind: 'picture' } } : null
   }
 
   // ─── Sending changes ────────────────────────────────────────────────────
 
-  function send(regions, { group = null, meta = null, props = null } = {}) {
-    const index = slideIndex()
+  // `config`: settings of the whole talk; `index`: another slide than this one, for `meta`.
+  function send(regions, { group = null, meta = null, props = null, config = null, index = slideIndex() } = {}) {
     const changes = Object.entries(regions).map(([region, content]) => {
       const clean = edits.withoutEmpty(content, read).trim()
       const expected = known[region] ?? unix(slideOf(index)?.regions[region]?.content).trim()
       known[region] = clean
       return { region, content: clean, expected }
     }).filter(change => change.content !== change.expected)
-    if (!changes.length && !meta && !props) return
+    if (!changes.length && !meta && !props && !config) return
     rev++
-    post({ canvasEdit: { index, slideId: slideOf(index)?.id, changes, meta, props, rev, group: group && `canvas:${index}:${group}` } })
+    post({ canvasEdit: { index, slideId: slideOf(index)?.id, changes, meta, props, config, rev, group: group && `canvas:${index}:${group}` } })
   }
 
   // A change made on the slide: `result` from edits.js, for one region.
@@ -286,12 +306,65 @@ export function createCanvas({ post, mount }) {
     tools.hover(null)
   }
 
+  // A detail of the talk, in the header or footer of its slides. The section is
+  // set on the slide it starts with.
+  function sendDetail(key, value, group = null) {
+    if (key !== 'section') return send({}, { group, config: { meta: { [key]: value || null } } })
+    const from = sectionStart()
+    send({}, { group, index: from.index, meta: { [from.key]: value || null } })
+  }
+  function sectionStart() {
+    const here = slideIndex(), chapter = index => slideOf(index).meta.layout === 'chapter'
+    // As parseSlides hands it on: a chapter's `part` is the section after it.
+    if (chapter(here)) return { index: here, key: 'part' }
+    for (let index = here; index >= 0; index--) {
+      const meta = slideOf(index).authoredMeta ?? {}
+      if (chapter(index) && meta.part) return { index, key: 'part' }
+      if (Object.hasOwn(meta, 'section')) return { index, key: 'section' }
+    }
+    return { index: here, key: 'section' }
+  }
+  const shownWhere = setting => context.deck.deckConfig.show?.[setting] ?? WHERE[setting][0][0]
+  // The first choice is what a deck does without the setting.
+  const showWhere = values => ({ show: Object.fromEntries(Object.entries(values).map(([setting, value]) => [setting, value === WHERE[setting][0][0] ? null : value])) })
+
+  // A press beside the details, or where none are shown yet: all of them in the bar.
+  function askRail(part) {
+    closeText()
+    const rect = rectOf({ kind: 'rail', part }), meta = context.deck.deckConfig.meta ?? {}
+    const field = key => ({ label: DETAILS[key][0], value: String((key === 'section' ? slideOf(slideIndex()).meta[sectionStart().key] : meta[key]) ?? ''), size: key === 'date' ? 105 : 140, key })
+    const where = (setting, name = '') => ({ label: name ? `${name}: where it is shown` : 'Slide numbers', options: WHERE[setting].map(([id, title]) => [id, name ? `${name} ${title}` : title]), value: shownWhere(setting), setting })
+    const fields = part === 'footer' ? [field('author'), field('date'), where('author', 'Author and date'), where('numbers')]
+      : [field('organization'), where('organization', 'Organization'), field('section'), where('sections', 'Section')]
+    selected = null
+    show()
+    tools.select(rect, [])
+    asking = true
+    post({ canvasSelection: { slide: slideIndex(), kind: 'deck-details', part } })
+    told = undefined
+    tools.ask({ fields, done(values) {
+      asking = false
+      const changed = values ? fields.flatMap((field, i) => values[i] === field.value ? [] : [[field, values[i]]]) : []
+      const details = changed.filter(([{ key }]) => key && key !== 'section'), settings = changed.filter(([{ setting }]) => setting)
+      const section = changed.find(([{ key }]) => key === 'section')
+      if (section) sendDetail('section', section[1])
+      const config = { ...(details.length && { meta: Object.fromEntries(details.map(([{ key }, value]) => [key, value || null])) }), ...(settings.length && showWhere(Object.fromEntries(settings.map(([{ setting }, value]) => [setting, value])))) }
+      if (Object.keys(config).length) send({}, { config })
+      if (!session) { show(); tell() }
+    } })
+  }
+
+  function openDetail(key, element, focus) {
+    openMeta(key, element, focus, { ref: { kind: 'detail', key }, placeholder: DETAILS[key][0], detail: true })
+    tell()
+  }
+
   // A setting shown as text, such as who said a quote.
-  function openMeta(key, element, focus) {
+  function openMeta(key, element, focus, more = {}) {
     closeText()
     const nodes = [...element.childNodes], text = element.textContent
     element.replaceChildren(text)
-    begin(element, { ref: { kind: 'meta', key }, meta: key, text, placeholder: 'Text',
+    begin(element, { ref: { kind: 'meta', key }, meta: key, text, placeholder: 'Text', ...more,
       restore: () => { element.replaceChildren(...nodes); for (const name of ['contenteditable', 'data-mdeck-editing', 'data-mdeck-empty', 'spellcheck']) element.removeAttribute(name) } })
     if (focus) { element.focus({ preventScroll: true }); rich.select(element, text.length) }
     changed()
@@ -424,7 +497,8 @@ export function createCanvas({ post, mount }) {
     session.dirty = true
     if (session.meta) {
       const text = session.host.textContent.replace(/\s+/g, ' ').trim()
-      if (text !== session.text) { session.text = text; send({}, { group: `meta:${session.meta}`, meta: { [session.meta]: text === '' ? null : text } }) }
+      if (text !== session.text && session.detail) { session.text = text; sendDetail(session.meta, text, `detail:${session.meta}`) }
+      else if (text !== session.text) { session.text = text; send({}, { group: `meta:${session.meta}`, meta: { [session.meta]: text === '' ? null : text } }) }
       changed()
       return
     }
@@ -532,6 +606,7 @@ export function createCanvas({ post, mount }) {
       if (selected?.kind === 'part') return
       if (selected?.kind === 'picture') return post({ canvasPicture: { remove: true } })
       if (selected?.kind === 'meta') { const { key } = selected; closeText(); return send({}, { meta: { [key]: null } }) }
+      if (selected?.kind === 'detail') { const { key } = selected; closeText(); return sendDetail(key, null) }
       const { region } = selected
       const block = blockOf(selected), content = session ? typed().content : contentOf(region)
       const doc = read(content)
@@ -668,6 +743,11 @@ export function createCanvas({ post, mount }) {
   function barItems() {
     const both = [{ icon: 'copy', title: 'Duplicate (⌘D)', run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
     if (selected.kind === 'part') return ['On every slide with this layout', { text: 'Edit layout', title: 'Change the layout of this slide', run: () => post({ canvasKey: 'editLayout' }) }]
+    if (selected.kind === 'detail') {
+      const [name, setting] = DETAILS[selected.key]
+      return [selected.key === 'section' ? 'Section, up to the next one' : `${name}, for the whole talk`, { title: 'Where it is shown', options: WHERE[setting].map(([id, title]) => [id, title[0].toUpperCase() + title.slice(1)]), value: shownWhere(setting), run: value => { closeText(); send({}, { config: showWhere({ [setting]: value }) }) } },
+        { icon: 'trash', title: 'Remove', run: act.remove }]
+    }
     if (selected.kind === 'meta') return ['Text', { icon: 'trash', title: 'Remove', run: act.remove }]
     if (selected.kind === 'picture') return [{ icon: 'picture', text: 'Choose a picture', title: 'Choose a picture', run: () => choosePictures({ prop: 'image' }) }, { icon: 'trash', title: 'Remove the picture', run: act.remove }]
     const block = blockOf(selected)
@@ -714,8 +794,8 @@ export function createCanvas({ post, mount }) {
     tools.placeholder(null)
     const rect = selected && rectOf(selected)
     if (!resizing) tools.edges(document.documentElement.hasAttribute('data-canvas-dragging') ? [] : edges())
-    if (!rect || document.documentElement.hasAttribute('data-canvas-dragging')) return tools.select(null)
     if (asking) return
+    if (!rect || document.documentElement.hasAttribute('data-canvas-dragging')) return tools.select(null)
     tools.placeholder(session?.host.hasAttribute('data-mdeck-empty') ? { text: session.placeholder, ...emptyPlace() } : null)
     tools.select(rect, barItems(), { text: !!session, movable: selected.kind === 'block' })
   }
@@ -775,7 +855,8 @@ export function createCanvas({ post, mount }) {
     const content = session?.latest ?? (selected?.region && contentOf(selected.region))
     const block = session?.code ? read(content).blocks[session.block.index] : !session && blockOf(selected)
     const about = block ? { slide: slideIndex(), region: selected.region, kind: block.kind, name: block.name ?? null, start: block.start, end: block.end, text: content.slice(block.start, block.end), ...(block.kind === 'code' && { prefix: block.prefix, fenced: block.fenced }), pictures: leavesIn(selected)[0]?.kind === 'pictures' && block.kind !== 'list' }
-      : selected?.kind === 'picture' ? { slide: slideIndex(), kind: 'layout-picture' } : null
+      : selected?.kind === 'picture' ? { slide: slideIndex(), kind: 'layout-picture' }
+      : selected?.kind === 'detail' ? { slide: slideIndex(), kind: 'deck-details', part: elementOf(selected)?.closest('.slide-header') ? 'header' : 'footer' } : null
     const described = JSON.stringify(about)
     if (described !== told) { told = described; post({ canvasSelection: about }) }
   }
@@ -859,10 +940,12 @@ export function createCanvas({ post, mount }) {
     }
     const note = event.target.closest?.('.slide-footnotes li')
     if (note && section()?.contains(note)) { event.preventDefault(); event.stopPropagation(); return askNote(note) }
-    const found = under(event.target)
+    const found = under(event.target, event.clientY)
     if (!found && !section()?.contains(event.target)) return
     event.stopPropagation()
     if (!found) { addToEmpty(event.target) || select(null); return }
+    if (found.ref.kind === 'rail') { event.preventDefault(); return askRail(found.ref.part) }
+    if (found.detail) return openDetail(found.ref.key, found.detail, false)
     if (found.meta) return openMeta(found.ref.key, found.meta, false)
     if (found.leaf && found.leaf.kind !== 'pictures') {
       const { region } = found.ref
@@ -901,7 +984,7 @@ export function createCanvas({ post, mount }) {
   }, true)
   document.addEventListener('pointermove', event => {
     if (ours(event) || event.buttons || session?.host.contains(event.target)) { hovered = null; return tools.hover(null) }
-    const found = under(event.target)
+    const found = under(event.target, event.clientY)
     if (found?.ref.kind === 'picture' && !event.target.closest('[data-layout-picture]')) return tools.hover(null)
     hovered = found?.ref ?? null
     tools.hover(hovered && rectOf(hovered))
@@ -966,7 +1049,7 @@ export function createCanvas({ post, mount }) {
       if (!mod && (name === 'arrowup' || name === 'arrowdown')) return take(() => neighbour(name === 'arrowup' ? -1 : 1))
       if (name === 'enter') {
         const leaf = leavesIn(selected)[0]
-        return take(() => { if (selected.kind === 'meta') openMeta(selected.key, elementOf(selected), true); else if (isCode(selected)) openCode(selected); else if (leaf) openText({ region: selected.region, leaf }) })
+        return take(() => { if (selected.kind === 'meta') openMeta(selected.key, elementOf(selected), true); else if (selected.kind === 'detail') openDetail(selected.key, elementOf(selected), true); else if (isCode(selected)) openCode(selected); else if (leaf) openText({ region: selected.region, leaf }) })
       }
     }
     if (mod && name === 'backspace') return key('remove')(event)

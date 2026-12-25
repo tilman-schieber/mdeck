@@ -199,18 +199,20 @@ function SlideHeader({ deckConfig, right, logo, logoDark, isTitle = false }) {
 
   return (
     <div class="slide-header">
-      <span class="brand">{showOrg ? org : ''}</span>
+      <span class="brand" data-deck={showOrg && org ? 'organization' : undefined}>{showOrg ? org : ''}</span>
       {/* With a logo for dark slides, both are there and the appearance shows one (base.css). */}
       {showLogo && <img class={`slide-logo${logoDark ? ' slide-logo--light' : ''}`} src={logo} alt="" />}
       {showLogo && logoDark && <img class="slide-logo slide-logo--dark" src={logoDark} alt="" />}
-      {showSection && right != null && <span>{right}</span>}
+      {showSection && right != null && <span data-section={right ? '' : undefined}>{right}</span>}
     </div>
   )
 }
 
 function SlideFooter({ deckConfig, left, right, isTitle = false }) {
   const { author, date } = deckConfig.meta ?? {}
-  const authorStr = [author, date].filter(Boolean).join(' · ')
+  // Each by itself, so that the editor can change it where it stands (editor/canvas).
+  const line = [['author', author], ['date', date]].filter(([, value]) => value)
+    .flatMap(([key, value], i) => [i ? ' · ' : null, <span key={key} data-deck={key}>{value}</span>])
 
   // show.author (the author and date line): 'title' (default) | 'all' | 'none'
   const adSetting = deckConfig.show?.author ?? 'title'
@@ -220,7 +222,7 @@ function SlideFooter({ deckConfig, left, right, isTitle = false }) {
   const pnSetting = deckConfig.show?.numbers ?? 'slides'
   const showRight = pnSetting === 'all' || (pnSetting === 'slides' && !isTitle)
 
-  const leftContent = left ?? (showAuthor ? authorStr : '')
+  const leftContent = left ?? (showAuthor && line.length ? <span>{line}</span> : '')
   const footerClass = leftContent ? 'slide-footer' : 'slide-footer slide-footer--no-meta'
 
   return (

@@ -277,3 +277,21 @@ test('citations: in brackets, in a sentence, of two works', () => {
   assert.equal(writeInline(cells), 'As @a2020 [p. 1] says, a@a2020 and @other')
   inline.knowWorks([])
 })
+
+test('the details of the talk are changed from a slide, and nothing else with them', () => {
+  const deck = parseSlides('---\ntheme: neue\nmeta:\n  title: Garden\n  author: Ada\n  date: 2026-05-12\n---\n\n# One\n\n---\n:::meta\nsection: Beds\n:::\n# Two\n')
+  const config = parts => parseSlides(model.applyCanvasEdit(deck, { index: 1, changes: [], config: parts })).deckConfig
+  assert.deepEqual(config({ meta: { author: 'Grace' } }).meta, { title: 'Garden', author: 'Grace', date: '2026-05-12' })
+  assert.deepEqual(config({ meta: { author: null }, show: { author: 'all' } }), { theme: 'neue', meta: { title: 'Garden', date: '2026-05-12' }, show: { author: 'all' } })
+  // The last setting of a group takes the group with it.
+  const shown = parseSlides('---\ntheme: neue\nshow:\n  author: all\n---\n\n# One\n')
+  assert.deepEqual(parseSlides(model.applyCanvasEdit(shown, { index: 0, changes: [], config: { show: { author: null } } })).deckConfig, { theme: 'neue' })
+  // Digits, a colon and the like stay text.
+  assert.equal(config({ meta: { author: '2026: a "talk"' } }).meta.author, '2026: a "talk"')
+  assert.equal(parseSlides(model.applyCanvasEdit(deck, { index: 1, changes: [], config: { meta: { date: '2027' } } })).deckConfig.meta.date, '2027')
+})
+
+test('a date in the settings is the text that is written', () => {
+  const deck = parseSlides('---\ntheme: neue\nmeta:\n  date: 2026-05-12\n---\n\n# One\n')
+  assert.equal(deck.deckConfig.meta.date, '2026-05-12')
+})
