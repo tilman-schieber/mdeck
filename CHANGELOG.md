@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The editor on the web opens faster on the first visit: it no longer waits until everything for offline use is downloaded.
 - The homepage and the guides use the teal of the mdeck mark for buttons and links, instead of blue.
 
 ## 4.0.0-beta.1 — 2026-12-25

@@ -17,6 +17,8 @@ async function start() {
   giveSession(liveSession())
   await import('./host.js')
   await import('../src/runtime/main.jsx')
+  // The slides are there, in a window or in the editor: now the rest can be kept for the times without a network.
+  navigator.serviceWorker?.getRegistration().then(registration => registration?.active?.postMessage('keep')).catch(() => {})
   if (window === window.top && new URLSearchParams(location.search).get('view') === 'presenter') (await import('./relay.js')).resume()
   // The editor's preview stays open while the deck is edited.
   // It is loaded again by the editor when a theme changes, a talk's window by

@@ -11,12 +11,19 @@ const APP = 'mdeck-browser-app:', VERSION = '', FILES = []
 // Styles and fonts of the themes in use, from the font services themes may name.
 const FONTS = 'mdeck-browser-fonts', FONT_SHEETS = /^https:\/\/fonts\.(googleapis\.com|bunny\.net)\/.*css/, FONT_FILES = /^https:\/\/fonts\.(gstatic\.com|bunny\.net)\//
 
+// On the first visit the editor opens first, and then asks for its files to be
+// kept (deck-page.js). They are kept all together or not at all.
+const isKept = () => caches.match(new URL('editor.html', SCOPE).href, { cacheName: APP + VERSION })
+const keep = async () => (await caches.open(APP + VERSION)).addAll(FILES.map(file => new Request(new URL(file, SCOPE), { cache: 'no-cache', priority: 'low' })))
+let keeping = null
+const keepOnce = () => keeping ??= (async () => { if (FILES.length && !await isKept()) await keep() })().catch(() => {}).finally(() => { keeping = null })
+
 // A new version waits until no window of the one before is open: an editor and
 // the slides it opens later must be of the same version.
 self.addEventListener('install', event => event.waitUntil((async () => {
   const before = (await caches.keys()).some(name => name.startsWith(APP))
-  if (FILES.length) await (await caches.open(APP + VERSION)).addAll(FILES.map(file => new Request(new URL(file, SCOPE), { cache: 'no-cache' })))
-  if (!before) await self.skipWaiting()
+  if (!before) return self.skipWaiting()
+  if (FILES.length) await keep()
 })()))
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const name of await caches.keys()) if (name.startsWith(APP) && name !== APP + VERSION) await caches.delete(name)
@@ -28,6 +35,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 let held = null
 self.addEventListener('message', event => {
   if (event.data === 'claim') event.waitUntil(self.clients.claim())
+  if (event.data === 'keep') event.waitUntil(keepOnce())
   if (event.data?.hold) event.waitUntil(Promise.all(event.data.hold.map(name => caches.open(name))).then(open => { held = open; event.ports[0]?.postMessage('held') }))
 })
 self.addEventListener('fetch', event => {
