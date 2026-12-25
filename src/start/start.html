@@ -21,16 +21,21 @@
         </form>
       </section>
       <section id="import">
-        <h2>Bring a PowerPoint file</h2>
-        <p>Text, pictures and speaker notes become slides in one of mdeck's designs. Your file stays as it is.</p>
-        <button id="pptx">Choose a .pptx file</button> <span>or drop it on this page</span>
-        <input id="pptx-file" type="file" accept=".pptx,.ppsx,.pptm,.potx" hidden />
+        <h2>Open a PowerPoint or mdeck file</h2>
+        <p>From PowerPoint, text, pictures and speaker notes become slides in one of mdeck's designs. A .mdeck file gets a folder of its own. Your file stays as it is.</p>
+        <button id="pptx">Choose a file</button> <span>or drop it on this page</span>
+        <input id="pptx-file" type="file" accept=".pptx,.ppsx,.pptm,.potx,.mdeck,.zip" hidden />
       </section>
       <section id="done" hidden>
         <h2 id="done-title" tabindex="-1"></h2>
-        <p>Some things in PowerPoint have no counterpart here. Have a look at these slides:</p>
+        <p id="done-text">Some things in PowerPoint have no counterpart here. Have a look at these slides:</p>
         <ul id="left"></ul>
         <a class="primary" id="edit">Open in the editor</a>
+      </section>
+      <section id="code" hidden>
+        <h2 id="code-title" tabindex="-1">This deck brings its own program code</h2>
+        <p>Open it only if you trust where it comes from: its code runs on this computer while you show or edit the deck.</p>
+        <button class="primary" id="trust">Open and run its code</button> <button id="distrust">Cancel</button>
       </section>
       <section id="open" hidden>
         <h2>Open a talk</h2>

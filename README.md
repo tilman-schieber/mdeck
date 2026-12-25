@@ -161,12 +161,14 @@ tips, follow-up requests and what to check before presenting.
 ```sh
 mdeck                        # no assistant? start page: make a talk (from an outline, too), open one, or copy an example
 mdeck import talk.pptx       # make a talk from a PowerPoint file, in one of mdeck's designs
+mdeck import talk.mdeck      # the same from a deck someone passed on
 mdeck new                    # the same with questions in the terminal
 mdeck run talk.md            # launch page: present, edit, send and check; reloads on save
 mdeck run talk.md --network  # also reachable from phones, e.g. for a poll
 mdeck run talk.md --server   # present from an iPad on any network, through your server
 mdeck build talk.md --reader # dist/ reader folder to host, notes removed
 mdeck send talk.md           # one file to email, with a PDF inside
+mdeck pack talk.md           # one .mdeck file with everything, for someone who edits it
 ```
 
 ## What you get

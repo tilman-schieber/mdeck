@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from '../browser/deckFiles.js'
+import { readZip, slideFiles, deckFrom, deckZip, cleanPath } from '../src/core/deckFiles.js'
 import { deckZip as exampleZip, files as example } from '../tools/browser-editor-deck.mjs'
 import * as fs from '../browser/node/fs.js'
 import * as path from '../browser/node/path.js'
@@ -21,7 +21,7 @@ test('a zipped deck is read without what does not belong to it, and written back
   const again = readZip(deckZip(deck))
   assert.deepEqual(Object.keys(again).sort(), Object.keys(files).sort())
   assert.deepEqual(again['Übung/bilder/schön.png'], files['Übung/bilder/schön.png'])
-  assert.throws(() => readZip(bytes('not a zip')), /could not be read/)
+  assert.throws(() => readZip(bytes('not a zip')), /damaged/)
 })
 
 test('paths that lead out of a deck are dropped', () => {
@@ -36,6 +36,8 @@ test('the slide file is chosen only when it is clear', () => {
   assert.deepEqual(found('a.md', 'b.md', 'slides.md'), ['slides.md'])
   assert.deepEqual(found('b.md', 'a.md'), ['a.md', 'b.md'])
   assert.deepEqual(found('README.md'), [])
+  // A .mdeck file has its own slide file first, whatever lies beside it.
+  assert.deepEqual(slideFiles({ 't/talk.md': bytes(''), 't/slides.md': bytes('') }, 'x.mdeck'), ['t/talk.md'])
 })
 
 test('a deck that names files above its folder says so', () => {

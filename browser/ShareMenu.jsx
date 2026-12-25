@@ -2,7 +2,7 @@
 // host, or a link on an MDeck server.
 import { useState } from 'preact/hooks'
 import { ago, publish, unpublish } from './publish.js'
-import { DECK_NAME_RE, nameFrom } from './deckFiles.js'
+import { DECK_NAME_RE, nameFrom } from '../src/core/deckFiles.js'
 import { hasKey, keepPublished, liveSession } from './live.js'
 import { deckServer } from './PollsMenu.jsx'
 import { deck } from './deck.js'

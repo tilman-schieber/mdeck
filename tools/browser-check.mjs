@@ -787,7 +787,7 @@ try {
   await until(home, "document.querySelectorAll('.home-tile').length === 7 && [...document.querySelectorAll('.home-tile')].some(tile => tile.textContent.includes('Theme editor')) && !!document.querySelector('.home-header h1')?.textContent")
   assert.deepEqual(await home.evaluate("[...document.querySelectorAll('.home-tile strong')].slice(0, 4).map(e => e.textContent)"), ['Presenter view', 'Rehearse', 'Audience window', 'Reader view'])
   assert.equal(await home.evaluate("new URL(document.querySelector('.home-preview-open').href).searchParams.get('view')"), 'audience')
-  assert.equal(await home.evaluate("document.querySelectorAll('.home-output').length"), 3)
+  assert.deepEqual(await home.evaluate("[...document.querySelectorAll('.home-output strong')].map(e => e.textContent)"), ['Folder to host', 'One file to send', 'PDF', 'One file to edit'])
   assert.equal(await home.evaluate("!!document.querySelector('.home-preview iframe') && !document.querySelector('.home-live')"), true, 'preview, and no polls section without a server setting')
 
   // Relay mode: the projector announces the poll on screen, the phone opens the

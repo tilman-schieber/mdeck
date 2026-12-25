@@ -9,8 +9,9 @@ For how the commands, the views and the servers fit together, see [Views, comman
 | Command | Use it to… |
 |---|---|
 | `mdeck skill --install claude` | Teach your AI assistant to write mdeck slides ([details](claude-skill.html)) |
-| `mdeck` | Open the start page: make a talk, bring a PowerPoint file, open a talk from this folder, or copy an example |
+| `mdeck` | Open the start page: make a talk, open a PowerPoint or `.mdeck` file, open a talk from this folder, or copy an example |
 | `mdeck import talk.pptx` | Make a talk from a PowerPoint file ([details](getting-started.html#bring-a-powerpoint-file)) |
+| `mdeck import talk.mdeck` | Make a folder from a packed deck ([details](sharing.html#pass-a-deck-on-for-editing)) |
 | `mdeck new` | Make a presentation with guided questions |
 | `mdeck run my-talk.md` | Open the launch page: present, edit, check and send from one place; slides reload when you save |
 | `mdeck rehearse my-talk.md` | Rehearse the talk: each slide is timed, and the times can be saved into the deck ([details](presenting.html#rehearse)) |
@@ -23,6 +24,7 @@ For how the commands, the views and the servers fit together, see [Views, comman
 | `mdeck send my-talk.md` | Make one file to send to readers, with a PDF inside |
 | `mdeck build my-talk.md` | Make a folder to host in `dist` |
 | `mdeck pdf my-talk.md` | Make a PDF |
+| `mdeck pack my-talk.md` | Put the deck with everything it uses into one `.mdeck` file, for someone who edits it |
 | `mdeck preview` | Open the last build from the current folder |
 | `mdeck publish talk.md` | Put the deck on your server as one reader file, without speaker notes, and print its link (`--name`, `--server`, `--notes`, `--no-polls`, `--slide`, `--replace`, `--remove`; needs `mdeck server --decks <folder>`) |
 | `mdeck server` | Run the server for polls and for presenting from an iPad on any network ([details](audience.html#use-it-in-a-real-session)) |

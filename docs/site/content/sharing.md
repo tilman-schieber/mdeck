@@ -1,12 +1,27 @@
 # Send, host or print your slides
 
-The launch page that `mdeck run my-talk.md` opens has buttons for the three most common results: a folder to host, one file to send, and a PDF. The hosted folder and sent file open in the reader view and omit speaker notes. Each is made next to your slide file. The commands below do the same from the terminal and offer more options.
+The launch page that `mdeck run my-talk.md` opens has buttons for the most common results: a folder to host, one file to send, a PDF, and one file to edit. The hosted folder and sent file open in the reader view and omit speaker notes. Each is made next to your slide file. The commands below do the same from the terminal and offer more options.
 
 | You want | Command | You get |
 |---|---|---|
 | One file to email | `mdeck send my-talk.md` | `my-talk.html`, opening in the reader view |
 | A folder for a website | `mdeck build my-talk.md --reader` | `dist/`, opening in the reader view, without notes |
 | A PDF | `mdeck pdf my-talk.md` | `my-talk.pdf` |
+| One file to go on editing | `mdeck pack my-talk.md` | `my-talk.mdeck`, with everything the deck uses |
+
+## Pass a deck on for editing
+
+A deck is a folder: the slide file, its pictures in `img/`, its own layouts and theme in `extensions/`. To give all of it to someone who will change the slides, or to move it to another computer, make one file of it:
+
+```sh
+mdeck pack my-talk.md
+```
+
+**One file to edit** on the launch page does the same. The file holds what the deck uses: pictures, videos, data, references, components, layouts, its theme and palette (also one installed only on your computer), included slide files, its other languages, drawings and kept answers. Other files in the folder stay out. mdeck names files that the slides use from outside the folder, because those cannot come along.
+
+To open it, choose it on the start page (`mdeck`), run `mdeck import my-talk.mdeck`, or choose it under **Decks** in the browser editor, whose **Download** makes the same kind of file. It becomes a folder of its own again. If the deck brings program code, mdeck says so first: open such a file only if you trust where it comes from.
+
+Speaker notes and hidden slides are in a `.mdeck` file. For people who only read the slides, use `mdeck send`. Inside, the file is a zip: rename it to `.zip` to look at the files without mdeck.
 
 ## Send slides to someone
 

@@ -125,6 +125,7 @@ const OUTPUT_TEXT = {
   folder: { icon: 'folder', text: 'dist/ with the page, pictures and videos, for a web server or a USB stick.' },
   send: { icon: 'file-code', text: 'A single HTML file without speaker notes that opens in the reader, with the PDF inside.' },
   pdf: { icon: 'file-text', text: 'One page per slide, with interactive slides shown finished.' },
+  pack: { icon: 'editor', text: 'The deck with everything it uses, notes too, as a .mdeck file that mdeck and the browser editor open.' },
 }
 
 function OutputRow({ id, output, chrome, onChange, onError }) {

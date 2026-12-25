@@ -29,24 +29,38 @@ const choose = body => busy(async () => { location.replace((await request('/star
 
 const MAX_BYTES = 512 * 1024 * 1024
 
-const importFile = file => busy(async () => {
-  if (file.size > MAX_BYTES) throw new Error('This file is larger than 512 MB. In PowerPoint, File, then Compress Pictures makes it smaller.')
+const isDeck = file => /\.(mdeck|zip)$/i.test(file.name)
+// Shows one section alone, or all as they were.
+const only = id => { for (const section of document.querySelectorAll('section')) section.hidden = id ? section.id !== id : ['done', 'code'].includes(section.id) || (section.id === 'open' && !$('talks').children.length) }
+let asked = null
+
+const importFile = (file, trusted = false) => busy(async () => {
+  if (file.size > MAX_BYTES) throw new Error(`This file is larger than 512 MB.${isDeck(file) ? '' : ' In PowerPoint, File, then Compress Pictures makes it smaller.'}`)
   $('pptx').textContent = 'Reading the slides…'
   try {
-    const { url, slides, left } = await send(`/import?name=${encodeURIComponent(file.name)}`, 'application/octet-stream', file)
+    const { url, slides, left, code } = await send(`/import?name=${encodeURIComponent(file.name)}${trusted ? '&trusted' : ''}`, 'application/octet-stream', file)
+    if (!url && code) {
+      asked = file
+      only('code')
+      for (const button of document.querySelectorAll('button')) button.disabled = false
+      return $('code-title').focus()
+    }
     if (!left.length) return location.replace(url)
     // What needs a look is shown before the editor takes this page's place.
-    for (const section of document.querySelectorAll('section')) section.hidden = section.id !== 'done'
+    only('done')
+    if (isDeck(file)) $('done-text').textContent = 'Have a look at this:'
     $('done-title').textContent = `Your talk is ready, with ${slides} ${slides === 1 ? 'slide' : 'slides'}`
     $('left').append(...left.map(line => { const li = document.createElement('li'); li.textContent = line; return li }))
     $('edit').href = url
     $('done-title').focus()
-  } finally { $('pptx').textContent = 'Choose a .pptx file' }
+  } finally { $('pptx').textContent = 'Choose a file' }
 })
 
+$('trust').addEventListener('click', () => importFile(asked, true))
+$('distrust').addEventListener('click', () => { asked = null; only(null) })
 $('pptx').addEventListener('click', () => $('pptx-file').click())
 $('pptx-file').addEventListener('change', event => { const [file] = event.target.files; event.target.value = ''; if (file) importFile(file) })
-const dropping = event => event.dataTransfer?.types.includes('Files') && $('done').hidden && !$('pptx').disabled
+const dropping = event => event.dataTransfer?.types.includes('Files') && $('done').hidden && $('code').hidden && !$('pptx').disabled
 addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); document.body.classList.toggle('is-dropping', Boolean(dropping(event))) })
 addEventListener('dragleave', event => { if (!event.relatedTarget) document.body.classList.remove('is-dropping') })
 addEventListener('drop', event => {
