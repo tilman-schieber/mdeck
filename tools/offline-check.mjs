@@ -88,7 +88,8 @@ try {
   change('editor.html', '<html', '<html data-new-version')
   change('files-worker.js', "VERSION = '", "VERSION = 'next-")
   online = true
-  await editor.evaluate('navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)')
+  // Not awaited: on GitHub's machines Chrome at times never answered it.
+  await editor.evaluate('navigator.serviceWorker.getRegistration().then(registration => { registration.update(); return true })')
   await until(editor, 'navigator.serviceWorker.getRegistration().then(registration => !!registration.waiting)')
   await editor.send('Page.reload')
   await until(editor, `!!${preview}`)
