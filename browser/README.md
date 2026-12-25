@@ -13,16 +13,16 @@ npm run test:browser-editor                  # go through it in a real Chrome
 
 It opens the example `examples/project-update`.
 
-| Button | What it does | On the command line |
+| Where | What it does | On the command line |
 | --- | --- | --- |
-| **Decks** | A new deck, also from an outline; a `.mdeck` file (or a zip), a PowerPoint file, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
-| **Download** | The deck as one `.mdeck` file (a zip inside), with the theme it uses if that was installed here | `mdeck pack` |
-| **Files** | What lies beside the slides: data as a table, references, videos, code; the deck in another language; npm packages for its code | the deck's folder, `npm install` |
+| Menu: **New, open, your talks** | A new deck, also from an outline; a `.mdeck` file (or a zip), a PowerPoint file, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
+| Menu: **Download** | The deck as one `.mdeck` file (a zip inside), with the theme it uses if that was installed here | `mdeck pack` |
+| Menu: **Files and languages** | What lies beside the slides: data as a table, references, videos, code; the deck in another language; npm packages for its code | the deck's folder, `npm install` |
 | **Share** | One file for readers with a PDF inside, a PDF, pictures of the slides, a folder to host, or a link on an MDeck server | `mdeck send`, `pdf`, `snapshot`, `build`, `publish` |
-| **Talk** | Check, also of what does not fit on a slide; rehearse; answers from the talk as CSV or JSON | `mdeck check`, `check --render`, `rehearse`, `results` |
-| **Polls** | The MDeck server and its server code | `MDECK_SERVER`, `MDECK_SERVER_KEY` |
-| **Design themes** | Copies of themes and palettes to change; more of them to install, and newer versions | `mdeck design`, `themes`, `palettes` |
-| **Add**, in the slide list | The layouts with their starter text | `mdeck list`, `starter` |
+| Beside **Present**: **Check, answers and drawings** | Check, also of what does not fit on a slide; answers from the talk as CSV or JSON | `mdeck check`, `check --render`, `results` |
+| Beside **Present**: **Phones and polls** | The MDeck server and its server code | `MDECK_SERVER`, `MDECK_SERVER_KEY` |
+| **Design**: **All themes and palettes** | Copies of themes and palettes to change; more of them to install, and newer versions | `mdeck design`, `themes`, `palettes` |
+| **New slide**, in the slide list | The layouts with their starter text | `mdeck list`, `starter` |
 
 `mdeck server` is what stays on the command line: polls, paired devices and
 published decks need a server that runs somewhere.
@@ -33,7 +33,7 @@ In the browser of whoever writes them, never on a server: the text in
 localStorage, the files beside it in the Cache API. Clearing the site's data
 deletes them, and so does closing a private window; a download is the copy to
 keep. All windows show the one deck that is open; the others wait under
-**Decks**. localStorage holds about 5 MB, which is the text of many decks.
+**New, open, your talks**. localStorage holds about 5 MB, which is the text of many decks.
 
 | `mdeck edit` | Here |
 | --- | --- |
@@ -50,7 +50,7 @@ keep. All windows show the one deck that is open; the others wait under
 
 ## Served by `mdeck server --editor`
 
-Any static host will do. **Polls** asks for the address of an MDeck server and
+Any static host will do. **Phones and polls** asks for the address of an MDeck server and
 its server code (`MDECK_SERVER_KEY`), as decks elsewhere need it too. When an
 MDeck server hands out the editor, the address is filled in. The code is kept
 in this browser, not in the deck. Without it, phones can join but do not
@@ -79,7 +79,7 @@ so there the editor should have an address of its own. Scripts written into the 
 
 ### Packages from npm
 
-Code that imports a package asks for it under **Files**. `npm.js` then fetches
+Code that imports a package asks for it under **Files and languages**. `npm.js` then fetches
 it from registry.npmjs.org, checks it against the checksum npm gives, and
 keeps the files the code uses in `mdeck-packages.json`, beside the slides. A
 downloaded or sent deck brings them along. `package.json` gets the version, so
@@ -101,4 +101,4 @@ site is left out if that site does not let pages read it.
 - Building a theme repository (`mdeck themes build`): that is for the people
   who publish themes, and runs in their repository.
 - Layouts and dataviews have no form to make them with. They are code, which
-  **Files** can write and change.
+  **Files and languages** can write and change.

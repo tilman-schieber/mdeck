@@ -4,8 +4,9 @@
 
 - `mdeck` alone, or `mdeck run` and `mdeck edit` in a folder without a `slides.md`, opens a start page: make a talk, open one from the folder, or copy an example. Scripts and assistants still get the help or the error message.
 - Bring a PowerPoint file: on the start page or with `mdeck import talk.pptx`, its headings, text, lists, tables, charts, pictures and speaker notes become slides, and mdeck lists what it could not bring along.
+- The editor has a new layout. The slide is much larger, with your notes below it; the slides are listed as pictures, and several can be selected to move, copy, hide or delete them, or to change their layout. What you can add stands in one bar at the top, themes, colors and layouts are under **Design**, and the settings on the right show only what you work on and can be closed. ⌘/ shows a slide's Markdown.
 - Edit on the slide itself: click a text in the editor and type. Everything on a slide can be selected, dragged, copied and removed there, and charts, questions, code, formulas, boxes, pictures and videos have forms beside it. A talk can be made and changed without seeing Markdown; the deck is still a Markdown file.
-- One file for a whole deck: `mdeck pack` (**One file to edit** on the launch page, **Download** in the browser editor) puts the slides, pictures, layouts, theme and everything else the deck uses into a `.mdeck` file. The start page, `mdeck import` and the browser editor's **Decks** open it again. Decks stay folders; the file is a zip under a name of its own, and zip files open too.
+- One file for a whole deck: `mdeck pack` (**One file to edit** on the launch page, **Download** in the browser editor) puts the slides, pictures, layouts, theme and everything else the deck uses into a `.mdeck` file. The start page, `mdeck import` and the browser editor open it again. Decks stay folders; the file is a zip under a name of its own, and zip files open too.
 - Code is edited on the slide: click into a code block and type, with its colors, also in lists and quotes. The form beside the slide has the language and the buttons.
 - Click the footer or header of a slide to change the talk's author, date, organization or section, and to choose the slides they show on.
 - Fixed: a date in the deck settings without quotes, such as `date: 2026-05-12`, shows on the slides as written.
@@ -14,11 +15,11 @@
 - Make your own layouts in the editor, like slide masters: place the title, texts, pictures, fixed words, a logo and colored boxes anywhere on the slide by dragging, and every slide with that layout follows. The layouts need no code (`[[areas]]` in `extension.toml`).
 - In the editor, choosing another layout keeps everything on the slide, also when the layouts have different areas.
 - Fixed: the editor's preview no longer jumps back to the slide before when you go to another one right after a change.
-- Paste an outline, get slides: on the start page and under **Add** in the editor. A line for each slide with its points below it, a list copied from Word, or Markdown headings all work.
+- Paste an outline, get slides: on the start page and under **New slide** in the editor. A line for each slide with its points below it, a list copied from Word, or Markdown headings all work.
 - The editor adds pictures: drop them on the slide or into the text, paste them, or choose a file. They are kept in `img/` beside the deck.
-- Buttons above the editor's text areas make a heading, bold text, lists, links and pictures, and "•" bullets, typed or pasted from PowerPoint, become lists.
-- The editor's **Insert** menu adds a poll, a chart or a table from a small form; cells can be pasted from a spreadsheet.
-- Adding a slide in the editor shows a picture of each layout in the deck's look, and a slide's id, hotspots and time moved under **More**.
+- "•" bullets, typed or pasted from PowerPoint, become lists.
+- The editor adds polls, charts and tables; cells can be pasted from a spreadsheet.
+- Adding a slide in the editor shows a picture of each layout in the deck's look.
 - The design page offers newer versions of installed themes and palettes, as `mdeck themes update` does.
 - `mdeck new` starts with a title slide showing the talk's title, no longer fills in an author or organization, and its example words explain themselves.
 - New example: a [project update](examples/project-update/slides.md) with figures, a chart and a poll.

@@ -4,26 +4,34 @@ import { setDeckConfig } from '../../core/editDeck.js'
 import { resolvePalette } from '../../extensions/appearance.js'
 import { palettesFor } from '../../extensions/tokens.js'
 import { deckDiagnostics } from '../model.js'
-import { Field, NumberInput } from './Field.jsx'
+import { Field, Fold, NumberInput } from './Field.jsx'
 import { Diagnostics } from './Diagnostics.jsx'
 import { PalettePicker } from './PalettePicker.jsx'
 import { LookThumbnail } from './LookThumbnail.jsx'
-import { designUrl, DESIGN_TAB } from '../designLink.js'
 import { References, Audience, Words, FileField } from './DeckExtras.jsx'
-import { canDesign } from '../api.js'
 import { normalMode } from '../../runtime/hotspots.js'
 import { paramValue, paramDefault } from '../../extensions/params.js'
 
-// What the `show` setting controls: the label for each choice and its values.
+// What the `show` setting controls: the label for each choice and its values, the default first.
 const SHOW = { organization: ['Organization', ['title', 'all', 'none']], author: ['Author and date', ['title', 'all', 'none']], numbers: ['Slide numbers', ['slides', 'all', 'none']], sections: ['Section labels', ['all', 'none']] }
+const PLACES = { title: 'On the title slide', slides: 'On every slide but the title', all: 'On every slide', none: 'Nowhere' }
 const META = [['title', 'Title'], ['author', 'Author'], ['organization', 'Organization'], ['date', 'Date']]
 const LOGO_TYPES = 'image/svg+xml,image/png,image/webp,image/jpeg'
 const isColor = value => /^#[0-9a-f]{3,8}$/i.test(String(value ?? '').trim())
 
-export function DeckSettings({ state, edit, pickFile }) {
-  const { deck, manifests, diagnostics, warnings } = state
-  const config = deck.deckConfig
+const without = (object, key, value) => { const next = { ...(object ?? {}) }; if (value === '') delete next[key]; else next[key] = value; return Object.keys(next).length ? next : undefined }
+// Writes settings of the whole talk; `inside` one of a group of them.
+const writer = (config, edit) => {
   const patch = (values, group) => edit(d => setDeckConfig(d, values), { group })
+  return { patch, text: (key, value) => patch({ [key]: value === '' ? undefined : value }, `deck:${key}`), inside: (group, key, value) => patch({ [group]: without(config[group], key, value) }, `deck:${group}:${key}`) }
+}
+const Problems = ({ state }) => <Diagnostics items={[...state.warnings.map(message => ({ severity: 'warning', message, code: 'extension' })), ...deckDiagnostics(state.diagnostics, state.deck)]} />
+
+/** How the whole talk looks. */
+export function DesignPanel({ state, edit, onEditLayout, onDesignPage, onTalk }) {
+  const { deck, manifests } = state
+  const config = deck.deckConfig
+  const { patch, text, inside } = writer(config, edit)
   const themeId = config.theme ?? 'neue'
   const theme = manifests.themes[themeId]
   // The palettes this theme offers and the one the deck gets (its own, else the theme's).
@@ -32,7 +40,6 @@ export function DeckSettings({ state, edit, pickFile }) {
     .sort((a, b) => (b.id === theme?.palette) - (a.id === theme?.palette))
   const shown = theme ? resolvePalette({ theme, palettes: manifests.palettes, palette: config.palette, appearance: config.appearance }) : { palette: null, appearance: 'light' }
   const palette = shown.palette
-  const text = (key, value) => patch({ [key]: value === '' ? undefined : value }, `deck:${key}`)
   const themeAppearance = theme?.appearance ?? 'light'
   // A palette the new theme does not offer is dropped, so the deck gets that theme's own.
   const offers = (next, paletteId) => !paletteId || !next || palettesFor(next, manifests.palettes).some(p => p.id === paletteId)
@@ -40,85 +47,93 @@ export function DeckSettings({ state, edit, pickFile }) {
     const keeps = offers(manifests.themes[id], config.palette)
     patch({ theme: id, ...(keeps ? {} : { palette: undefined }) }, 'deck:theme')
   }
-  const meta = (key, value) => { const next = { ...(config.meta ?? {}) }; if (value === '') delete next[key]; else next[key] = value; patch({ meta: Object.keys(next).length ? next : undefined }, `deck:meta:${key}`) }
-  const show = (key, value) => { const next = { ...(config.show ?? {}) }; if (value === '') delete next[key]; else next[key] = value; patch({ show: Object.keys(next).length ? next : undefined }, `deck:show:${key}`) }
-  const param = (key, value) => { const next = { ...(config.params ?? {}) }; if (value === '') delete next[key]; else next[key] = value; patch({ params: Object.keys(next).length ? next : undefined }, `deck:params:${key}`) }
-  const problems = deckDiagnostics(diagnostics, deck)
+  const params = Object.entries(theme?.params ?? {})
+  const own = Object.values(manifests.layouts).filter(layout => layout.source === 'local' && layout.areas)
+  // One of the deck's own is changed itself, a built-in one as a copy.
+  const change = (kind, item) => onDesignPage(item.source === 'local' ? { open: `${kind}:${item.id}` } : { copy: `${kind}:${item.id}` })
   return <div class="form">
-    <Diagnostics items={[...warnings.map(message => ({ severity: 'warning', message, code: 'extension' })), ...problems]} />
-    <p class="section-title">Look</p>
-    <Field label="Theme" hint={theme?.description}>
+    <Problems state={state} />
+    <Field label="Theme">
       <div class="theme-grid" role="radiogroup" aria-label="Theme">
         {!theme && <button type="button" role="radio" aria-checked="true" class="theme-choice is-active"><span class="theme-choice-name">{themeId} (not found)</span></button>}
         {Object.values(manifests.themes).map(t => <button type="button" key={t.id} role="radio" aria-checked={t.id === themeId} title={t.description}
           class={`theme-choice${t.id === themeId ? ' is-active' : ''}`} onClick={() => chooseTheme(t.id)}>
           <LookThumbnail theme={t.id} palette={offers(t, config.palette) ? config.palette ?? '' : ''} />
-          <span class="theme-choice-name">{t.title}{t.source === 'local' && <span class="palette-default"> · this deck</span>}</span>
+          <span class="theme-choice-name">{t.title}{t.source === 'local' && <span class="palette-default"> · this talk</span>}</span>
         </button>)}
       </div>
     </Field>
-    <Field label="Palette" hint={palette?.description}>
+    <Field label="Colors">
       <PalettePicker offered={offered} selected={palette} defaultId={theme?.palette} appearance={shown.appearance}
         onChoose={id => text('palette', id === theme?.palette ? '' : id)} />
     </Field>
-    <Field label="Light or dark" hint="dark for dark rooms; inverted slides use the other one">
+    <Field label="Light or dark" hint="Dark suits dark rooms.">
       <div class="appearance-toggle" role="group" aria-label="Light or dark">
         {['light', 'dark'].map(mode => <button type="button" key={mode} class={`btn${shown.appearance === mode ? ' is-active' : ''}`} aria-pressed={shown.appearance === mode}
           onClick={() => text('appearance', mode === themeAppearance ? '' : mode)}>
-          <Icon name={mode === 'light' ? 'sun' : 'moon'} size={14} />{mode === 'light' ? 'Light' : 'Dark'}{mode === themeAppearance && <span class="palette-default"> · theme default</span>}
+          <Icon name={mode === 'light' ? 'sun' : 'moon'} size={14} />{mode === 'light' ? 'Light' : 'Dark'}
         </button>)}
       </div>
     </Field>
-    {canDesign && <Field label="Make it your own" hint="opens the design page; a built-in one is copied into this deck's extensions folder first">
-      <div class="row" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-        {theme && <DesignLink kind="theme" item={theme} />}
-        {palette && <DesignLink kind="palette" item={palette} />}
-      </div>
-    </Field>}
-    {theme && Object.keys(theme.params).length > 0 && <>
-      <p class="section-title">Theme settings</p>
-      {Object.entries(theme.params).map(([key, def]) => {
+    {params.length > 0 && <Fold title={`Settings of ${theme.title}`} open={!!config.params}>
+      {params.map(([key, def]) => {
         const value = config.params?.[key]
         return <Field key={key} label={def.title ?? key} hint={def.description}>
           <div class="row">
-            <ParamInput def={def} value={value} onChange={next => param(key, next)} />
-            {value != null && <button class="btn is-small is-icon" title="Back to the default" aria-label="Back to the default" onClick={() => param(key, '')}><Icon name="close" size={14} /></button>}
+            <ParamInput def={def} value={value} onChange={next => inside('params', key, next)} />
+            {value != null && <button type="button" class="btn is-small is-icon" title="Back to the default" aria-label="Back to the default" onClick={() => inside('params', key, '')}><Icon name="close" size={14} /></button>}
           </div>
         </Field>
       })}
-    </>}
-    <p class="section-title">About the talk</p>
-    {META.map(([key, label]) => <Field key={key} label={label}><input type="text" value={config.meta?.[key] ?? ''} onInput={e => meta(key, e.currentTarget.value)} /></Field>)}
-    <FileField label="Logo" accept={LOGO_TYPES} choose="Choose a picture" pickFile={pickFile} value={config.meta?.logo} onChange={value => meta('logo', value)} />
-    {config.meta?.logo && <FileField label="Logo for dark slides" hint="without one, the logo is shown inverted" accept={LOGO_TYPES} choose="Choose a picture" pickFile={pickFile} value={config.meta?.['logo-dark']} onChange={value => meta('logo-dark', value)} />}
-    <Field label="Length" hint="how long the talk takes, e.g. 20m; slides without a time of their own share what is left"><input type="text" value={config.time ?? ''} placeholder="20m" onInput={e => text('time', e.currentTarget.value.trim())} /></Field>
-    <p class="section-title">Slide frame</p>
-    <div class="grid-2">
-      <Field label="Width"><NumberInput value={config.width ?? 1920} onChange={raw => patch({ width: Number(raw) || undefined }, 'deck:width')} /></Field>
-      <Field label="Height"><NumberInput value={config.height ?? 1080} onChange={raw => patch({ height: Number(raw) || undefined }, 'deck:height')} /></Field>
-      {Object.entries(SHOW).map(([key, [label, options]]) => <Field key={key} label={label}>
-        <select value={config.show?.[key] ?? ''} onChange={e => show(key, e.currentTarget.value)}><option value="">default</option>{options.map(o => <option key={o} value={o}>{o}</option>)}</select>
-      </Field>)}
-      <Field label="Hotspots" hint="1–9 zoom in on a slide's pictures, code, tables and other parts while presenting; marked: only parts marked data-hotspot">
-        <select value={[null, 'off'].includes(normalMode(config.hotspots)) ? '' : normalMode(config.hotspots)} onChange={e => text('hotspots', e.currentTarget.value)}><option value="">off</option>{['auto', 'marked'].map(o => <option key={o} value={o}>{o}</option>)}</select>
-      </Field>
-      <Field label="Language" hint="of the deck, e.g. en, de or de-CH"><input type="text" value={config.lang ?? ''} placeholder="en" onInput={e => text('lang', e.currentTarget.value)} /></Field>
-    </div>
-    <p class="section-title">References</p>
-    <References config={config} patch={patch} show={show} pickFile={pickFile} />
-    <p class="section-title">Audience and readers</p>
-    <Audience config={config} patch={patch} />
-    <Words config={config} patch={patch} />
+    </Fold>}
+    <Field label="Header and footer"><div><button type="button" class="btn is-small" onClick={onTalk}>Author, date, logo, slide numbers…</button></div></Field>
+    <Field label="Layouts" hint="Where title, text and pictures stand. Slides follow their layout.">
+      <div class="layout-own">
+        {own.map(layout => <button type="button" key={layout.id} class="btn is-small" onClick={() => onEditLayout(layout.id)}>Edit {layout.title}</button>)}
+        <button type="button" class="btn is-small" onClick={() => onEditLayout(null)}><Icon name="add" size={13} />New layout</button>
+      </div>
+    </Field>
+    <Field label="Make it your own" hint="Fonts, sizes and colors, on a page of their own.">
+      <div class="layout-own">
+        {theme && <button type="button" class="btn is-small" onClick={() => change('theme', theme)}>Change the theme</button>}
+        {palette && <button type="button" class="btn is-small" onClick={() => change('palette', palette)}>Change the colors</button>}
+        <button type="button" class="btn is-small" onClick={() => onDesignPage()}>All themes and palettes</button>
+      </div>
+    </Field>
   </div>
 }
 
-// Opens the design page on the deck's own theme or palette, or on a new copy
-// of a built-in one.
-function DesignLink({ kind, item }) {
-  const own = item.source === 'local'
-  return <a class="btn is-small" target={DESIGN_TAB} href={designUrl(own ? { open: `${kind}:${item.id}` } : { copy: `${kind}:${item.id}` })}>
-    {own ? `Edit ${kind}` : `Customise ${kind}`} <span class="muted">{item.title}</span>
-  </a>
+/** What the talk is about and what holds for all of it. */
+export function TalkPanel({ state, edit, pickFile }) {
+  const config = state.deck.deckConfig
+  const { patch, text, inside } = writer(config, edit)
+  const input = (label, value, onInput, rest = {}) => <input type="text" aria-label={label} value={value ?? ''} onInput={event => onInput(event.currentTarget.value)} {...rest} />
+  const logo = (key, label, hint) => <FileField label={label} hint={hint} accept={LOGO_TYPES} choose="Choose a picture" pickFile={pickFile} value={config.meta?.[key]} onChange={value => inside('meta', key, value)} />
+  return <div class="form">
+    <Problems state={state} />
+    {META.map(([key, label]) => <Field key={key} label={label}>{input(label, config.meta?.[key], value => inside('meta', key, value))}</Field>)}
+    {logo('logo', 'Logo')}
+    {config.meta?.logo && logo('logo-dark', 'Logo for dark slides', 'Without one, the logo is shown inverted.')}
+    <Fold title="Header and footer" open>
+      {Object.entries(SHOW).map(([key, [label, options]]) => <Field key={key} label={label}>
+        <select aria-label={label} value={config.show?.[key] ?? options[0]} onChange={event => inside('show', key, event.currentTarget.value === options[0] ? '' : event.currentTarget.value)}>{options.map(option => <option key={option} value={option}>{PLACES[option]}</option>)}</select>
+      </Field>)}
+    </Fold>
+    <Fold title="Time, size and language">
+      <Field label="Length" hint="How long the talk takes, such as 20m. Slides without a time of their own share what is left.">{input('Length', config.time, value => text('time', value.trim()), { placeholder: '20m' })}</Field>
+      <div class="grid-2">
+        <Field label="Width"><NumberInput aria-label="Width" value={config.width ?? 1920} onChange={raw => patch({ width: Number(raw) || undefined }, 'deck:width')} /></Field>
+        <Field label="Height"><NumberInput aria-label="Height" value={config.height ?? 1080} onChange={raw => patch({ height: Number(raw) || undefined }, 'deck:height')} /></Field>
+      </div>
+      <Field label="Language" hint="Such as en, de or de-CH.">{input('Language', config.lang, value => text('lang', value), { placeholder: 'en' })}</Field>
+      <Field label="Zoom into parts" hint="While presenting, the keys 1 to 9 zoom in on pictures, code, tables and other parts of a slide.">
+        <select aria-label="Zoom into parts" value={[null, 'off'].includes(normalMode(config.hotspots)) ? '' : normalMode(config.hotspots)} onChange={event => text('hotspots', event.currentTarget.value)}><option value="">No</option><option value="auto">Yes</option><option value="marked">Only the parts marked for it</option></select>
+      </Field>
+    </Fold>
+    <Fold title="References" open={!!config.bibliography}><References config={config} patch={patch} show={(key, value) => inside('show', key, value)} pickFile={pickFile} /></Fold>
+    <Fold title="Audience and readers"><Audience config={config} patch={patch} /></Fold>
+    <Fold title="Words on slides and phones"><Words config={config} patch={patch} /></Fold>
+  </div>
 }
 
 // The control for one theme parameter, by its type: a slider for a size or a

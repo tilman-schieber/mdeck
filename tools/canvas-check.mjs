@@ -156,7 +156,8 @@ try {
   const click = async (element, at) => page.drag([await place(element, at)])
   const choose = (element, value) => page.evaluate(`(() => { const e = ${element}; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   const fill = (label, value) => page.evaluate(`(() => { const e = document.querySelector('.object-panel [aria-label=${JSON.stringify(label)}]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-  const goTo = async number => { await click(`document.querySelectorAll('.outline-item')[${number - 1}]`); await until(`Slide ${number}`, () => page.evaluate(`document.querySelector('.preview-tools').textContent.includes('Slide ${number} of') && [...${inFrame}.querySelectorAll('deck-stage > section')].indexOf(${slide}) === ${number - 1}`)) }
+  const layout = name => `[...document.querySelectorAll('.layout-pictures button')].find(b => b.textContent.startsWith(${JSON.stringify(name)}))`
+  const goTo = async number => { await click(`document.querySelectorAll('.outline-item')[${number - 1}]`); await until(`Slide ${number}`, () => page.evaluate(`document.querySelector('.slide-place').textContent.startsWith('${number} of') && [...${inFrame}.querySelectorAll('deck-stage > section')].indexOf(${slide}) === ${number - 1}`)) }
 
   page = await browser.open(address)
   await page.resize(1440, 860)
@@ -277,8 +278,8 @@ try {
   await file(/<data show="bar" title="Harvest">\nmonth, kg\nJun, 35\nJul, 95\n<\/data>/)
   await picture('chart.png')
 
-  // Something new from the Insert menu opens its form.
-  await click("document.querySelector('.canvas-bar .insert-menu > button')")
+  // Something new from the bar above opens its form.
+  await click("document.querySelector('.insert-tools [title=\"More to add\"]')")
   await click(button('Box'))
   await shows("document.querySelector('.object-panel[aria-label=Box] [aria-label=Title]')") // not the chart's form, which has a title too
   await fill('Title', 'Mind')
@@ -288,7 +289,7 @@ try {
 
   // Another layout keeps what is on the slide.
   await goTo(2)
-  await choose("document.querySelector('.editor-panel .form select')", 'split')
+  await click(layout('Split content'))
   await file(/layout: split\n:::\n# What we learned\n\n:::slot left\n- Tomatoes[\s\S]*:::slot right\nCome and \*dig\*/)
 
   // A layout of one's own from that one: its left side narrower, for both
@@ -327,8 +328,8 @@ try {
 
   // A new slide with it: a press on each empty area starts its text.
   await page.press('Escape')
-  await click(button('Add'))
-  await click("[...document.querySelectorAll('.layout-grid button')].find(b => b.textContent.includes('Two uneven sides'))")
+  await click(button('New slide'))
+  await click("[...document.querySelectorAll('.modal .layout-pictures button')].find(b => b.textContent.includes('Two uneven sides'))")
   await shows(`${slide}.querySelectorAll('.slide-area.is-empty').length === 4`)
   const emptyArea = label => `${slide}.querySelector('.slide-area.is-empty[data-prompt=${JSON.stringify(label)}]')`
   await click(emptyArea('Title'))
@@ -350,7 +351,7 @@ try {
   assert.doesNotMatch(source(), /two-uneven-sides/)
 
   // A new layout by its own name, which comes with a slide to fill.
-  await click(button('Add'))
+  await click(button('New slide'))
   await click(button('New layout'))
   await enter('Name of the layout', 'Größe')
   await click(button('Done'))
@@ -381,6 +382,25 @@ try {
   await click(`${slide}.querySelector('[data-deck="date"]')`)
   await click(tool('Remove'))
   await file(/^---\ntheme: neue\n---\n/)
+
+  // The slide list: a picture of each slide, and several slides at once.
+  await page.press('Escape')
+  const titles = () => source().split(/^---$/m).map(part => /^# (.*)$/m.exec(part)?.[1]).filter(Boolean)
+  const list = (...names) => until(`The slides ${names.join(', ')}`, () => titles().join() === names.join())
+  const all = titles()
+  const pictured = "document.querySelector('.slide-pictures').contentDocument"
+  await shows(`${pictured}.querySelectorAll('.slide-copy-place').length === ${all.length} && ${pictured}.querySelector('.slide-copy-place h1').textContent === 'The garden in spring'`)
+  await goTo(1)
+  await page.press('ArrowDown', ['Shift'])
+  await shows("document.querySelectorAll('.outline-item.is-selected').length === 2")
+  await page.press('d', ['Control'])
+  await list(...all.slice(0, 2), ...all.slice(0, 2), ...all.slice(2))
+  await shows("[...document.querySelectorAll('.outline-item.is-selected')].map(item => item.querySelector('.num').textContent).join() === '3,4'")
+  await page.press('ArrowDown', ['Alt'])
+  await list(...all.slice(0, 2), all[2], ...all.slice(0, 2), ...all.slice(3))
+  await page.press('Delete')
+  await list(...all)
+  await picture('slide-list.png')
 
   // What was not touched is as it was.
   assert.ok(source().startsWith('---\ntheme: neue\n---\n\n---\n:::meta\nlayout: title\n:::\n# The garden in spring\n\n---\n'))

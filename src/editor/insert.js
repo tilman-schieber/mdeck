@@ -1,4 +1,4 @@
-// The text the Insert forms write: polls and data as they are written by hand
+// Polls and tables of numbers as text, for an imported talk and the editor's forms: polls and data as they are written by hand
 // (docs/site/content/audience.md and data.md), so they can be changed there.
 import { parseNumber } from '../core/csv.js'
 import { buildDataset, unmetNeeds } from '../core/dataset.js'

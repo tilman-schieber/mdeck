@@ -21,7 +21,9 @@ export const STATUS = { saved: 'Saved', unsaved: 'Unsaved changes', saving: 'Sav
 export const initialState = {
   loaded: false, designOnly: false, path: '', name: '', source: '', hash: null, savedSource: '',
   deck: null, diagnostics: [], registry: null, manifests: { layouts: {}, themes: {}, palettes: {} }, warnings: [],
-  selectedIndex: 0, tab: 'slide', inspectorMode: 'form',
+  selectedIndex: 0,
+  // Every selected slide, the one shown among them.
+  range: [0],
   history: { past: [], future: [] },
   // The last change made on the slide itself that is in `source` (canvas/canvas.js).
   canvasRev: 0,
@@ -32,7 +34,17 @@ const clamp = (index, deck) => Math.max(0, Math.min(index, deck.slides.length - 
 
 export function selectedSlide(state) { return state.deck?.slides[state.selectedIndex] ?? null }
 
+// Several slides stay selected only while the same ones are there: any other
+// step leaves the slide it goes to.
 export function reduce(state, action) {
+  const next = step(state, action)
+  if (next === state) return state
+  const { slides } = next.deck ?? { slides: [] }
+  if (next.range !== state.range) return { ...next, range: next.range.filter(index => index < Math.max(1, slides.length)) }
+  return next.selectedIndex !== state.selectedIndex || next.source !== state.source ? { ...next, range: [next.selectedIndex] } : next
+}
+
+function step(state, action) {
   switch (action.type) {
     case 'load': {
       const manifests = { layouts: byId(action.registry?.layouts), themes: byId(action.registry?.themes), palettes: byId(action.registry?.palettes) }
@@ -44,7 +56,8 @@ export function reduce(state, action) {
       if (action.canvasRev) state = { ...state, canvasRev: action.canvasRev }
       const result = action.apply(state.deck)
       const source = typeof result === 'string' ? result : result.source
-      const index = typeof result === 'string' ? action.selectIndex ?? state.selectedIndex : result.index
+      const index = (typeof result === 'string' ? action.selectIndex : result.index) ?? state.selectedIndex
+      if (result.range) state = { ...state, range: result.range }
       if (source === state.source) return index === state.selectedIndex ? state : { ...state, selectedIndex: clamp(index, state.deck) }
       const now = action.now ?? Date.now()
       const last = state.history.past.at(-1)
@@ -66,9 +79,7 @@ export function reduce(state, action) {
         : { past: [...state.history.past, current], future: from.slice(0, -1) }
       return { ...state, source: entry.source, deck, diagnostics, selectedIndex: clamp(entry.selectedIndex, deck), history, status: state.status === 'conflict' ? 'conflict' : entry.source === state.savedSource ? 'saved' : 'unsaved' }
     }
-    case 'select': return { ...state, selectedIndex: clamp(action.index, state.deck) }
-    case 'setTab': return { ...state, tab: action.tab }
-    case 'setInspectorMode': return { ...state, inspectorMode: action.mode }
+    case 'select': { const index = clamp(action.index, state.deck); return { ...state, selectedIndex: index, range: action.range ?? [index] } }
     // A retry after a failed save keeps the error on show until it succeeds.
     case 'saving': return state.status === 'conflict' || state.status === 'error' ? state : { ...state, status: 'saving', error: null }
     case 'saved': return { ...state, hash: action.hash, savedSource: action.source, status: state.status === 'conflict' ? 'conflict' : action.source === state.source ? 'saved' : 'unsaved', error: null }
