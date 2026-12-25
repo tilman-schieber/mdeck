@@ -2,6 +2,8 @@
 # Puts the newest released browser editor into /srv/mdeck-editor (or the folder
 # given), beside the ones before it, and switches to it. To go back:
 #   ln -sfn <version> /srv/mdeck-editor/current
+# A beta, which is not the newest release, is fetched by its address:
+#   MDECK_EDITOR_FROM=https://github.com/tilman-schieber/mdeck/releases/download/v4.0.0-beta.1 update-editor.sh
 # Needs curl, tar and sha256sum. Safe to run from a timer: without a new
 # release it does nothing.
 set -eu
@@ -19,7 +21,7 @@ curl -fsSL "$from/mdeck-editor.tar.gz" -o "$work/mdeck-editor.tar.gz"
 mkdir "$work/files"
 tar -xzf "$work/mdeck-editor.tar.gz" -C "$work/files" --no-same-owner
 test -f "$work/files/editor.html" && test -f "$work/files/files-worker.js"
-version=$(sed -n "s/.*VERSION = '\([0-9A-Za-z.]*\)-.*/\1/p" "$work/files/files-worker.js" | head -n 1)
+version=$(sed -n "s/.*VERSION = '\([^']*\)-[^-']*'.*/\1/p" "$work/files/files-worker.js" | head -n 1)
 chmod -R u=rwX,go=rX "$work/files"
 mv "$work/files" "$root/${version:-editor}-$name"
 ln -sfn "${version:-editor}-$name" "$root/current"

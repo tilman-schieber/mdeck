@@ -67,3 +67,8 @@ test('every version in the changelog gives notes', () => {
   const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8')
   for (const [, version] of changelog.matchAll(/^## (\d+\.\d+\.\d+) /gm)) assert.match(releaseNotes(version, { changelog }), /Update with/)
 })
+
+test('a beta says how to install a beta', () => {
+  const notes = releaseNotes('4.0.0-beta.1', { changelog: '# Changelog\n\n## 4.0.0-beta.1 — 2026-12-26\n\n- New.\n' })
+  assert.match(notes, /npm install -g mdeck@next`/)
+})
