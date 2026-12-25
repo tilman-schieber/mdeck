@@ -192,9 +192,24 @@ test('mdeck edit saves into the .mdeck file, on its own and on Ctrl+C, and a cra
 })
 
 test('answers and drawings of mdeck run end up in the .mdeck file', { timeout: 120000 }, async t => {
-  const { dir, read } = garden()
+  const { dir, file, read } = garden()
   const running = await serve(t, dir, 'run', 'garden.mdeck', '--no-server')
-  const at = path => new URL(`/__mdeck/${path}`, running.url)
+  // It listens on localhost, which may be the IPv4 or the IPv6 address, as in
+  // containers; another test's server may have the same port on the other one.
+  let base = null
+  const tried = {}
+  await until(async () => {
+    for (const host of ['127.0.0.1', '[::1]']) {
+      const url = new URL(running.url)
+      url.hostname = host
+      try {
+        const info = await (await fetch(new URL('/__mdeck/home/info', url))).json()
+        if (info.file === file) { base = url; return true }
+        tried[host] = `serves ${info.file}`
+      } catch (error) { tried[host] = error.cause?.code ?? error.message }
+    }
+  }, () => `${running.url} to answer: ${JSON.stringify(tried)}\n${running.output}`)
+  const at = path => new URL(`/__mdeck/${path}`, base)
   const { deckHash } = await (await fetch(at('ink'))).json()
   const stroke = { id: 'x:1', tool: 'pen', color: 'ink', width: 4, points: [[1, 1, 0.5], [9, 9, 0.5]] }
   assert.equal((await post(at('ink/ops'), { deckHash, ops: [{ type: 'add', slideId: 'slide-1', stroke }] })).status, 200)
