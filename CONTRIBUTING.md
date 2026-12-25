@@ -54,6 +54,7 @@ npm run test:themes      # every theme, light and dark, on every layout: fit, cu
 npm run test:server      # `mdeck run --server` through a local server, with Chrome as the iPad
 npm run test:docs        # builds the documentation site and checks its live preview (CI)
 npm run test:canvas          # editing on the slide, in real Chrome
+npm run test:ai              # changes proposed by an AI (a stand-in, no key), in both editors, in real Chrome
 npm run test:browser-editor  # the browser-only editor prototype, in real Chrome
 npm run browser-editor   # build and open that prototype
 npm run playground       # scratch deck with hot reload

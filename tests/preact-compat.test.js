@@ -19,3 +19,9 @@ test('components keep their defaultProps', () => {
   Box.defaultProps = { size: 2, label: 'a' }
   for (const create of [h, jsx]) assert.deepEqual({ ...create(Box, { size: undefined, label: null }).props }, { size: 2, label: null })
 })
+
+test("a drawing's attributes may be written as React has them", () => {
+  for (const create of [h, jsx]) {
+    assert.deepEqual({ ...create('text', { textAnchor: 'middle', strokeWidth: 3, viewBox: '0 0 1 1', textContent: 'a' }).props }, { viewBox: '0 0 1 1', textContent: 'a', 'text-anchor': 'middle', 'stroke-width': 3 })
+  }
+})

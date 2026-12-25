@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,9 +7,11 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import preact from '../src/build/preact.js'
 import { DECK_HERE } from './readerFile.js'
 import { deckZip } from '../src/core/deckFiles.js'
+import { FRAME_SCRIPT } from '../src/components/codeFrame.js'
 import { EXAMPLES } from '../src/start/newTalk.js'
 import { baseConfig } from '../src/build/config.js'
 import { slidesPlugin } from '../src/build/slidesPlugin.js'
+import { partScript } from '../src/build/partScript.js'
 import { builtinExtensionsRoot, frameworkRoot, runtimeRoot } from '../src/paths.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -27,7 +30,7 @@ const VIRTUAL = Object.fromEntries(Object.entries({
 const READER_NODE = { sucrase: 'node/none.js' }
 const NODE = { fs: 'node/fs.js', path: 'node/path.js', crypto: 'node/crypto.js', os: 'node/os.js', 'sync-fetch-undici': 'node/no-fetch.js' }
 // Modules that need a server or a disk, and what stands in for them.
-const SWAPPED = new Map([[resolve(frameworkRoot, 'src/runtime/deckWrites.js'), 'deckWrites.js'], [resolve(frameworkRoot, 'src/runtime/presenter/computer.js'), 'computer.js'], [resolve(frameworkRoot, 'src/editor/api.js'), 'api.js'], [resolve(frameworkRoot, 'src/paths.js'), 'paths.js']])
+const SWAPPED = new Map([[resolve(frameworkRoot, 'src/runtime/deckWrites.js'), 'deckWrites.js'], [resolve(frameworkRoot, 'src/runtime/presenter/computer.js'), 'computer.js'], [resolve(frameworkRoot, 'src/editor/api.js'), 'api.js'], [resolve(frameworkRoot, 'src/ai/client.js'), 'ai.js'], [resolve(frameworkRoot, 'src/runtime/isolated/scriptAddress.js'), 'partScript.js'], [resolve(frameworkRoot, 'src/paths.js'), 'paths.js']])
 
 // The manifests and starters of mdeck's extensions; of other files, only
 // that they are there.
@@ -41,9 +44,10 @@ function extensionFiles() {
 
 // A deck from elsewhere can hold any HTML. Only the page's own scripts run,
 // not ones written into it; the deck's code runs through `new Function`
-// (code.jsx), after the person allowed it. Python on a slide comes from
-// where CodeBlock.jsx gets it.
-const POLICY = "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net/pyodide/; object-src 'none'; base-uri 'none'"
+// (code.jsx), after the person allowed it. Code that a slide lets one run has
+// a frame of its own, which inherits these rules: its script is known by its
+// hash, and Python comes from where codeFrame.js gets it.
+const POLICY = `script-src 'self' 'unsafe-eval' 'sha256-${createHash('sha256').update(FRAME_SCRIPT).digest('base64')}' https://cdn.jsdelivr.net/pyodide/; object-src 'none'; base-uri 'none'`
 
 const themeStyles = () => Object.fromEntries(readdirSync(resolve(builtinExtensionsRoot, 'themes')).map(id => [`themes/${id}/styles.css`, resolve(builtinExtensionsRoot, 'themes', id, 'styles.css')]).filter(([, file]) => existsSync(file)).map(([path, file]) => [path, readFileSync(file, 'utf8')]))
 
@@ -65,7 +69,7 @@ function browserDeck({ reader }) {
       const node = NODE[id.replace(/^node:/, '')] ?? (reader ? READER_NODE[id] : null)
       if (node) return resolve(here, node)
       if (reader && /\/build\/bibliography\.js$/.test(id) && importer?.startsWith(here)) return resolve(here, 'node/none.js')
-      if (!/\/(api|paths|deckWrites|computer)\.js$/.test(id)) return
+      if (!/\/(api|paths|deckWrites|computer|client|scriptAddress)\.js$/.test(id)) return
       const found = await this.resolve(id, importer, { ...options, skipSelf: true })
       return SWAPPED.has(found?.id) ? resolve(here, SWAPPED.get(found.id)) : found
     },
@@ -74,8 +78,9 @@ function browserDeck({ reader }) {
       if (id !== '\0virtual:browser-deck') return
       return `export const example = ${JSON.stringify(readFileSync(deck, 'utf8'))}\nexport const extensions = ${JSON.stringify(extensionFiles())}\nexport const version = ${JSON.stringify(version)}`
     },
-    generateBundle() {
+    async generateBundle() {
       if (reader) return
+      this.emitFile({ type: 'asset', fileName: '_mdeck/part.js', source: await partScript() })
       this.emitFile({ type: 'asset', fileName: '_mdeck/write-slides.md', source: readFileSync(resolve(frameworkRoot, 'skills/write-slides/SKILL.md')) })
       for (const example of EXAMPLES) this.emitFile({ type: 'asset', fileName: `_mdeck/examples/${example.id}.zip`, source: exampleZip(example) })
     },

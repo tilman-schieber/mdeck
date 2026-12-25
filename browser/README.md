@@ -41,7 +41,8 @@ keep. All windows show the one deck that is open; the others wait under
 | Hands out pictures and other files | `public/files-worker.js`, a service worker |
 | Announces changes on disk | `api.js`: changes from another tab |
 | Generates `virtual:*` from the deck | `virtual/*.js`, from the kept deck |
-| Bundles the deck's components | `code.jsx`, with sucrase, after a yes; `npm.js` fetches their packages |
+| Bundles the deck's components | `code.jsx`, with sucrase, after a yes; they run in frames of their own (`src/runtime/isolated/`); `npm.js` fetches their packages |
+| Keeps AI connections and sends requests | `ai.js`: the keys are in local storage, and the page asks the service itself |
 | Has Chrome draw a PDF and pictures | `slidePictures.js` draws the slides onto a canvas, `pdfFile.js` writes the PDF |
 | Writes themes and palettes into folders | the same code, over `node/fs.js`; `deck.js` keeps what it changed |
 | Builds the page for readers | `readerFile.js` puts the deck into `_mdeck/reader.html`, which the second build (`--mode reader`) makes |
@@ -72,10 +73,29 @@ Service workers need `https://`, except on `localhost`.
 ## A deck's own code
 
 A deck can bring components, layouts and dataviews. They run only after the
-person who opens it says so, and then with everything this site's address can
-reach in that browser: the kept deck and the server code. On an MDeck server
-that includes the pairing of talks presented through it (`mdeck run --server`),
-so there the editor should have an address of its own. Scripts written into the slides never run.
+person who opens it says so, and never in this site's own pages, whose storage
+has the decks, the server code and the keys of AI services. Each component and
+dataview runs in a sandboxed frame without an address, storage or network
+(`src/runtime/isolated/`). Its height, its steps, the values it shares between
+windows, its presenter buttons and the pictures it asks for go through one
+port. The code of a layout runs in such a frame too, once, and what it draws
+is shown on the slide without its scripts. The service worker hands out no file
+of a deck as a script. Scripts written into the slides never run. Code that a slide
+lets one run (` ```js live `) runs in a sandboxed frame as well
+(`src/components/codeFrame.js`), without asking first.
+
+What this costs: a layout in code cannot react to clicks, and a component cannot
+load anything from the web.
+A file for readers has no storage to protect and runs the code in its page.
+
+## Asking an AI
+
+`src/ai/` is shared with `mdeck edit`, except for `client.js`, which `ai.js`
+replaces: connections and keys are in local storage (`mdeck-browser-ai`), and
+requests go from the page to the service. The service has to allow that.
+Anthropic does, for requests that say they come from a browser; Ollama needs
+`OLLAMA_ORIGINS` set to this site's address, LM Studio its CORS switch. What
+an AI proposes is code of the deck like any other once it is accepted.
 
 ### Packages from npm
 

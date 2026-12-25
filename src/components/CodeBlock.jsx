@@ -12,6 +12,7 @@ import 'prismjs/components/prism-json'
 import 'prismjs/components/prism-yaml'
 import 'prismjs/components/prism-sql'
 import { Icon } from './Icon.jsx'
+import { runCode } from './codeFrame.js'
 import './code-block.css'
 
 // ─── Syntax highlighting ───────────────────────────────────────────────────
@@ -20,56 +21,6 @@ export function hl(code, lang) {
   const g = Prism.languages[lang]
   if (!g) return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   return Prism.highlight(code, g, lang)
-}
-
-// ─── Execution engines ─────────────────────────────────────────────────────
-
-async function execJS(code) {
-  const lines = []
-  const con = {
-    log:   (...a) => lines.push(a.map(v => typeof v === 'object' ? JSON.stringify(v) : String(v)).join(' ')),
-    error: (...a) => lines.push(a.map(String).join(' ')),
-    warn:  (...a) => lines.push(a.map(String).join(' ')),
-  }
-  try {
-    const fn = new Function('console', `return (async()=>{\n${code}\n})()`)
-    const result = await fn(con)
-    if (result !== undefined && !lines.length) lines.push(String(result))
-    return { output: lines.join('\n') }
-  } catch (e) {
-    return { error: e.message }
-  }
-}
-
-let _pyodide = null
-let _pyodideLoading = null
-async function execPython(code) {
-  try {
-    if (!_pyodide) {
-      if (!_pyodideLoading) {
-        _pyodideLoading = new Promise((res, rej) => {
-          const s = Object.assign(document.createElement('script'), {
-            src: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js',
-            onload: res,
-            onerror: () => rej(new Error('Failed to load Pyodide — serve the file over HTTP to run Python.')),
-          })
-          document.head.appendChild(s)
-        }).then(() => window.loadPyodide())
-      }
-      _pyodide = await _pyodideLoading
-    }
-    let out = ''
-    _pyodide.setStdout({ batched: s => { out += s + '\n' } })
-    _pyodide.setStderr({ batched: s => { out += s + '\n' } })
-    // Packages the code imports (numpy, pandas …) come from Pyodide's CDN.
-    await _pyodide.loadPackagesFromImports(code)
-    const r = await _pyodide.runPythonAsync(code)
-    if (r != null && !out.trim()) out = String(r)
-    return { output: out.trim() }
-  } catch (e) {
-    _pyodideLoading = null
-    return { error: e.message }
-  }
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────
@@ -112,7 +63,7 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
     setRunning(true)
     setOutput(null)
     setIsError(false)
-    const result = await (isPython ? execPython : execJS)(code)
+    const result = await runCode(isPython ? 'python' : 'javascript', code)
     setRunning(false)
     setIsError(!!result.error)
     setOutput(result.error ?? result.output ?? '')

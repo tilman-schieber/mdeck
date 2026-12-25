@@ -336,3 +336,61 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
 .shortcuts > div { display: flex; gap: 12px; padding: 3px 0; }
 .shortcuts dt { flex: 0 0 170px; color: #cfe0fb; }
 .shortcuts dd { margin: 0; }
+/* Asking an AI, and deciding on what it proposes (AiPanel.jsx). */
+.ai-count { min-width: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #3d6094; color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+.ai-request, .ai-model, .ai-connection { display: grid; gap: 10px; }
+.ai-lead { margin: 0; color: #d6d6d6; }
+.ai-services, .ai-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ai-request textarea { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.ai-request > .segmented { justify-self: start; }
+.ai-request .insert-check { display: flex; align-items: center; gap: 8px; color: #d0d0d0; font-size: 12.5px; }
+.ai-model { gap: 6px; }
+.ai-panel .row, .ai-connection .row, .ai-change .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ai-model .row { flex-wrap: nowrap; }
+.ai-model select { flex: 1; min-width: 0; }
+.ai-said { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; color: #b0b0b0; font-size: 12px; }
+.icon.is-turning { flex: none; animation: ai-turn 1.2s linear infinite; }
+@keyframes ai-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .icon.is-turning { animation: none; } }
+.ai-changes { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid #242424; }
+.ai-changes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ai-changes-head h3 { flex: 1 1 100%; margin: 0; font-size: 13px; font-weight: 600; color: #f0f0f0; }
+.ai-changes ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ai-change { display: grid; gap: 6px; padding: 8px 9px; border: 1px solid #2a2a2a; border-radius: 7px; background: #161616; }
+.ai-change.is-shown { border-color: #60a5fa; background: #17202c; }
+.ai-change:is(.is-accepted, .is-rejected, .is-outdated) { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; padding: 5px 9px; background: none; color: #a0a0a0; }
+.ai-change:is(.is-accepted, .is-rejected, .is-outdated) .ai-words { grid-column: 1 / -1; order: 3; }
+.ai-change-name { appearance: none; padding: 0; border: 0; background: none; color: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ai-change-name:disabled { cursor: default; font-weight: 400; }
+.ai-change-name:focus-visible, .slide-proposed button:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ai-change p { margin: 0; color: #c8c8c8; font-size: 12.5px; }
+.ai-state { color: #a0a0a0; font-size: 12px; }
+.ai-change .ai-words { color: #e6e6e6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ai-words del { color: #f28b82; }
+.ai-words del + ins { margin-left: 0.3em; }
+.ai-request .note small { display: block; margin-top: 2px; color: #93a3b8; }
+.ai-words ins { color: #81c995; text-decoration: none; font-weight: 600; }
+.ai-change .ai-facts { display: flex; align-items: baseline; gap: 5px; color: #e3c36d; }
+.ai-facts .icon { flex: none; align-self: center; }
+.ai-change summary { cursor: pointer; color: #b0b0b0; font-size: 12px; }
+.ai-change pre { max-height: 260px; margin: 6px 0 0; padding: 8px; overflow: auto; border-radius: 5px; background: #0f0f0f; font-size: 11px; }
+.ai-change form.row input { flex: 1; min-width: 0; }
+.ai-mark { display: grid; color: #8ab4f8; }
+.slide-proposed { padding: 3px 5px 3px 26px; }
+.slide-proposed button { appearance: none; display: flex; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px; border: 1px dashed #4a6a8a; border-radius: 6px; background: #15202d; color: #cfe0fb; font-size: 12px; text-align: left; cursor: pointer; }
+.slide-proposed .icon { flex: none; margin-top: 2px; }
+.slide-proposed span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.slide-proposed button[aria-pressed="true"] { border-style: solid; border-color: #60a5fa; }
+/* The slide as it would be, over the slide itself; its place is the one canvas.css gives the stage. */
+.proposal { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.proposal.is-after { background: #0b0b0b; pointer-events: auto; }
+.proposal-bar { position: absolute; z-index: 1; left: 20px; right: 20px; top: 0; height: 44px; display: flex; align-items: center; gap: 8px; }
+.proposal-bar > * { flex: none; pointer-events: auto; }
+.proposal-bar > .proposal-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cfe0fb; }
+.proposal-slide { position: absolute; inset: 44px 20px 14px; display: grid; place-items: center; }
+.preview.is-canvas .preview-frame .proposal-slide iframe { width: auto; height: auto; max-width: 100%; max-height: 100%; min-width: 0; border: 0; background: #000; }
+.proposal-problem { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 12px; background: #1a1414; color: #f28b82; }
+/* In a narrow window the changes need the slide beside them, more than the list of slides. */
+.editor-main.is-narrow.is-reviewing { grid-template-columns: minmax(0, 1fr) min(var(--panel-width, 288px), 45vw); }
+.editor-main.is-narrow.is-reviewing > .slide-list { display: none; }
+.editor-main.is-narrow.is-reviewing > .editor-panel { position: relative; z-index: auto; width: auto; box-shadow: none; }

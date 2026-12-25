@@ -14,26 +14,31 @@ import { MarkdownArea } from './MarkdownArea.jsx'
 import { ObjectPanel, titleOf } from './ObjectPanel.jsx'
 import { PropsForm } from './PropsForm.jsx'
 import { DesignPanel, TalkPanel } from './DeckSettings.jsx'
+import { AiPanel } from './AiPanel.jsx'
 
 // The settings on the right, of one thing at a time: what is selected on the
 // slide, else the slide; or, asked for in the bar above, the talk's design,
 // its details, or the slide's Markdown.
-export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides }) {
+export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, onAskAi }) {
   const { deck, manifests, selectedIndex, range } = state
   const slide = deck.slides[selectedIndex]
   const several = view === 'slide' && !picked && range.length > 1
-  const title = view === 'design' ? 'Design of the talk' : view === 'talk' ? 'About this talk' : view === 'markdown' ? 'Slide as Markdown' : picked ? titleOf(picked) : several ? `${range.length} slides` : 'Slide'
+  const title = view === 'design' ? 'Design of the talk' : view === 'talk' ? 'About this talk' : view === 'markdown' ? 'Slide as Markdown' : view === 'ai' ? 'Ask AI' : picked ? titleOf(picked) : several ? `${range.length} slides` : 'Slide'
   const scroll = useRef(null)
-  useEffect(() => { scroll.current.scrollTop = 0 }, [title, selectedIndex])
+  // The changes an AI proposed are gone through slide by slide, in one list.
+  useEffect(() => { scroll.current.scrollTop = 0 }, [title, view === 'ai' ? null : selectedIndex])
+  const undecided = view === 'ai' ? ai.open.length : 0
   return <>
     <div class="panel-head">
       {view !== 'slide' && <button type="button" class="btn is-quiet is-icon" title="Back to the slide" aria-label="Back to the slide" onClick={() => onView('slide')}><Icon name="prev" size={16} /></button>}
       <h2>{title}</h2>
-      <button type="button" class="btn is-quiet is-icon" title="Close" aria-label="Close the settings" onClick={onClose}><Icon name="close" size={16} /></button>
+      {undecided > 0 && <span class="muted">{undecided} undecided</span>}
+      <button type="button" class="btn is-quiet is-icon" title={undecided ? 'Close; the changes stay here until you close this window' : 'Close'} aria-label="Close the settings" onClick={onClose}><Icon name="close" size={16} /></button>
     </div>
     <div class="panel-scroll" ref={scroll}>
       {view === 'design' ? <DesignPanel state={state} edit={edit} onEditLayout={onEditLayout} onDesignPage={onDesignPage} onTalk={() => onView('talk')} />
         : view === 'talk' ? <TalkPanel state={state} edit={edit} pickFile={pickFile} />
+          : view === 'ai' ? <AiPanel ai={ai} state={state} picked={picked} wanted={wanted} />
           : !slide ? <p class="empty">Add a slide to get started.</p>
             : view === 'markdown' ? <SlideMarkdown key={selectedIndex} deck={deck} slide={slide} problems={slideDiagnostics(state.diagnostics, slide)} slideEdit={slideEdit} pickFile={pickFile} takenRooms={takenRooms} />
               : <>
@@ -42,7 +47,7 @@ export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, w
                 <div class="form" hidden={!!picked}>
                   <Diagnostics items={slideDiagnostics(state.diagnostics, slide)} />
                   {slide.include && !several ? <IncludeForm key={selectedIndex} slide={slide} slideEdit={slideEdit} />
-                    : <LayoutChoice deck={deck} range={range} slide={slide} manifests={manifests} edit={edit} slideEdit={slideEdit} onEditLayout={onEditLayout} overrides={overrides} />}
+                    : <LayoutChoice deck={deck} range={range} slide={slide} manifests={manifests} edit={edit} slideEdit={slideEdit} onEditLayout={onEditLayout} overrides={overrides} onAskAi={onAskAi} />}
                   {!several && <>
                     <PropsForm slide={slide} manifest={manifests.layouts[slide.meta.layout ?? 'generic']} slideEdit={slideEdit} addPictures={addPictures} />
                     <SlideMeta key={selectedIndex} slide={slide} slideEdit={slideEdit} />
@@ -55,7 +60,7 @@ export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, w
 
 const FIRST = 6
 // The layout of the selected slides, chosen from pictures.
-function LayoutChoice({ deck, range, slide, manifests, edit, slideEdit, onEditLayout, overrides }) {
+function LayoutChoice({ deck, range, slide, manifests, edit, slideEdit, onEditLayout, overrides, onAskAi }) {
   const [all, setAll] = useState(false)
   const current = slide.meta.layout ?? 'generic'
   const manifest = manifests.layouts[current]
@@ -78,6 +83,7 @@ function LayoutChoice({ deck, range, slide, manifests, edit, slideEdit, onEditLa
     <div class="layout-own">
       {layouts.length > few.length && <button type="button" class="btn is-small" onClick={() => setAll(!all)}>{all ? 'Fewer' : 'All layouts'}</button>}
       <button type="button" class="btn is-small" onClick={() => onEditLayout(current)} title={own ? 'Move, resize and add its areas; every slide with this layout follows' : 'Make a layout of your own from this one, and place its parts where you want them'}>{own ? 'Edit this layout' : 'Make my own from it'}</button>
+      <button type="button" class="btn is-small" onClick={() => onAskAi('layout')} title="Have an AI propose other arrangements of this slide">Ask AI</button>
       {missing.length > 0 && <button type="button" class="btn is-small" onClick={() => slideEdit((d, id) => addAreas(d, id, manifest))} title={`The slide has no ${missing.join(', ')} yet`}>Add missing areas</button>}
     </div>
   </Field>

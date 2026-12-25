@@ -185,7 +185,7 @@ export function DeckMenu({ flush, commands }) {
           {step.next.outside && <p class="hint-text">The slides name files outside their folder ({step.next.folder}). Those will be missing.</p>}
           {step.next.code
             ? <>
-              <p class="hint-text">This deck brings its own program code. Let it run only if you trust where the deck comes from: it can read what this browser keeps for this page, also a server code.</p>
+              <p class="hint-text">This deck brings its own program code. It runs closed off from your other decks and your keys, but it decides what its slides show and do. Let it run only if you trust where the deck comes from.</p>
               <div class="deck-choices">
                 <button class="btn" onClick={() => open(step.next, false)}>Open without its code</button>
                 <button class="btn" onClick={() => open(step.next, true)}>Open and run its code</button>

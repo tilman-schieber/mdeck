@@ -2,7 +2,7 @@ import { h } from 'preact'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import { render } from 'preact'
 import { marked, Parser } from 'marked'
-import { registry } from '../runtime/registry'
+import { registry, registryVersion } from '../runtime/registry'
 import { scanTags, closeTags } from '../core/tags.js'
 import { expandPollLists } from '../core/pollList.js'
 import { expandDataTags } from '../core/dataTag.js'
@@ -150,10 +150,12 @@ export function Picture({ src, alt, fit, position, class: className, ...attribut
 
 // Components may be written `<poll … />`, which a browser takes for an open
 // tag, putting what follows inside the component, where it is lost.
-const COMPONENT_TAGS = new Set(Object.keys(registry))
+let componentTags = null, tagsVersion = -1
+const currentTags = () => { if (tagsVersion !== registryVersion()) { tagsVersion = registryVersion(); componentTags = new Set(Object.keys(registry)) } return componentTags }
 
 export function HtmlContent({ html, class: className, ...attributes }) {
   const ref = useRef()
+  const parts = registryVersion()
 
   // Mounted as the page is drawn, not after: a plain effect still waiting
   // when the slide is drawn again (two language switches in quick
@@ -178,9 +180,10 @@ export function HtmlContent({ html, class: className, ...attributes }) {
       }
     }
     return () => mounted.forEach(wrapper => render(null, wrapper))
-  }, [html])
+  }, [html, parts])
 
-  return <div class={className} {...attributes} ref={ref} dangerouslySetInnerHTML={{ __html: closeTags(inlineThemedPictures(html), COMPONENT_TAGS) }} />
+  // Other parts: a new element, because the old one's tags became components.
+  return <div key={parts || undefined} class={className} {...attributes} ref={ref} dangerouslySetInnerHTML={{ __html: closeTags(inlineThemedPictures(html), currentTags()) }} />
 }
 
 // ─── Header / footer / footnotes rails ────────────────────────────────────

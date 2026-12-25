@@ -110,6 +110,7 @@ class DeckStage extends features.reduce((base, feature) => feature(base), HTMLEl
     this._onKey = this._onKey.bind(this);
     this._onResize = this._onResize.bind(this);
     this._onSlotChange = this._onSlotChange.bind(this);
+    this._onStepsChange = () => { if (this._slides.length) this._applySteps(this._index); };
     this._onMouseMove = this._onMouseMove.bind(this);
     // Black screen (B), part of the position every screen follows.
     this._blank = false;
@@ -141,6 +142,8 @@ class DeckStage extends features.reduce((base, feature) => feature(base), HTMLEl
     if (typeof ResizeObserver !== 'undefined') { this._resizeObserver = new ResizeObserver(() => { this._fit(); this._queueHotspots(); }); this._resizeObserver.observe(this); }
     // Pictures and fonts that arrive late move the hotspots.
     this.addEventListener('load', this._queueHotspots, true);
+    // A part in a frame of its own says which steps it has once it is drawn (isolated/IsolatedPart.jsx).
+    this.addEventListener('stepschange', this._onStepsChange);
     document.fonts?.ready?.then(this._queueHotspots);
     window.addEventListener('resize', this._onResize);
     window.addEventListener('mousemove', this._onMouseMove, { passive: true });
@@ -162,6 +165,7 @@ class DeckStage extends features.reduce((base, feature) => feature(base), HTMLEl
     cancelAnimationFrame(this._laserRaf);
     this._laserRaf = 0;
     this.removeEventListener('load', this._queueHotspots, true);
+    this.removeEventListener('stepschange', this._onStepsChange);
     cancelAnimationFrame(this._hotspotRaf);
     this._hotspotRaf = 0;
     this._stopZoomFlight();
