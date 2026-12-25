@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.0.0-beta.2 — 2026-12-25
+
+The second beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1); this version adds nothing to that list.
 
 - The editor on the web opens faster on the first visit: it no longer waits until everything for offline use is downloaded.
 - The editor on the web and the homepage show a new example talk, “Why is the sky blue?”, with large pictures, a drawing that builds up, charts, a formula and a poll.
