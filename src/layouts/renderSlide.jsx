@@ -2,12 +2,20 @@ import { h } from 'preact'
 import { layouts } from 'virtual:mdeck-extensions'
 import { resolveLayoutProps } from './layoutProps'
 import { SlideFrame, prepareSlide } from './layoutApi'
+import AreaLayout from './AreaLayout.jsx'
 import { includeOf } from '../core/parseSlides.js'
 import { PageSteps, ExtraPages } from '../runtime/ink/Room.jsx'
 
 // Every layout — built-in or deck-local — arrives through the same registry.
 export { layouts }
 export const manifests = Object.fromEntries(Object.entries(layouts).map(([id, t]) => [id, t.manifest]))
+
+// Layouts made of areas are data, so the editor can show changed or new ones
+// before they are saved, or before this page has loaded them: { id: manifest }.
+let unsaved = {}
+export function setLayoutOverrides(next) { unsaved = next ?? {} }
+export const currentManifests = () => ({ ...manifests, ...unsaved })
+const layoutOf = id => Object.hasOwn(unsaved, id) ? { manifest: unsaved[id] } : Object.hasOwn(layouts, id) ? layouts[id] : layouts.generic
 
 // An include that reaches the page is one the deck was not expanded for: the
 // editor works on the file as written (build/include.js). It shows as a card
@@ -21,15 +29,14 @@ function includeCard(slide) {
 
 export function SlideRenderer(given) {
   const slide = includeCard(given)
-  const id = slide.meta.layout ?? 'generic'
-  const entry = Object.hasOwn(layouts, id) ? layouts[id] : layouts.generic
+  const entry = layoutOf(slide.meta.layout ?? 'generic')
   const prepared = prepareSlide(slide)
   const props = resolveLayoutProps(entry.manifest, slide.meta)
   // The slide's blank pages, if its ink has any, are its last steps (Room.jsx);
   // `copy` is the slide alone, as its room's page shows it.
   const pages = given.copy || !given.id ? null : <PageSteps id={given.id} />
   const context = { ...prepared, props, manifest: entry.manifest, pages }
-  return <SlideFrame {...context}>{h(entry.render, context)}</SlideFrame>
+  return <SlideFrame {...context}>{h(entry.manifest.areas ? AreaLayout : entry.render, context)}</SlideFrame>
 }
 
 /**

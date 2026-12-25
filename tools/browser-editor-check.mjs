@@ -281,6 +281,28 @@ try {
   await until(page, "/Everything fits|slide 1 .*taller than its place/.test(document.querySelector('.talk-form').textContent)")
   await page.evaluate(`${button('Close')}.click()`)
 
+  // A layout of one's own, without the permission to run the deck's code; it goes along in the file for readers.
+  await page.evaluate(`${button('Make my own from it')}.click()`)
+  await until(page, "document.querySelectorAll('.area-box').length > 0 && !!document.querySelector('.studio-slide iframe').contentDocument?.querySelector('.slide-area')")
+  await page.evaluate("document.querySelector('.studio-add [title=\"Add the same words to every slide\"]').click()")
+  await until(page, "!!document.querySelector('.field textarea[aria-label=Words]')")
+  await page.evaluate("(() => { const field = document.querySelector('textarea[aria-label=Words]'); field.value = 'From the layout'; field.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await until(page, "document.querySelector('.studio-slide iframe').contentDocument.querySelector('.area-words')?.textContent === 'From the layout'")
+  await picture(page, 'layout.png')
+  await page.evaluate(`${button('Done')}.click()`)
+  await until(page, `!document.querySelector('.area-overlay') && ${slide}?.querySelector('.area-words')?.textContent === 'From the layout'`)
+  await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
+  assert.ok(Object.keys((await downloaded()).files).some(path => /^Übung\/extensions\/my-[a-z-]+\/extension\.toml$/.test(path)), 'the layout is among the deck\'s files')
+  await openMenu('Share', "!!document.querySelector('.share-form')")
+  writeFileSync(resolve(dist, 'site/own-layout.html'), (await made('Make the file')).bytes)
+  await page.evaluate(`${button('Close')}.click()`)
+  const withLayout = await browser.open(`${address}site/own-layout.html`)
+  await until(withLayout, "[...document.querySelectorAll('.area-words')].some(words => words.textContent === 'From the layout')")
+  await withLayout.close()
+  await page.evaluate(`${button('Undo')}.click()`)
+  await until(page, `!!${slide} && !${slide}.querySelector('.area-words')`)
+  await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
+
   // The files beside the slides: a table changed, a component written, one put in, one deleted.
   const type = (selector, text) => page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   const labelled = label => `document.querySelector('[aria-label=${JSON.stringify(label)}]')`

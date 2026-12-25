@@ -138,6 +138,7 @@ export function createCanvas({ post, mount }) {
     if (!ref || !slide) return null
     if (ref.kind === 'meta') return slide.querySelector(`[data-meta="${ref.key}"]`)
     if (ref.kind === 'picture') return slide.querySelector('[data-layout-picture]')
+    if (ref.kind === 'part') return slide.querySelectorAll('.slide-area')[ref.index] ?? null
     const block = blockOf(ref)
     if (!block) return null
     const direct = slide.querySelector(`[data-mdeck-i="${ref.region}:${ref.index}"]`)
@@ -192,6 +193,9 @@ export function createCanvas({ post, mount }) {
       return null
     }
     if (target.closest('[data-layout-picture]')) return { ref: { kind: 'picture' } }
+    // What the layout itself puts on its slides (layouts/AreaLayout.jsx).
+    const part = target.closest('.slide-area--words, .slide-area--image')
+    if (part) return { ref: { kind: 'part', index: [...slide.querySelectorAll('.slide-area')].indexOf(part) } }
     for (const [region, { doc }] of Object.entries(docs[slideIndex()] ?? {})) {
       for (const block of [...doc.blocks].reverse()) {
         if (!['callout', 'table', 'quote', 'blockKatex', 'steps', 'columns'].includes(block.kind)) continue
@@ -410,6 +414,7 @@ export function createCanvas({ post, mount }) {
     down: () => run((c, d, b) => edits.moveBlock(c, d, b, 1), { edit: false }),
     copy: () => run((c, d, b) => edits.duplicateBlock(c, d, b), { edit: false }),
     remove: () => {
+      if (selected?.kind === 'part') return
       if (selected?.kind === 'picture') return post({ canvasPicture: { remove: true } })
       if (selected?.kind === 'meta') { const { key } = selected; closeText(); return send({}, { meta: { [key]: null } }) }
       const { region } = selected
@@ -547,6 +552,7 @@ export function createCanvas({ post, mount }) {
 
   function barItems() {
     const both = [{ icon: 'copy', title: 'Duplicate (⌘D)', run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
+    if (selected.kind === 'part') return ['On every slide with this layout', { text: 'Edit layout', title: 'Change the layout of this slide', run: () => post({ canvasKey: 'editLayout' }) }]
     if (selected.kind === 'meta') return ['Text', { icon: 'trash', title: 'Remove', run: act.remove }]
     if (selected.kind === 'picture') return [{ icon: 'picture', text: 'Choose a picture', title: 'Choose a picture', run: () => choosePictures({ prop: 'image' }) }, { icon: 'trash', title: 'Remove the picture', run: act.remove }]
     const block = blockOf(selected)
@@ -776,6 +782,12 @@ export function createCanvas({ post, mount }) {
   function addToEmpty(target) {
     const area = target.closest('[data-region]')
     const region = area?.dataset.region
+    if (area?.classList.contains('is-empty')) {
+      if (area.dataset.area === 'picture') { select(null); choosePictures({ region }); return true }
+      // The heading and the text of one slide, in areas of their own.
+      if (area.dataset.area === 'title') { startTitle(); return true }
+      if (area.dataset.area === 'text') { closeText(); apply('body', edits.insertBlock(contentOf('body'), null, EMPTY), { edit: true }); return true }
+    }
     const empty = region && docs[slideIndex()]?.[region] && !docOf(region).blocks.length ? region
       : Object.values(docs[slideIndex()] ?? {}).every(({ doc }) => !doc.blocks.length) && docs[slideIndex()]?.body ? 'body' : null
     if (!empty) return false
@@ -982,8 +994,11 @@ export function createCanvas({ post, mount }) {
     if (!slide) return
     const titled = Object.values(slide).some(({ doc }) => doc.blocks.some(block => block.kind === 'heading' && block.depth === 1))
     if (titled) return insert(`## ${EMPTY}`, { edit: true })
+    startTitle()
+  }
+  function startTitle() {
     closeText()
-    const region = slide.body ? 'body' : lastRegion()
+    const region = docs[slideIndex()].body ? 'body' : lastRegion()
     apply(region, edits.insertFirst(contentOf(region), `# ${EMPTY}`), { edit: true })
   }
 

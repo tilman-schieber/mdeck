@@ -170,6 +170,35 @@ deck-stage[data-ink-hidden] .slide-ink { display: none; }
    in --ink-soft, which is dark on a light deck. */
 .slide--full-bleed-image .slide-body :is(p, li, blockquote) { color: light-dark(var(--bg), var(--ink)); }
 
+/* ── Layouts made of areas ───────────────────────────────────────────────── */
+/* Each area stands where the layout says (layouts/AreaLayout.jsx), behind the
+   header, footer and footnotes, which keep their places. The text in it is a
+   slide body, so themes style it, without the body's own margins. */
+.slide--areas { isolation: isolate; }
+.slide-areas { flex: 1; min-height: 0; pointer-events: none; }
+.slide--areas > :is(.slide-header, .slide-footer) { pointer-events: none; }
+.slide--areas > :is(.slide-header, .slide-footer) > * { pointer-events: auto; }
+.slide-area { position: absolute; z-index: -1; box-sizing: border-box; display: flex; flex-direction: column; pointer-events: auto; }
+.slide-area:is(.slide-area--picture, .slide-area--image) { overflow: hidden; }
+.slide-area.is-empty { display: none; }
+.slide .slide-areas .slide-area > .slide-body { flex: 0 1 auto; width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; text-align: var(--area-align, inherit); }
+.slide .slide-areas .slide-area > .slide-body > :first-child { margin-top: 0; }
+.slide .slide-areas .slide-area > .slide-body > :last-child { margin-bottom: 0; }
+.slide .slide-areas .slide-area > .slide-body > :is(h1, h2, h3, p, blockquote) { max-width: none; }
+.slide .slide-areas .slide-area > .slide-body .area-words { margin: 0; white-space: pre-line; color: inherit; }
+/* Room for the letters below the line of a tightly set heading, which else count as too much text; takes no place. */
+.slide .slide-areas .slide-area:not(.slide-area--picture) > .slide-body { padding-bottom: 0.4em; margin-bottom: -0.4em; }
+/* On a filled area the accent of bullets, links and emphasis could be the
+   colour behind them; there they take the text's. */
+.slide-area[data-ink="on-accent"] :is(a, em, strong, h1, h2, h3, li, blockquote), .slide-area[data-ink="on-accent"] li::before { --accent: var(--on-accent); }
+.slide-area[data-ink="bg"] :is(a, em, strong, h1, h2, h3, li, blockquote), .slide-area[data-ink="bg"] li::before { --accent: var(--bg); }
+/* A picture fills its area. */
+.slide .slide-areas .slide-area--picture > .slide-body { flex: 1; }
+.slide .slide-areas .slide-area--picture p.pictures:only-child { flex: 1; align-items: stretch; margin: 0; }
+.slide .slide-areas .slide-area--picture p.pictures:only-child > img { flex: 1 1 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: var(--area-fit, cover); }
+.slide .slide-areas .slide-area--picture p.pictures:only-child > .themed-picture--inline > svg { flex: 1 1 0; width: 100%; height: 100%; max-width: none; max-height: none; }
+.slide-area--image > :is(img, .themed-picture) { width: 100%; height: 100%; display: block; }
+
 /* ── Footnotes ───────────────────────────────────────────────────────────── */
 /* FHNW and editorial override padding-top and add font-weight/style in their templates.css */
 .slide-footnotes {

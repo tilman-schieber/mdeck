@@ -71,4 +71,4 @@ mdeck check my-talk.md
 
 If a layout requires a particular area or setting, mdeck tells you when it is missing. The creator of each layout chooses its available settings, so one layout's options may not work in another.
 
-Want a new layout? Describe it to your assistant. The [advanced layout guide](custom-layouts.html) explains the code it writes.
+Want a new layout? [Make it in the editor](editing.html#make-your-own-layouts) by placing its parts on the slide, or describe it to your assistant. The [advanced layout guide](custom-layouts.html) explains the code it writes.

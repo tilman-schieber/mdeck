@@ -280,6 +280,7 @@ export function SlideFrame({ meta = {}, props = {}, deckConfig = {}, index = 0, 
   const title = frame === 'title'
   const image = props.image
   const classes = ['slide', layout && 'slide--' + String(layout).replace(/[^a-zA-Z0-9_-]/g, '-'),
+    manifest.areas && 'slide--areas',
     image && ['title', 'chapter'].includes(layout) && 'has-image',
     layout === 'full-bleed-image' && props.overlay && 'has-overlay'].filter(Boolean).join(' ')
   // A deck in Farsi, Arabic or Hebrew runs from right to left; mdeck's own

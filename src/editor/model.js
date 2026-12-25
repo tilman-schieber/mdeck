@@ -51,13 +51,14 @@ export const missingAreas = (slide, manifest) => areasOf(manifest).filter(name =
 /**
  * Gives a slide the areas its layout declares. The slide's text is shared out
  * among them when it has none yet: the heading stays above, the first part
- * goes into the first area and the rest into the next.
+ * goes into the first area and the rest into the next. A layout made of areas
+ * says itself where the slide's text stands, so there it stays.
  */
 export function addAreas(deck, id, manifest) {
   const slide = findSlide(deck, id)
   const missing = missingAreas(slide, manifest)
   const set = (name, text) => { deck = parseSlides(setRegion(deck, id, name, text)) }
-  if (missing.length > 1 && missing.length === areasOf(manifest).length) {
+  if (missing.length > 1 && missing.length === areasOf(manifest).length && !manifest.areas) {
     const text = regionText(deck, id, 'body')
     const { blocks } = readBlocks(text, { opaque: OPAQUE })
     const parts = blocks.filter(block => block.group === '')
@@ -79,17 +80,49 @@ export function addAreas(deck, id, manifest) {
 
 /** Another layout for a slide, which keeps everything that is on it. */
 export function changeLayout(deck, id, layout, manifest) {
+  if (manifest) deck = movePicture(deck, id, manifest)
   deck = parseSlides(setSlideMeta(deck, id, { layout: layout === 'generic' ? undefined : layout }))
   if (!manifest) return deck.source
-  const slide = findSlide(deck, id)
-  // What stands in an area the new layout does not have goes into the text.
-  const homeless = Object.keys(slide.regions).filter(name => name !== 'body' && !areasOf(manifest).includes(name))
-  if (homeless.length) {
-    const text = ['body', ...homeless].map(name => regionText(deck, id, name).trim()).filter(Boolean).join('\n\n')
-    for (const name of homeless) if (findSlide(deck, id).blocks.some(block => block.type === 'slot' && block.name === name)) deck = parseSlides(removeRegion(deck, id, name))
-    deck = parseSlides(setRegion(deck, id, 'body', text))
+  // What stands in an area the new layout does not have goes into one of its
+  // empty areas of the same kind, else into the text.
+  const homeless = []
+  for (const name of Object.keys(findSlide(deck, id).regions).filter(name => name !== 'body' && !areasOf(manifest).includes(name))) {
+    const text = regionText(deck, id, name).trim()
+    const picture = !!onlyPicture(text)
+    const home = manifest.areas && text && areasOf(manifest).find(other => !!manifest.regions[other].picture === picture && !regionText(deck, id, other).trim())
+    if (home) deck = parseSlides(setRegion(deck, id, home, text))
+    else if (text) homeless.push(text)
+    if (findSlide(deck, id).blocks.some(block => block.type === 'slot' && block.name === name)) deck = parseSlides(removeRegion(deck, id, name))
   }
+  if (homeless.length) deck = parseSlides(setRegion(deck, id, 'body', [regionText(deck, id, 'body').trim(), ...homeless].filter(Boolean).join('\n\n')))
   return missingAreas(findSlide(deck, id), manifest).length ? addAreas(deck, id, manifest) : deck.source
+}
+
+// A text that is one picture and nothing else: { alt, path }.
+const onlyPicture = text => { const [, alt, path] = /^!\[([^\]]*)\]\((<[^>]*>|[^)\s]+)\)(?:\{[^}]*\})?$/.exec(text.trim()) ?? []; return path ? { alt, path: path.replace(/^<|>$/g, '') } : null }
+
+// Some layouts take the slide's picture as a setting, those made of areas have
+// it in an area: it goes from one place to the other.
+function movePicture(deck, id, manifest) {
+  const slide = findSlide(deck, id)
+  const { image: old, alt: oldAlt, ...props } = slide.authoredMeta.props ?? {}
+  const image = old ?? slide.authoredMeta.image, alt = oldAlt ?? slide.authoredMeta.alt ?? ''
+  if (manifest.areas) {
+    const kept = Object.fromEntries(Object.entries(props).filter(([name]) => Object.hasOwn(manifest.properties, name)))
+    const legacy = Object.fromEntries(['image', 'alt', 'fit', 'position', 'overlay'].filter(name => Object.hasOwn(slide.authoredMeta, name)).map(name => [name, undefined]))
+    if (slide.authoredMeta.props || Object.keys(legacy).length) deck = parseSlides(setSlideMeta(deck, id, { ...legacy, props: Object.keys(kept).length ? kept : undefined }))
+    if (!image) return deck
+    const home = areasOf(manifest).find(name => manifest.regions[name].picture && !regionText(deck, id, name).trim()) ?? 'body'
+    const path = /[\s()]/.test(image) ? `<${image}>` : image
+    return parseSlides(setRegion(deck, id, home, [regionText(deck, id, home).trim(), `![${alt.replace(/[[\]\n]/g, ' ')}](${path})`].filter(Boolean).join('\n\n')))
+  }
+  const target = Object.entries(manifest.properties ?? {}).find(([name, schema]) => isPictureProp(name, schema))?.[0]
+  if (!target || image) return deck
+  const name = Object.keys(slide.regions).find(name => name !== 'body' && !areasOf(manifest).includes(name) && onlyPicture(regionText(deck, id, name)))
+  if (!name) return deck
+  const picture = onlyPicture(regionText(deck, id, name))
+  deck = parseSlides(setSlideMeta(deck, id, { props: { ...(slide.authoredMeta.props ?? {}), [target]: picture.path, ...(picture.alt && manifest.properties.alt ? { alt: picture.alt } : {}) } }))
+  return parseSlides(removeRegion(deck, id, name))
 }
 
 /** The Markdown at a selected thing's place replaced (canvas/canvas.js says where); null when it is not there any more. */
@@ -146,7 +179,11 @@ export function placePictures(deck, id, paths, manifest, { prop = null, region =
   let source = deck.source, rest = paths
   if (!region) {
     const target = prop ?? Object.entries(manifest?.properties ?? {}).find(([name, schema]) => isPictureProp(name, schema))?.[0]
-    if (target) { source = setSlideProp(deck, id, target, paths[0]); rest = paths.slice(1) }
+    // … or in the first of its picture areas that is still empty.
+    const area = target ? null : areasOf(manifest).find(name => manifest.regions[name].picture && !regionText(deck, id, name).trim())
+    if (target) source = setSlideProp(deck, id, target, paths[0])
+    else if (area) source = setRegion(deck, id, area, `![](${paths[0]})`)
+    if (target || area) rest = paths.slice(1)
   }
   if (!rest.length) return source
   const next = source === deck.source ? deck : parseSlides(source)

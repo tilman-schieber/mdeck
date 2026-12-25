@@ -6,6 +6,7 @@ import { resolve, relative, isAbsolute, sep } from 'node:path'
 import { parse as parseToml, TomlError } from 'smol-toml'
 import { TOKEN_NAME_RE, COLOR_ROLES, COLOR_FALLBACKS, APPEARANCES } from './tokens.js'
 import { propertyErrors } from '../layouts/layoutProps.js'
+import { validateAreas, regionsOf } from '../layouts/areas.js'
 import { paramSettingProblems, paramSettings } from './params.js'
 
 export const SCHEMA_VERSION = 1
@@ -22,7 +23,7 @@ const SHARED_KEYS = ['schema', 'kind', 'id', 'title', 'description']
 // who made it, its licence, a web page and the oldest mdeck it works with.
 const PACKAGE_KEYS = ['version', 'author', 'license', 'homepage', 'mdeck']
 const KEYS = {
-  layout: [...SHARED_KEYS, 'frame', 'files', 'regions', 'properties'],
+  layout: [...SHARED_KEYS, 'frame', 'files', 'regions', 'properties', 'areas'],
   theme: [...SHARED_KEYS, ...PACKAGE_KEYS, 'palette', 'palettes', 'appearance', 'fonts', 'files', 'tokens', 'params', 'guide'],
   palette: [...SHARED_KEYS, ...PACKAGE_KEYS, 'theme', 'light', 'dark'],
   dataview: [...SHARED_KEYS, 'files', 'properties', 'needs', 'steps', 'size'],
@@ -76,7 +77,8 @@ export function validateManifest(raw, { file, dir, folderName, fileExists = exis
   if (typeof raw.title !== 'string' || !raw.title.trim()) fail('title is required', 'title')
   if (raw.description != null && typeof raw.description !== 'string') fail('description must be text', 'description')
 
-  const files = resolveFiles(raw.files, kind, { dir, fail, fileExists })
+  // A layout made of areas is all in its manifest.
+  const files = kind === 'layout' && raw.areas !== undefined ? { layout: null, styles: [], starter: null } : resolveFiles(raw.files, kind, { dir, fail, fileExists })
   const shared = { id: raw.id, title: raw.title.trim(), description: raw.description?.trim() || '' }
   const manifest = kind === 'layout' ? validateLayout(raw, shared, fail)
     : kind === 'theme' ? validateTheme(raw, shared, fail)
@@ -123,7 +125,7 @@ function resolveFiles(section, kind, { dir, fail, fileExists }) {
       const fallback = FILE_DEFAULTS[kind]?.[key]
       const abs = fallback ? resolve(dir ?? '.', fallback) : null
       if (abs && fileExists(abs)) files[key] = key === 'styles' ? [abs] : abs
-      else if (kind === 'layout' && key === 'layout') fail(`layout.jsx is missing; add it or point files.layout at the layout file`, path)
+      else if (kind === 'layout' && key === 'layout') fail(`layout.jsx is missing; add it, point files.layout at the layout file, or say where the parts of the slide are with [[areas]]`, path)
       else if (kind === 'dataview' && key === 'view') fail(`view.jsx is missing; add it or point files.view at the file that draws the data`, path)
       else files[key] = key === 'styles' ? [] : null
     } else if (key === 'styles') {
@@ -137,6 +139,11 @@ function resolveFiles(section, kind, { dir, fail, fileExists }) {
 
 function validateLayout(raw, shared, fail) {
   if (raw.frame != null && !FRAMES.includes(raw.frame)) fail(`frame must be one of: ${FRAMES.join(', ')}`, 'frame')
+  if (raw.areas !== undefined) {
+    for (const key of ['files', 'regions', 'properties']) if (raw[key] !== undefined) fail('a layout with [[areas]] has no other settings than its areas and frame', key)
+    const areas = validateAreas(raw.areas, fail)
+    return { ...shared, frame: raw.frame ?? 'standard', regions: regionsOf(areas), properties: {}, areas }
+  }
   if (!isPlainObject(raw.regions) || !Object.hasOwn(raw.regions, 'body')) fail('regions must include a [regions.body] table', 'regions')
   const regions = {}
   for (const [name, region] of Object.entries(raw.regions)) {

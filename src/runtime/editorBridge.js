@@ -3,7 +3,7 @@
 // parses, reloads the theme only when deck settings changed, mounts, and
 // reports diagnostics back. Nothing here throws on a broken deck.
 
-export function createEditorBridge({ parse, validate = () => [], loadTheme, setExtensionOverrides = () => {}, setCalloutLabels = () => {}, applyOverrides = config => config, mount, post = () => {}, fallbackTheme = 'neue' }) {
+export function createEditorBridge({ parse, validate = () => [], loadTheme, setExtensionOverrides = () => {}, setLayoutOverrides = () => {}, setCalloutLabels = () => {}, applyOverrides = config => config, mount, post = () => {}, fallbackTheme = 'neue' }) {
   let appliedConfig = null
   let themeConfig = null
   let current = { deck: null, deckConfig: null }
@@ -11,14 +11,16 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
   let pending = null
 
   // `config` merges over the deck's own settings (e.g. to preview a palette);
-  // `overrides` carries unsaved theme and palette manifests.
-  async function run(source, { selection = null, config = null, overrides = null, rev } = {}) {
+  // `overrides` carries unsaved theme and palette manifests, and those of
+  // layouts made of areas, which need no new theme.
+  async function run(source, { selection = null, config = null, overrides: given = null, rev } = {}) {
+    const { layouts = null, ...overrides } = given ?? {}
     const deck = parse(source)
     const runtime = []
     const requested = applyOverrides({ ...deck.deckConfig, ...(config ?? {}) })
     const key = JSON.stringify({ requested, overrides })
     if (key !== appliedConfig) {
-      setExtensionOverrides(overrides ?? {})
+      setExtensionOverrides(overrides)
       setCalloutLabels(requested)
       let config = requested
       try {
@@ -31,6 +33,7 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
       appliedConfig = key
       themeConfig = config
     }
+    setLayoutOverrides(layouts)
     let error = null
     try { mount({ deck, deckConfig: themeConfig, selection, rev }) } catch (caught) { error = caught?.message ?? String(caught) }
     current = { deck, deckConfig: themeConfig }

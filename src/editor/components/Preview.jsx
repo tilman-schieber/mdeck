@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { Icon } from '../../components/Icon.jsx'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 const PREVIEW_URL = './?editor=1&embedded=1'
 const CANVAS_URL = `${PREVIEW_URL}&canvas=1`
@@ -42,7 +42,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
 
   // Coalesce bursts of keystrokes into one push per tick. A timer rather than
   // requestAnimationFrame, which stalls in background tabs.
-  const overridesKey = JSON.stringify({ config, overrides })
+  const overridesKey = useMemo(() => JSON.stringify({ config, overrides }), [config, overrides])
   useEffect(() => {
     if (!ready) return
     const id = setTimeout(() => post({ deckSource: { source, selection, config, overrides, rev: canvasRev } }), 0)

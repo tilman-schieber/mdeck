@@ -163,6 +163,10 @@ type = "number"
 minimum = 0.01
 ```
 
+A layout can also be nothing but a list of `[[areas]]` with their places, in
+place of `files`, `regions` and `properties`: see [layouts made of
+areas](layouts.md#layouts-made-of-areas). It holds no code.
+
 The layout file is Preact JSX that imports from `mdeck/layout`. See
 [layouts](layouts.md) for the renderer contract. Layout code runs as part
 of the deck: it is trusted code, not sandboxed data.
@@ -239,7 +243,7 @@ design page for themes and palettes: forms with a live preview on a sample
 deck that has every built-in layout, or on the deck itself. `mdeck design
 <folder>` does the same without a deck and writes to `<folder>/extensions/`.
 Built-in extensions cannot be changed; copy one under a new id to change it.
-New themes always start as a copy. Layouts are not edited there. The page
+New themes always start as a copy. Layouts are made in the editor (`mdeck edit`). The page
 writes the same files described above.
 
 ## Installed themes and palettes
