@@ -49,8 +49,10 @@ async function chrome() {
     const screenshot = page.screenshot
     return Object.assign(page, {
       async click(element) {
+        // A frame of its own process hears of a click only in the tab in front.
+        await page.send('Page.bringToFront')
         const [x, y] = await page.evaluate(`(() => { const r = ${element}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`)
-        for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 })
+        for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }) })
       },
       pressRight: () => page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }),
       reload: () => page.send('Page.reload'),
@@ -205,7 +207,11 @@ try {
   await shows('drawing', "slide.querySelector('rect[id^=themed]')")
   await shows('widget', partSays('Clicks: 4 times', 'outline: 3px solid rgb(1, 2, 3)'))
   assert.equal(await deck.evaluate(`${active}.querySelector('.isolated-part iframe').contentDocument`), null, 'the code of a deck has a page without this one\'s storage')
-  await deck.click(`${active}.querySelector('.isolated-part iframe')`)
+  // Chrome passes a click on to a new frame only some moments after it was drawn.
+  for (let tries = 0; tries < 20; tries++) {
+    await deck.click(`${active}.querySelector('.isolated-part iframe')`)
+    if (await deck.waitFor(`(async () => { const slide = ${active}; return !await ${partSays('Clicks: 4 times')} })()`, { attempts: 10, interval: 50 })) break
+  }
   await shows('widget', partSays('Clicks: 5 times'))
   assert.equal(await deck.evaluate("new Promise(done => document.head.append(Object.assign(document.createElement('script'), { src: 'lib/words.js', onload: () => done('ran'), onerror: () => done('refused') })))"), 'refused', 'a file of the deck is no script of this site')
   await shows('layout', "slide.querySelector('.own-banner')?.textContent.includes('Own layout')")

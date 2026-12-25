@@ -75,7 +75,7 @@ export default function Counter({ label }) {
   return <><button class="counter" onClick={() => setCount(n => n + 1)}>{label}: {words(count)}</button></>
 }
 `,
-  'components/counter.css': '.counter { outline: 3px solid rgb(1, 2, 3); }\n',
+  'components/counter.css': '.counter { width: 100%; outline: 3px solid rgb(1, 2, 3); }\n',
   'lib/words.js': 'export const words = n => `${n} times`\n',
   'lib/settings.json': '{ "start": 4 }\n',
   'extensions/banner/extension.toml': 'schema = 1\nkind = "layout"\nid = "banner"\ntitle = "Banner"\n[files]\nlayout = "layout.jsx"\n[regions.body]\ndescription = "Text"\n',
