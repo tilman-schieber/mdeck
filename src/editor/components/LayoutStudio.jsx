@@ -25,20 +25,20 @@ function startWith({ open, manifests, deck, slide, margins }) {
   const own = Object.values(manifests.layouts).filter(manifest => manifest.source === 'local' && manifest.areas).map(layouts.draftOf)
   const state = { drafts: Object.fromEntries(own.map(draft => [draft.id, draft])), take: {}, current: null }
   if (open && state.drafts[open]) return { ...state, current: open }
-  return withNew(state, manifests.layouts[open] ?? null, { manifests, deck, slide: open ? slide : null, margins })
+  return withNew(state, manifests.layouts[open] ?? null, { manifests, deck, slide, on: open ? 'slide' : 'new', margins })
 }
 const titlesOf = (state, manifests) => new Set([...Object.values(manifests.layouts), ...Object.values(state.drafts)].map(item => item.title))
-function withNew(state, from, { manifests, deck, slide, margins }) {
+function withNew(state, from, { manifests, deck, slide, on = 'new', margins }) {
   const titles = titlesOf(state, manifests)
   const base = from && from.id !== 'blank' ? `My ${from.title.toLowerCase()}` : 'My layout'
   let title = base, n = 2
   while (titles.has(title)) title = `${base} ${n++}`
   const draft = layouts.draftFrom(from, { margins, title, taken: new Set([...Object.keys(manifests.layouts), ...Object.keys(manifests.themes), ...Object.keys(manifests.palettes), ...Object.keys(state.drafts)]) })
-  const take = { from: from?.id ?? null, title: from?.title ?? null, count: from ? layouts.usesOf(deck, from.id) : 0, slide, on: slide != null ? 'slide' : 'none' }
+  const take = { from: from?.id ?? null, title: from?.title ?? null, count: from ? layouts.usesOf(deck, from.id) : 0, slide, on: on === 'slide' && !deck.slides[slide] ? 'new' : on }
   return { drafts: { ...state.drafts, [draft.id]: draft }, take: { ...state.take, [draft.id]: take }, current: draft.id }
 }
 
-/** `onDone({ registry, apply })`: what was saved, and the change to the deck (deck → source). */
+/** `onDone({ registry, apply })`: what was saved, and the change to the deck (deck → source, or { source, index } to go to a slide). */
 export function LayoutStudio({ open, deck, manifests, selectedIndex, onDone, onClose }) {
   const { theme: themeId = 'neue' } = deck.deckConfig
   const theme = manifests.themes[themeId]
@@ -154,10 +154,13 @@ export function LayoutStudio({ open, deck, manifests, selectedIndex, onDone, onC
         const next = (...args) => { source = layouts.changeLayouts(source === deck.source ? deck : parseSlides(source), ...args) }
         for (const { id, manifest, take } of saved) {
           if (!take) next(id, id, manifest)
-          else if (take.from && take.on !== 'none') next(take.from, id, manifest, { only: take.on === 'slide' ? take.slide : null })
         }
+        // Those for a new slide last, so that the numbers of the others still count.
+        const made = saved.filter(item => item.take).sort((a, b) => (a.take.on === 'new') - (b.take.on === 'new'))
+        for (const { manifest, take } of made) source = layouts.takeLayout(parseSlides(source), take, manifest)
         for (const id of removed) next(id, 'generic', manifests.layouts.generic)
-        return source
+        // The new slide is the one to go on with.
+        return made.some(item => item.take.on === 'new') ? { source, index: Math.min(selectedIndex + 1, parseSlides(source).slides.length - 1) } : source
       }
       touched.current = false
       onDone({ registry, apply, layouts: [...saved.map(item => item.id), ...removed] })
@@ -236,7 +239,7 @@ export function LayoutStudio({ open, deck, manifests, selectedIndex, onDone, onC
       <aside class="editor-panel" aria-label="Settings">
         {area ? <AreaForm key={`${draft.id}:${selected}`} area={area} index={selected} count={draft.areas.length} colors={colors} onChange={editArea} onRemove={removeArea}
           onCopy={() => setAreas(layouts.copyArea(draft.areas, selected))} onMove={to => setAreas(layouts.moveArea(draft.areas, selected, to))} />
-          : draft && <LayoutForm key={draft.id} draft={draft} uses={usesNow(draft.id)} areas={draft.areas} take={state.take[draft.id] ?? null} onChange={setDraft}
+          : draft && <LayoutForm key={draft.id} draft={draft} uses={usesNow(draft.id)} areas={draft.areas} take={state.take[draft.id] ?? null} hasSlide={!!slide} onChange={setDraft}
             onTake={on => change({ ...now.current, take: { ...now.current.take, [draft.id]: { ...now.current.take[draft.id], on } } })}
             onSelect={setSelected} onMove={(from, to) => setDraft({ areas: layouts.moveArea(draft.areas, from, to).areas })}
             onRemove={() => { const { [draft.id]: gone, ...drafts } = now.current.drafts; change({ ...now.current, drafts, current: Object.keys(drafts)[0] ?? null }) }} />}

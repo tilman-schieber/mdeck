@@ -309,6 +309,16 @@ try {
   await file(/# Fresh\n\nTo the right\n/)
   assert.doesNotMatch(source(), /two-uneven-sides/)
 
+  // A new layout by its own name, which comes with a slide to fill.
+  await click(button('Add'))
+  await click(button('New layout'))
+  await enter('Name of the layout', 'Größe')
+  await click(button('Done'))
+  await file(/layout: grosse\n:::/)
+  await click(emptyArea('Title'))
+  await page.type('Measured')
+  await file(/layout: grosse\n:::\n+# Measured/)
+
   // What was not touched is as it was.
   assert.ok(source().startsWith('---\ntheme: neue\n---\n\n---\n:::meta\nlayout: title\n:::\n# The garden in spring\n\n---\n'))
   console.log(`Editing on the slide works in ${browser.name}.`)

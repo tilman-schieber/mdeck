@@ -2,6 +2,7 @@
 // { id, title, description, frame, areas }, written as extension.toml.
 import { stringify } from 'smol-toml'
 import { isNamed, labelOf, regionsOf, settingFits, areaStarter } from '../layouts/areas.js'
+import { insertSlide } from '../core/editDeck.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { changeLayout } from './model.js'
 
@@ -124,7 +125,7 @@ export function presetAreas(id, { x, y }) {
 }
 const FRAMES = { title: 'title', chapter: 'chapter', 'full-bleed-image': 'none' }
 
-const slug = title => (title.normalize('NFKD').toLowerCase().replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '') || 'layout').slice(0, 40).replace(/-+$/, '')
+const slug = title => (title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '') || 'layout').slice(0, 40).replace(/-+$/, '')
 /** An id for a new extension that no other has: the title in small letters. */
 export function freeId(title, taken) {
   const base = slug(title)
@@ -153,14 +154,21 @@ export function draftManifest(draft) {
 
 export const usesOf = (deck, id) => deck.slides.filter(slide => (slide.meta.layout ?? 'generic') === id).length
 /** Every slide of the layouts `from` with the layout `to`, keeping what is on it. */
-export function changeLayouts(deck, from, to, manifest, { only = null } = {}) {
+export function changeLayouts(deck, from, to, manifest) {
   let source = deck.source
   for (let index = 0; index < deck.slides.length; index++) {
     const now = source === deck.source ? deck : parseSlides(source)
     const slide = now.slides[index]
-    if (!slide || slide.include || (only != null && index !== only) || (slide.meta.layout ?? 'generic') !== from) continue
+    if (!slide || slide.include || (slide.meta.layout ?? 'generic') !== from) continue
     source = changeLayout(now, slide.id, to, manifest)
   }
   return source
+}
+/** What a new layout is for: `take.on` one slide, all with the layout it came from, a new slide after that one, or none. */
+export function takeLayout(deck, { on, slide, from }, manifest) {
+  if (on === 'all') return changeLayouts(deck, from, manifest.id, manifest)
+  if (on === 'slide' && deck.slides[slide]) return changeLayout(deck, deck.slides[slide].id, manifest.id, manifest)
+  if (on === 'new') return insertSlide(deck, deck.slides.length ? Math.min(slide + 1, deck.slides.length) : 0, areaStarter(manifest, { empty: true })).source
+  return deck.source
 }
 export { labelOf }
