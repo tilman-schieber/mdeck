@@ -11,7 +11,7 @@ Without a file name, in a folder without a `slides.md`, it opens the start page,
 This opens a page on your own computer:
 
 - **The slide** takes most of the window and looks as your audience will see it. Click a text and type; click anything else to change it. Your **notes** are below it.
-- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a poll, and everything else under **More**. On the right are **Design**, for how the talk looks, and **Present**. The menu on the left has **About this talk**, the keyboard shortcuts and these guides.
+- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a poll, and everything else under **More**. On the right are **Design**, for how the talk looks, **Ask AI**, and **Present**. The menu on the left has **About this talk**, the keyboard shortcuts and these guides.
 - **Your slides** are on the left, each as a picture.
 - **Settings** open on the right for whatever you work on: the slide and its layout, or the thing you selected on it. Close them to see the slide larger; the button beside **Design** brings them back.
 
@@ -47,6 +47,37 @@ Next steps
 ```
 
 An outline or a list copied from Word works too, and so does Markdown, where headings start the slides. A first line of its own is the talk's title. The form lists the slides before you add them, and one undo takes them all away again. mdeck keeps your words as they are; it does not shorten or add anything.
+
+## Ask an AI
+
+Press **Ask AI** at the top right and say what you want: “two slides on how a vaccine works, for pupils of 14”, “make this shorter”, “explain the second point with a chart”. Four buttons do the most common things:
+
+- **Fix spelling** corrects spelling, grammar and punctuation, one word at a time, and leaves your wording alone.
+- **Other layouts** shows the slide in up to three other arrangements. One of them may be a new layout, which is then yours to use and change.
+- **New slides** writes slides from your description, with notes on what to say.
+- **Interactive part** makes something to try out, such as a curve with a slider. It moves on the audience's screen when you move it.
+
+Below the box you choose whether it is about this slide, the slides you selected, or the whole talk.
+
+**Nothing changes until you accept it.** Each change appears on the slide as it would look, with new words marked; **Before** and **After** switch between the two. **Accept** or **Reject** it there or in the list on the right, or use **Accept all**, which one undo takes back. **Change it…** asks for another version, such as “friendlier”. The list on the left marks the slides with changes and shows where new ones would go. You can go on editing meanwhile: a change to a slide you have since changed yourself can no longer be accepted.
+
+An AI can be wrong, and it does not know your subject as you do. Check facts and numbers on new slides.
+
+### Connect a service
+
+The first time, choose the service that does the work:
+
+- **Anthropic**, **OpenAI** or **OpenRouter**: paste an API key, which you get on their website. You pay them for what you use. A Claude or ChatGPT subscription does not include a key.
+- **Ollama** or **LM Studio**: the AI runs on your own computer and your slides stay there. How good the result is depends on the model; small ones write weaker slides.
+- **Another service** that speaks OpenAI's format: enter its address and key.
+
+mdeck picks the model: a quick one for small corrections, a strong one for everything else. The list below the box shows which, and you can choose another. mdeck tries a model it does not know yet with one short question first.
+
+The service gets the text of the slides you chose and the headings of the others, and your notes only if you tick the box. Your key is in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read, never in your talk.
+
+An interactive part is a small program. Until you accept it, it runs closed off from your files and the network, and **Its program code** shows what it does. Once accepted it is a file in the deck's `components` folder and runs like any [component](components.html).
+
+If you already work with an assistant such as Claude Code, you need none of this: it [edits the same file](claude-skill.html).
 
 ## Write on the slide
 
