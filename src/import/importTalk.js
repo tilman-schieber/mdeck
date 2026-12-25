@@ -26,19 +26,28 @@ export async function importTalk(folder, { name, data, trusted = false }) {
 
 const refuse = message => { throw Object.assign(new Error(message), { status: 400 }) }
 
-function unpackDeck(folder, { name, data, trusted }) {
+// What is in a .mdeck file or a zip with a deck: `deck` as deckFrom gives it,
+// `all` its files and `rest` those beside its folder `root`, as [path, bytes],
+// and whether it brings program `code` of its own.
+export function unpacked(name, data) {
   let files
   try { files = readZip(data) } catch (error) { refuse(error.message) }
   const found = slideFiles(files, name)
   if (!found.length) refuse('There is no slides file (.md) in it')
   if (found.length > 1) refuse(`It holds several decks (${found.join(', ')}). Unpack it and open the one you want.`)
   const deck = deckFrom(files, found[0], { name })
-  const code = Object.keys(deck.files).some(path => /\.[cm]?[jt]sx?$/i.test(path))
-  if (code && !trusted) return { code: true }
-  // Names other systems allow and Windows does not.
-  const dir = freeFolder(folder, deck.folder.replace(/[<>:"|?*\x00-\x1f]|[. ]+$/g, '') || 'talk')
-  const file = resolve(dir, deck.file)
-  const all = [[deck.file, files[found[0]]], ...Object.entries(deck.files)].map(([path, bytes]) => [resolve(dir, path), bytes])
+  const root = found[0].slice(0, -deck.file.length)
+  return {
+    deck, root,
+    all: [[deck.file, files[found[0]]], ...Object.entries(deck.files)],
+    rest: Object.entries(files).filter(([path]) => !path.startsWith(root)),
+    code: Object.keys(deck.files).some(path => /\.[cm]?[jt]sx?$/i.test(path)),
+  }
+}
+
+// Writes [path, bytes] pairs into the new folder `dir`: all of them, or none.
+export function writeFiles(dir, files) {
+  const all = files.map(([path, bytes]) => [resolve(dir, path), bytes])
   if (all.some(([path]) => !path.startsWith(dir + sep))) refuse('It holds files with names that lead out of its folder')
   try {
     for (const [path, bytes] of all) {
@@ -46,5 +55,13 @@ function unpackDeck(folder, { name, data, trusted }) {
       writeFileSync(path, bytes, { flag: 'wx' })
     }
   } catch (error) { rmSync(dir, { recursive: true, force: true }); throw error }
-  return { file, slides: parseSlides(deck.source).slides.length, left: deck.outside ? ['The slides name files outside their folder, which are not in this file.'] : [], ...(code && { code }) }
+}
+
+function unpackDeck(folder, { name, data, trusted }) {
+  const { deck, all, code } = unpacked(name, data)
+  if (code && !trusted) return { code: true }
+  // Names other systems allow and Windows does not.
+  const dir = freeFolder(folder, deck.folder.replace(/[<>:"|?*\x00-\x1f]|[. ]+$/g, '') || 'talk')
+  writeFiles(dir, all)
+  return { file: resolve(dir, deck.file), slides: parseSlides(deck.source).slides.length, left: deck.outside ? ['The slides name files outside their folder, which are not in this file.'] : [], ...(code && { code }) }
 }

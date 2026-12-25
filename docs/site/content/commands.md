@@ -1,6 +1,6 @@
 # Command guide
 
-Type these commands in a terminal. Replace `my-talk.md` with your own slide filename; in a folder that has a `slides.md` you can leave it out. If a folder or filename contains spaces, put the path in quotation marks.
+Type these commands in a terminal. Replace `my-talk.md` with your own slide filename; in a folder that has a `slides.md` you can leave it out. A `.mdeck` file works in its place ([details](sharing.html#work-on-a-mdeck-file-directly)). If a folder or filename contains spaces, put the path in quotation marks.
 
 For how the commands, the views and the servers fit together, see [Views, commands and servers](views.html).
 
