@@ -23,8 +23,10 @@ export const hasPanel = picked => !!picked && (picked.pictures || picked.kind ==
 // The form for the thing selected on the slide. `picked` is what the canvas
 // says about it; `write(text, group)` puts other Markdown in its place.
 export function ObjectPanel({ picked, write, registry, pickFile, bibliography }) {
-  const { text } = picked
-  const props = { text, write, registry, pickFile, bibliography }
+  const isCode = picked.kind === 'code'
+  const text = isCode ? objects.plainCode(picked.text, picked) : picked.text
+  const put = isCode ? (next, group) => write(objects.placeCode(next, picked.prefix), group) : write
+  const props = { text, write: put, registry, pickFile, bibliography }
   const Form = picked.pictures ? PicturesForm : picked.kind === 'component' ? FORMS[picked.name] ?? TagForm : { code: CodeForm, blockKatex: FormulaForm, callout: BoxForm, columns: ColumnsForm }[picked.kind]
   return <section class="object-panel" aria-label={titleOf(picked)}>
     <p class="section-title">{titleOf(picked)}</p>

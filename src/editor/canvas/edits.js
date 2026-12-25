@@ -97,9 +97,13 @@ export function splitBlock(content, doc, leaf, before, after) {
   if (!block || !['heading', 'paragraph', 'item'].includes(block.kind) || leaf.kind === 'pictures') return null
   if (block.kind === 'item') {
     if (!before && !after) return outdentItem(content, doc, block) ?? setKind(content, doc, { ...leaf, text: EMPTY }, 'p')
-    const lead = `\n${block.loose ? '\n' : ''}${' '.repeat(block.indent)}${nextMarker(block.marker)}${block.task ? '[ ] ' : ''}`
+    const marker = nextMarker(block.marker)
+    const lead = `\n${block.loose ? '\n' : ''}${' '.repeat(block.indent)}${marker}${block.task ? '[ ] ' : ''}`
+    // What is under the item goes on under the new one, whose number may be longer.
+    const [line, ...under] = lines(content.slice(leaf.end, block.end))
+    const below = [line, ...(under.length ? [indentBy(under.join('\n'), marker.length - block.marker.length)] : [])].join('\n')
     const head = content.slice(0, leaf.start) + (before || EMPTY) + lead
-    return { content: head + (after || EMPTY) + content.slice(leaf.end), at: before ? head.length : leaf.start, caret: 0 }
+    return { content: head + (after || EMPTY) + below + content.slice(block.end), at: before ? head.length : leaf.start, caret: 0 }
   }
   if (!before && !after) return null
   // At the start of a text, the new paragraph is above it.
@@ -174,22 +178,89 @@ function lastItemAbove(doc, block, kind) {
   return doc.blocks.filter(other => other.kind === 'item' && other.parent == null && other.start >= above.start && other.end <= above.end).at(-1)
 }
 
-/** Tab: the item goes under the one before it. */
+// An item's lines with another indentation and marker; what is under it moves along.
+function remark(content, item, indent, marker) {
+  const [first, ...rest] = lines(content.slice(item.start, item.end))
+  const by = indent + marker.length - item.indent - item.marker.length
+  const own = ' '.repeat(indent) + marker + first.slice(item.indent + item.marker.length)
+  return rest.length ? `${own}\n${indentBy(rest.join('\n'), by)}` : own
+}
+const numbered = (marker, number) => marker.replace(/\d+/, number)
+const numberOf = marker => Number(/\d+/.exec(marker)?.[0])
+const childrenOf = (doc, block) => doc.blocks.filter(other => other.kind === 'item' && other.parent === block.index)
+
+/** Tab: the item goes under the one before it, on in the list that is there. */
 export function indentItem(content, doc, block) {
   if (block.kind !== 'item') return null
   const before = siblings(doc, block).filter(other => other.start < block.start).at(-1)
   if (!before) return null
-  const by = before.marker.length + before.indent - block.indent
-  return { content: content.slice(0, block.start) + indentBy(content.slice(block.start, block.end), by) + content.slice(block.end), at: block.start + block.indent + by + block.marker.length }
+  const last = childrenOf(doc, before).at(-1)
+  const indent = last ? last.indent : before.indent + before.marker.length
+  // Right below a text, Markdown takes only a list that starts at 1 for one.
+  const marker = last ? nextMarker(last.marker) : numbered(block.marker, 1)
+  return { content: content.slice(0, block.start) + remark(content, block, indent, marker) + content.slice(block.end), at: block.start + indent + marker.length }
 }
 
-/** Shift+Tab: the item goes back to its parent's level. */
+/** Shift+Tab: the item goes on in its parent's list. */
 export function outdentItem(content, doc, block) {
   if (block.kind !== 'item' || block.parent == null) return null
   const parent = doc.blocks[block.parent]
-  const by = parent.indent - block.indent
+  const marker = nextMarker(parent.marker)
+  let out = content.slice(0, block.start) + remark(content, block, parent.indent, marker), last = block.end
   // The items after it become its own, as in other editors.
-  return { content: content.slice(0, block.start) + indentBy(content.slice(block.start, block.end), by) + content.slice(block.end), at: block.start + block.indent + by + block.marker.length }
+  const inside = parent.indent + marker.length
+  // Below a text or another kind of list, only one that starts at 1 is a list.
+  let first = childrenOf(doc, block).at(-1)?.ordered !== block.ordered
+  for (const item of siblings(doc, block).filter(other => other.start > block.start)) {
+    out += content.slice(last, item.start) + remark(content, item, inside, first ? numbered(item.marker, 1) : item.marker)
+    first = false
+    last = item.end
+  }
+  return { content: out + content.slice(last), at: block.start + inside }
+}
+
+/**
+ * The numbers of the list around `at` in order again after a change. `before`
+ * is what readBlocks said about the text before it: a list goes on from the
+ * number it had at first. One with the same number everywhere keeps it.
+ */
+export function renumber({ content, at, ...rest }, read, before) {
+  const top = doc => doc.blocks.filter(block => block.kind === 'list')
+  const itemsIn = (doc, list) => doc.blocks.filter(block => block.kind === 'item' && block.start >= list.start && block.end <= list.end)
+  let doc = read(content)
+  const place = top(doc).find(list => list.start <= at && at <= list.end)?.start
+  const listNow = () => top(doc).find(list => list.start === place)
+  if (!listNow()) return { content, at, ...rest }
+  const old = top(before).find(list => list.start === place)
+  const was = old?.ordered ? numberOf(itemsIn(before, old)[0]?.marker ?? '') : NaN
+  const count = new Set(itemsIn(doc, listNow()).map(item => item.group)).size
+  for (let i = 0; i < count; i++) {
+    const list = listNow()
+    const group = list && [...new Set(itemsIn(doc, list).map(item => item.group))][i]
+    const items = doc.blocks.filter(block => block.kind === 'item' && block.group === group)
+    if (!items[0]?.ordered) continue
+    const numbers = items.map(item => numberOf(item.marker))
+    if (items.length > 2 && new Set(numbers).size === 1) continue
+    const start = items[0].parent == null && !Number.isNaN(was) ? was : numbers[0]
+    if (numbers.every((number, n) => number === start + n)) continue
+    let out = '', last = 0, moved = at
+    items.forEach((item, n) => {
+      const marker = numbered(item.marker, start + n)
+      const own = remark(content, item, item.indent, marker)
+      if (at >= item.end) moved += own.length - (item.end - item.start)
+      else if (at > item.start) {
+        // Each line up to the place has moved by as much as the marker grew.
+        const grown = marker.length - item.marker.length
+        moved += grown * lines(content.slice(item.start, at)).filter((line, i) => !i || line.trim()).length
+      }
+      out += content.slice(last, item.start) + own
+      last = item.end
+    })
+    content = out + content.slice(last)
+    at = Math.max(0, moved)
+    doc = read(content)
+  }
+  return { content, at, ...rest }
 }
 
 /** New Markdown after a block, or at the end. */

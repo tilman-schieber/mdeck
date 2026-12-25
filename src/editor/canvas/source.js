@@ -2,6 +2,7 @@
 // item, a poll …) and the texts in them that can be edited on the slide.
 import { marked } from 'marked'
 import { scanTags } from '../../core/tags.js'
+import { placeCode, plainCode } from '../objects.js'
 
 // Stands in the Markdown for a text that is still empty, which Markdown has no
 // way to write. It never reaches the deck file.
@@ -171,7 +172,11 @@ export function readBlocks(source, { opaque = new Set() } = {}) {
           from = found + inner.length
           walk(children, inner, [{ at: 0, from: absolute(map, at + found) }], { group: childGroup, owner: owner && entry })
         }
-      } else if (token.type === 'code') block('code', { fenced: /^ {0,3}(?:`{3,}|~{3,})/.test(token.raw) })
+      } else if (token.type === 'code') {
+        // Inside a list item or a quotation it can be edited, but not moved.
+        const more = { fenced: /^ {0,3}(?:`{3,}|~{3,})/.test(token.raw), prefix: source.slice(lineStart(source, start), start).replace(/[^\s>]/g, ' ') }
+        addBlock('code', start, end, owner ? `${group}/${groups++}` : group, owner ? { ...more, within: true } : more)
+      }
       else block(token.type)
     }
   }
@@ -192,12 +197,16 @@ export function withMarks(source, { blocks, leaves }, region) {
   }
   for (const block of blocks) {
     if (block.kind === 'component') inserts.push([block.tagEnd, ` data-mdeck-i="${region}:${block.index}"`])
-    if (block.kind === 'code' && block.fenced) {
+    // Indented code has no place for a mark: it is drawn as fenced code.
+    if (block.kind === 'code' && !block.fenced) {
+      const fenced = plainCode(source.slice(block.start, block.end), block).replace('\n', `text mdeck-mark=${region}:${block.index}\n`)
+      inserts.push([block.start, placeCode(fenced, block.prefix), block.end])
+    } else if (block.kind === 'code') {
       const info = /^[ \t]*(?:`+|~+)([^\n]*)/.exec(source.slice(block.start))
       inserts.push([block.start + info[0].length, `${info[1].trim() ? '' : 'text'} mdeck-mark=${region}:${block.index}`])
     }
   }
   let out = '', last = 0
-  for (const [at, text] of inserts.sort((a, b) => a[0] - b[0])) { out += source.slice(last, at) + text; last = at }
+  for (const [at, text, until = at] of inserts.sort((a, b) => a[0] - b[0])) { out += source.slice(last, at) + text; last = until }
   return out + source.slice(last)
 }

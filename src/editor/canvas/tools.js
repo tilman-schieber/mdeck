@@ -30,6 +30,8 @@ const STYLE = `
 .edge.is-y i { width: 100%; height: 6px; }
 .edge.is-quiet:not(:hover) i { background: rgb(59 130 246 / 0.45); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.6); }
 .size { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: #1c1c1e; color: #eee; white-space: nowrap; transform: translate(14px, 14px); }
+/* The prompt in a text that is still empty: in the text's own type, where its first letter will be. */
+.prompt { position: fixed; pointer-events: none; opacity: 0.4; white-space: nowrap; }
 [hidden] { display: none !important; }
 `
 
@@ -43,8 +45,8 @@ export function createTools({ onGrip, onEdge }) {
   host.setAttribute('data-no-tap', '')
   Object.assign(host.style, { position: 'fixed', zIndex: 2147483000, left: 0, top: 0 })
   const root = host.attachShadow({ mode: 'open' })
-  root.innerHTML = `<style>${STYLE}</style><div class="box hover" hidden></div><div class="box selected" hidden></div><div class="line" hidden></div><div class="grip" title="Drag to move" hidden>${iconSvg('grip')}</div><div class="edges"></div><div class="size" hidden></div><div class="bar" role="toolbar" aria-label="Selected part of the slide" hidden></div>`
-  const [hover, selected, line, grip, bar, edges, size] = ['.hover', '.selected', '.line', '.grip', '.bar', '.edges', '.size'].map(name => root.querySelector(name))
+  root.innerHTML = `<style>${STYLE}</style><div class="box hover" hidden></div><div class="box selected" hidden></div><div class="line" hidden></div><div class="prompt" hidden></div><div class="grip" title="Drag to move" hidden>${iconSvg('grip')}</div><div class="edges"></div><div class="size" hidden></div><div class="bar" role="toolbar" aria-label="Selected part of the slide" hidden></div>`
+  const [hover, selected, line, grip, bar, edges, size, prompt] = ['.hover', '.selected', '.line', '.grip', '.bar', '.edges', '.size', '.prompt'].map(name => root.querySelector(name))
   document.documentElement.append(host)
   // A press on a button must not take the selection from the text.
   bar.addEventListener('pointerdown', event => event.stopPropagation())
@@ -62,6 +64,14 @@ export function createTools({ onGrip, onEdge }) {
   return {
     host, bar,
     hover(rect) { hover.hidden = !rect; if (rect) place(hover, rect, 4) },
+    placeholder(at) {
+      prompt.hidden = !at
+      if (!at) return
+      const { text, left, top, height, size, family, weight, color, align, rtl } = at
+      if (prompt.textContent !== text) prompt.textContent = text
+      const before = align === 'center' ? -50 : (rtl ? align !== 'left' && align !== 'end' : align === 'right' || align === 'end') ? -100 : 0
+      Object.assign(prompt.style, { left: `${left}px`, top: `${top}px`, fontSize: `${size}px`, lineHeight: `${height}px`, fontFamily: family, fontWeight: weight, color, transform: `translateX(${before}%)` })
+    },
     // `items`: [{ icon | text, title, run, pressed, disabled }], a list to choose from
     // ({ options, value, run }), '-' for a gap, or a name.
     select(rect, items, { text = false, movable = false } = {}) {

@@ -97,6 +97,47 @@ test('Enter splits a text, Backspace joins it, Tab makes a point of a point', ()
   assert.equal(edits.withoutEmpty(`# T\n\n- a\n- ${EMPTY}\n\n${EMPTY}`, read), '# T\n\n- a')
 })
 
+test('numbered lists: Tab and Shift+Tab keep them lists, with their numbers in order', () => {
+  const step = (content, words, edit) => { const { doc, leaf, block } = at(content, words); const result = edit(content, doc, block, leaf); return result && edits.renumber(result, read, doc) }
+  const tab = (content, words) => step(content, words, edits.indentItem), back = (content, words) => step(content, words, edits.outdentItem)
+  // Below a text, only a list that starts at 1 is one.
+  const { content, at: place } = tab('1. a\n2. b\n3. c', 'b')
+  assert.equal(content, '1. a\n   1. b\n2. c')
+  assert.equal(content.slice(place), 'b\n2. c')
+  assert.equal(tab(content, 'c').content, '1. a\n   1. b\n   2. c')
+  assert.equal(tab('1. a\n   1. b\n   2. c', 'c').content, '1. a\n   1. b\n      1. c')
+  assert.equal(tab('1. a\n2. b', 'a'), null)
+  assert.equal(back('1. a\n   1. b\n   2. c\n   3. d\n2. e', 'c').content, '1. a\n   1. b\n2. c\n   1. d\n3. e')
+  // Under the points that are there, however far those are indented.
+  assert.equal(tab('- a\n    - b\n- c\n  more', 'c').content, '- a\n    - b\n    - c\n      more')
+  assert.equal(tab('- a\n  1. b\n- c', 'c').content, '- a\n  1. b\n  2. c')
+  // A number with two digits takes what is under it along.
+  const nine = Array.from({ length: 9 }, (_, i) => `${i + 1}. p${i + 1}`).join('\n')
+  const ten = back(`${nine}\n   1. x\n      - y\n   2. z`, 'x')
+  assert.equal(ten.content, `${nine}\n10. x\n    - y\n    1. z`)
+  assert.equal(ten.content.slice(ten.at), 'x\n    - y\n    1. z')
+  assert.equal(step(`${nine}\n   - y`, 'p9', (c, d, b, l) => edits.splitBlock(c, d, l, 'p9', 'q')).content, `${nine}\n10. q\n    - y`)
+  // Moved to the front or removed there, the list still starts where it did.
+  assert.equal(step('1. a\n2. b\n3. c', 'b', (c, d, b) => edits.moveBlock(c, d, b, -1)).content, '1. b\n2. a\n3. c')
+  assert.equal(step('4. a\n5. b\n6. c', 'a', edits.removeBlock).content, '4. b\n5. c')
+  assert.equal(step('1. a\n1. b\n1. c\n1. d', 'd', edits.removeBlock).content, '1. a\n1. b\n1. c')
+})
+
+test('code can be edited wherever it stands: in a list, a quotation, or indented', () => {
+  const codeIn = content => {
+    const block = read(content).blocks.find(block => block.kind === 'code')
+    const parts = objects.readCode(objects.plainCode(content.slice(block.start, block.end), block))
+    const text = objects.placeCode(objects.writeCode({ ...parts, code: `${parts.code}\n\n  z` }), block.prefix)
+    return [parts.code, content.slice(0, block.start) + text + content.slice(block.end), !!block.within]
+  }
+  assert.deepEqual(codeIn('```js\na\n```\n\nx'), ['a', '```js\na\n\n  z\n```\n\nx', false])
+  assert.deepEqual(codeIn('- p\n\n  ```js\n  a\n    b\n  ```\n- q'), ['a\n  b', '- p\n\n  ```js\n  a\n    b\n\n    z\n  ```\n- q', true])
+  assert.deepEqual(codeIn('> p\n>\n> ~~~\n> a\n>\n> b\n> ~~~'), ['a\n\nb', '> p\n>\n> ```\n> a\n>\n> b\n>\n>   z\n> ```', true])
+  assert.deepEqual(codeIn('p\n\n    a\n      b'), ['a\n  b', 'p\n\n```\na\n  b\n\n  z\n```', false])
+  const html = marked.parse(withMarks('p\n\n    a < b', read('p\n\n    a < b'), 'body'))
+  assert.match(html, /<codeblock lang="text" data-mdeck-i="body:1">a &lt; b/)
+})
+
 test('a text becomes another kind', () => {
   assert.equal(change('Text', 'Text', (c, d, b, l) => edits.setKind(c, d, l, 'h2')), '## Text')
   assert.equal(change('- a\n- b', 'a', (c, d, b, l) => edits.setKind(c, d, l, 'ol')), '1. a\n2. b')

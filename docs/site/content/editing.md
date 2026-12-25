@@ -38,6 +38,8 @@ Click a text and type. **Enter** starts the next point or paragraph, **Tab** put
 
 The bar above the text changes what it is (a heading, text, bullets, numbers) and makes words **bold**, *emphasized*, code or a link. **Add…** puts a formula, a footnote, a citation or a new line into the text; click a formula or a citation in it to change it.
 
+Code is typed on the slide too: click into it. **Enter** keeps the indentation, **Tab** and **⇧Tab** move lines in and out, and the form beside the slide has the language and the buttons to copy or run it.
+
 A click on something else selects it, and Escape selects what is around it. The same bar then moves it up or down, copies it or removes it. Drag the handle on its left to put it anywhere else on the slide, also into the other column. The double arrow, **One by one**, makes points appear step by step while you present; what appears later is paler here.
 
 New things come from the buttons above the slide and go below what you selected:
@@ -139,7 +141,7 @@ From the editor, **Customise theme** or **Customise palette** in the **Deck** ta
 | ⌥↑, ⌥↓ (Alt on Windows) | Move the selected part of the slide |
 | ⌘D | Copy the selected part |
 | Delete | Remove the selected part |
-| Tab, ⇧Tab | A point one level down or up; the next or previous cell |
+| Tab, ⇧Tab | A point one level down or up; the next or previous cell; lines of code in or out |
 | Escape | Stop typing; select what is around the selected part |
 | ↑ ↓, ← →, PgUp PgDn | Select the previous or next slide (outside text fields) |
 | ⌘↩ | Add a slide after the selected one |

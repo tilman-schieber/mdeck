@@ -71,6 +71,20 @@ export function setDataCells(text, cells) {
 
 // ─── Code ────────────────────────────────────────────────────────────────
 
+// Code in a list item or a quotation has their marks in front of each of its
+// lines (`prefix`), and code can be indented instead of fenced.
+export function plainCode(text, { prefix = '', fenced = true } = {}) {
+  const lines = text.split('\n')
+  const lead = fenced ? /^ */.exec(lines[0])[0] : ''
+  const without = (line, front) => {
+    if (line.startsWith(front)) return line.slice(front.length)
+    return front.trim() ? line.replace(front.trimEnd(), '') : line.replace(new RegExp(`^ {0,${front.length}}`), '')
+  }
+  const own = lines.map((line, i) => without(i ? without(line, prefix) : line, lead))
+  return fenced ? own.join('\n') : writeCode({ language: '', flags: [], code: own.map(line => line.replace(/^(?: {4}| {0,3}\t| {1,3}$)/, '')).join('\n') })
+}
+export const placeCode = (text, prefix = '') => text.split('\n').map((line, i) => i ? (prefix + line).trimEnd() === prefix.trimEnd() ? prefix.trimEnd() : prefix + line : line).join('\n')
+
 /** A fenced code block: { language, flags, code }. */
 export function readCode(text) {
   const [first, ...lines] = text.trim().split('\n')

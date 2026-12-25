@@ -50,8 +50,14 @@ export function Preview({ source, selection, config = null, overrides = null, re
   }, [ready, source, overridesKey, canvasRev])
 
   // Layout code is code inside the preview's module graph: after they
-  // change on disk the frame reloads and reports ready again.
-  useEffect(() => { if (reloadKey && frame.current) { setReady(0); frame.current.contentWindow?.location.reload() } }, [reloadKey])
+  // change on disk the frame reloads and reports ready again. One that has only
+  // begun to load gets the new code anyway; a reload would leave it empty in Safari.
+  useEffect(() => {
+    const page = frame.current?.contentWindow
+    if (!reloadKey || !page || page.location.href === 'about:blank') return
+    setReady(0)
+    page.location.reload()
+  }, [reloadKey])
 
   useEffect(() => {
     if (ready && reported.current !== selection.index) post({ deckControl: { command: 'setState', value: { index: selection.index, slideId: selection.slideId, step: -1 } } })

@@ -16,7 +16,7 @@ import './code-block.css'
 
 // ─── Syntax highlighting ───────────────────────────────────────────────────
 
-function hl(code, lang) {
+export function hl(code, lang) {
   const g = Prism.languages[lang]
   if (!g) return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   return Prism.highlight(code, g, lang)
