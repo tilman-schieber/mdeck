@@ -78,6 +78,7 @@ try {
       try { if (await page.waitFor(expression, { attempts, interval: 50 })) return; break } catch (error) { if (!/context was destroyed|navigation/i.test(error.message)) throw error }
     }
     await picture(page, 'failed.png')
+    console.error('The page:', await page.evaluate("JSON.stringify([location.href, document.readyState, document.body?.innerText.slice(0, 300)])").catch(error => error.message))
     await picture(page, 'failed.png')
     throw new Error(`Condition did not become true: ${expression}`)
   }

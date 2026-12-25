@@ -52,6 +52,8 @@ self.addEventListener('fetch', event => {
 async function own(request, path, search) {
   // The address by itself is the deck's page, as in `mdeck edit`; people want the editor.
   if (!path && !search && request.destination === 'document') return Response.redirect(new URL('editor.html', SCOPE))
+  // Looking into the cache would wait until all of them are written.
+  if (keeping) try { return await fetch(request) } catch { /* no network: maybe they are there already */ }
   const kept = await caches.match(new URL(path || 'index.html', SCOPE).href, { cacheName: APP + VERSION })
   return kept ?? fetch(request)
 }
