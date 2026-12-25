@@ -1,0 +1,28 @@
+# Temporary: finds out which step of the offline check hangs. Removed in the next commit.
+name: offline-try
+on:
+  push:
+    branches: [claude/project-thread-8ukvcu]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4]
+    container:
+      image: node:22-bookworm
+      options: --shm-size=1g
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends chromium fonts-dejavu-core
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: npm ci
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git show 79dd95db39269835f21c802f6626d258b6712478:tools/offline-check.mjs > tools/offline-before.mjs
+          for i in 1 2 3 4; do
+            for check in before check; do node tools/offline-$check.mjs > out 2>&1 && echo "$check ok" || { echo "$check FAILED"; cat out; }; done
+          done
