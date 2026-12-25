@@ -120,7 +120,7 @@ export async function launchChrome({ dir, chrome = findChrome(), timeout = 90000
     const send = (method, params = {}, sessionId) => new Promise((resolveTask, reject) => {
       const id = ++nextId
       // Where the command came from, so a timeout names the step that hung.
-      const caller = new Error().stack?.split('\n').slice(2).find(line => !line.includes('/src/build/chrome.js'))?.trim() ?? ''
+      const caller = new Error().stack?.split('\n').slice(2).find(line => !/\/src\/build\/chrome\.js|at new Promise/.test(line))?.trim() ?? ''
       const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timed out while driving Chrome: ${method} did not answer within ${timeout / 1000} s ${caller}`)) }, timeout)
       pending.set(id, { resolve: resolveTask, reject, timer })
       socket.send(JSON.stringify({ id, method, params, sessionId }))
@@ -134,7 +134,7 @@ export async function launchChrome({ dir, chrome = findChrome(), timeout = 90000
         send: (method, params) => send(method, params, sessionId),
         async evaluate(expression) {
           const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId)
-          if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
+          if (result.exceptionDetails) throw new Error([result.exceptionDetails.text, result.exceptionDetails.exception?.description ?? result.exceptionDetails.exception?.value].filter(Boolean).join(' '))
           return result.result.value
         },
         async waitFor(expression, { attempts = 600, interval = 100 } = {}) {

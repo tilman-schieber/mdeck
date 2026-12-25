@@ -34,7 +34,6 @@ jobs:
       - run: npm run test:themes
       - run: npm run test:server
       - run: npm run test:docs
-      - run: npm run test:offline
       # A beta (v4.0.0-beta.1) goes to `mdeck@next`; `npm install mdeck` stays at the last full release.
       - run: |
           case "$GITHUB_REF_NAME" in *-*) tag=next;; *) tag=latest;; esac

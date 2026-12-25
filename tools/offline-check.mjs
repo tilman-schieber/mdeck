@@ -88,7 +88,9 @@ try {
   change('editor.html', '<html', '<html data-new-version')
   change('files-worker.js', "VERSION = '", "VERSION = 'next-")
   online = true
-  await editor.evaluate('navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)')
+  // Not awaited, so that a Chrome that gets stuck here is told by the next
+  // line: Debian's Chromium 156 at times never fetches the new version.
+  await editor.evaluate('navigator.serviceWorker.getRegistration().then(registration => { registration.update().catch(() => {}); return true })')
   await until(editor, 'navigator.serviceWorker.getRegistration().then(registration => !!registration.waiting)')
   await editor.send('Page.reload')
   await until(editor, `!!${preview}`)
