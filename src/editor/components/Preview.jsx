@@ -34,16 +34,25 @@ export function Preview({ source, selection, config = null, overrides = null, re
   onCanvasRef.current = onCanvas
   if (commandRef) commandRef.current = canvasCommand => { frame.current?.focus(); post({ canvasCommand }) }
 
+  // A slide chosen while the frame was still drawing: what it drew was asked
+  // for before that, so it is told again once it is there.
+  const wanted = useRef(selection), drawn = useRef(0)
+  wanted.current = selection
+  const goThere = () => {
+    const { index, slideId } = wanted.current
+    if (reported.current !== null && reported.current !== index && index < drawn.current) post({ deckControl: { command: 'setState', value: { index, slideId, step: -1 } } })
+  }
+
   useEffect(() => {
     const onMessage = event => {
       if (event.source !== frame.current?.contentWindow || event.origin !== location.origin) return
       const data = event.data ?? {}
       if (data.deckEditorReady) reportReady()
       if (data.canvasEdit || data.canvasKey || data.canvasPicture || data.canvasParts || 'canvasSelection' in data) onCanvasRef.current?.(data)
-      if (data.deckRendered) onRendered(data.deckRendered, frame.current.contentDocument)
+      if (data.deckRendered) { drawn.current = data.deckRendered.error ? 0 : data.deckRendered.slideCount; onRendered(data.deckRendered, frame.current.contentDocument); goThere() }
       if (data.deckStateChanged) {
         reported.current = data.deckStateChanged.index
-        if (!['init', 'sync'].includes(data.reason)) onState(data.deckStateChanged.index)
+        if (!['init', 'sync'].includes(data.reason)) onState(data.deckStateChanged.index); else goThere()
       }
     }
     window.addEventListener('message', onMessage)
