@@ -87,6 +87,8 @@ try {
   const slide = "document.querySelector('.preview iframe')?.contentDocument?.querySelector('[data-deck-active]')"
   const labelled = label => `document.querySelector('[aria-label=${JSON.stringify(label)}]')`
   const button = text => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(text)})`
+  // One of the choices of how to start.
+  const card = title => `[...document.querySelectorAll('.start-card')].find(b => b.querySelector('.start-title').textContent === ${JSON.stringify(title)})`
   // Something from the menu at the top left, or the one beside Present.
   const choose = async (page, label, opener = '.talk-menu') => {
     await page.evaluate(`document.querySelector(${JSON.stringify(opener)}).click()`)
@@ -105,6 +107,22 @@ try {
   await page.resize(1440, 860)
   await until(page, `!!${slide}?.textContent.includes('Why is the sky blue?') && !!${slide}.querySelector('.slide-bg[style*="day.jpg"]')`)
   assert.equal(await page.evaluate("fetch('./img/day.jpg').then(r => r.headers.get('Content-Type'))"), 'image/jpeg', 'the example has its pictures')
+  // The first time, a dialog asks how to start; staying with the example is an answer, too.
+  const welcome = "document.querySelector('.modal[aria-label=\"What would you like to present?\"]')"
+  await until(page, `!!${welcome}`)
+  await until(page, "[...document.querySelectorAll('.start-card img')].length === 4 && [...document.querySelectorAll('.start-card img')].every(image => image.naturalWidth === 640)")
+  await picture(page, 'first-start.png')
+  await page.evaluate(`${card('Start a new talk')}.click()`)
+  await until(page, `!!${button('Create')}`)
+  await page.evaluate(`${button('Back')}.click()`)
+  await until(page, `!!${welcome}`)
+  await page.reload()
+  await until(page, `document.readyState === 'complete' && !!${slide} && !!${welcome}`)
+  await page.evaluate(`${card('Why is the sky blue?')}.click()`)
+  await until(page, "!document.querySelector('.modal')")
+  await page.reload()
+  await until(page, `document.readyState === 'complete' && !!${slide}?.textContent.includes('Why is the sky blue?')`)
+  assert.equal(await page.evaluate("!!document.querySelector('.modal')"), false, 'it asks only once')
   await begin(page)
   await until(page, `!!${slide}?.textContent.includes('The city garden after one season')`)
   await picture(page, 'open.png')
@@ -191,7 +209,7 @@ try {
   const openZip = async (data, answer) => {
     await page.evaluate("window.__before = true")
     await choose(page, 'New, open')
-    await until(page, "!!document.querySelector('.modal .deck-choices')")
+    await until(page, "!!document.querySelector('.modal .start-cards')")
     await page.evaluate(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(data.toString('base64'))}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'deck.zip')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await until(page, `!!${button(answer)}`)
     await picture(page, 'opening.png')
@@ -246,13 +264,13 @@ try {
   const decks = async work => {
     await page.evaluate("window.__before = true")
     await choose(page, 'New, open')
-    await until(page, "!!document.querySelector('.deck-list')")
+    await until(page, "!!document.querySelector('.start-cards')")
     await work()
     await until(page, "!window.__before && document.readyState === 'complete' && !!document.querySelector('.editor-topbar')")
   }
-  const listed = name => `[...document.querySelectorAll('.deck-list .btn')].find(b => b.textContent.includes(${JSON.stringify(name)}))`
+  const listed = name => `[...document.querySelectorAll('.deck-list .btn, .start-card')].find(b => b.textContent.includes(${JSON.stringify(name)}))`
   await decks(async () => {
-    await page.evaluate(`${button('New deck…')}.click()`)
+    await page.evaluate(`${card('Start a new talk')}.click()`)
     await until(page, "!!document.querySelector('.new-deck')")
     await page.evaluate("(() => { const form = document.querySelector('.new-deck'); form.elements.title.value = 'Größe zählt'; form.elements.outline.value = 'Why\\n- it matters\\nHow\\n- step by step'; })()")
     await picture(page, 'new.png')
@@ -271,7 +289,7 @@ try {
   await page.evaluate(`${gone}.click()`)
   await until(page, `!!${button('Delete Größe zählt')}`)
   await page.evaluate(`${button('Delete Größe zählt')}.click()`)
-  await until(page, `document.querySelectorAll('.deck-list').length > 0 && !${gone}`)
+  await until(page, `!!document.querySelector('.start-cards') && !${gone}`)
   assert.equal(await page.evaluate('caches.keys().then(names => names.length)'), before3 - 1, 'its files are gone too')
   await page.evaluate(`${button('Cancel')}.click()`)
 
@@ -393,7 +411,7 @@ try {
 
   // A PowerPoint file becomes a deck; what stayed behind is said first.
   await page.evaluate("window.__before = true")
-  await openMenu('New, open', "!!document.querySelector('.modal .deck-choices')")
+  await openMenu('New, open', "!!document.querySelector('.modal .start-cards')")
   await page.evaluate(`(() => { const files = new DataTransfer(); files.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pptx.toString('base64'))}), c => c.charCodeAt(0))], 'Our Plan.pptx')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   await until(page, `!!${button('Open the deck')} || !window.__before`)
   if (await page.evaluate(`!!${button('Open the deck')}`)) { await picture(page, 'powerpoint.png'); await page.evaluate(`${button('Open the deck')}.click()`) }

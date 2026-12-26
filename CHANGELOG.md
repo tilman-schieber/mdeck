@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The editor on the web asks what you would like to present when you open it for the first time: start a new talk, open an mdeck file, import a PowerPoint file or a folder, or take one of the examples, each with a picture. The same dialog is in the menu, under **New, open, your talks…**. The folder now says what it is for: talks made with the command line.
+
 ## 4.0.0-beta.2 — 2026-12-25
 
 The second beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1); this version adds nothing to that list.

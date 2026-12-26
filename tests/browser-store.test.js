@@ -25,6 +25,17 @@ test('the browser store starts with the example and refuses stale writes', () =>
   assert.equal(store.read().source, '# Example\n')
 })
 
+test('the browser store is new until something is chosen, opened or written', () => {
+  const fresh = () => createStore({ example, storage: memoryStorage() })
+  const begun = fresh(), written = fresh(), opened = fresh()
+  for (const store of [begun, written, opened]) assert.equal(store.isNew(), true)
+  begun.begin()
+  written.write('# Mine\n', written.read().hash)
+  opened.open({ source: '# Other\n', file: 'talk.md', folder: 'talk', trusted: false, id: 'two' })
+  for (const store of [begun, written, opened]) assert.equal(store.isNew(), false)
+  assert.equal(begun.read().source, '# Example\n', 'the example stays open')
+})
+
 test('decks make room for each other and come back as they were', () => {
   const store = createStore({ example, storage: memoryStorage() })
   const open = id => store.open({ source: `# ${id}\n`, file: 'slides.md', folder: id, trusted: id === 'one', id })
