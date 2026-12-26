@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The editor on the web asks how you want to start when you open it for the first time: with a new deck, a file or folder of yours, or one of the examples. The examples now say what they are about in the list, not only when you point at them.
+- The editor on the web asks what you would like to present when you open it for the first time: start a new talk, open an mdeck file, import a PowerPoint file or a folder, or take one of the examples, each with a picture. The same dialog is in the menu, under **New, open, your talks…**. The folder now says what it is for: talks made with the command line.
 
 ## 4.0.0-beta.2 — 2026-12-25
 

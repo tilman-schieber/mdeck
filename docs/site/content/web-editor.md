@@ -4,12 +4,12 @@ The mdeck editor is a web page. There is nothing to install and no account to ma
 
 [Open the editor](https://app.mdeck.tilmans.ch/)
 
-The first time, it asks how you want to start. **Just look around** leaves you with an example talk, “Why is the sky blue?”: change what you like and try everything right away. The same choices are always in the menu at the top left, under **New, open, your talks…**:
+The first time, it asks what you would like to present. **Just look around first** leaves you with an example talk, “Why is the sky blue?”: change what you like and try everything right away. The same choices are always in the menu at the top left, under **New, open, your talks…**:
 
-- **New deck…** asks for a title. Paste an outline too, if you have one, and each line becomes a slide with its points.
-- **mdeck, PowerPoint or slides file…** opens a `.mdeck` file, or brings the text, tables, charts, pictures and notes of a `.pptx` file. The design comes from mdeck's own themes.
-- **Folder…** opens a talk you made with the command line.
-- The examples at the end of the list are finished talks to copy.
+- **Start a new talk** asks for a title. Paste an outline too, if you have one, and each line becomes a slide with its points.
+- **Open an mdeck file** opens a `.mdeck` file: a talk you downloaded, or one that someone sent you.
+- **Import** brings a talk from elsewhere. From **a PowerPoint file** come the text, tables, charts, pictures and notes; the design is one of mdeck's own themes. **An mdeck folder** is for talks made with the `mdeck` command: choose the folder that has the `slides.md`. The editor works on a copy.
+- The examples are finished talks to copy and change.
 
 Then click a text on the slide and type. [Edit slides in your browser](editing.html) explains the rest: pictures, charts, polls, layouts, and asking an AI.
 

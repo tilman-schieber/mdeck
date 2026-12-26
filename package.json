@@ -62,7 +62,8 @@
     "playground:build": "vite build --config playground/vite.config.js",
     "readme-images": "node tools/readme-images.mjs",
     "theme-images": "node tools/theme-images.mjs",
-    "feature-images": "node tools/feature-images.mjs"
+    "feature-images": "node tools/feature-images.mjs",
+    "example-images": "node tools/example-images.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
