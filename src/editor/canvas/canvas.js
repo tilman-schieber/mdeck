@@ -713,8 +713,14 @@ export function createCanvas({ post, mount }) {
     },
     arrowWords() {
       const at = diagramAt(selected), { label } = readDiagram(drawingText(at)).arrows[at.arrow]
+      const arrow = selected
       asking = true
-      tools.ask({ fields: [{ label: 'Words at the arrow', value: label, size: 260 }], done(values) { asking = false; if (values && values[0] !== label && selected?.kind === 'arrow') act.arrow(() => ({ label: values[0] })); else show() } })
+      tools.ask({ fields: [{ label: 'Words at the arrow', value: label, size: 260 }], done(values) {
+        asking = false
+        if (!values || values[0] === label || !elementOf(arrow)) return show()
+        selected = arrow
+        act.arrow(() => ({ label: values[0] }))
+      } })
     },
     connect() {
       closeText()
@@ -1081,7 +1087,11 @@ export function createCanvas({ post, mount }) {
     }
     const note = event.target.closest?.('.slide-footnotes li')
     if (note && section()?.contains(note)) { event.preventDefault(); event.stopPropagation(); return askNote(note) }
-    let { target } = event, found = under(target, event.clientY)
+    let { target } = event
+    const there = () => { if (!target.isConnected) target = document.elementFromPoint(event.clientX, event.clientY) ?? target; return under(target, event.clientY) }
+    // What is asked for in the bar belongs to what is still selected.
+    if (asking) tools.answer()
+    let found = there()
     if (!found && !section()?.contains(target)) return
     event.stopPropagation()
     // Closing the open text may draw the slide again, with what a form has
@@ -1089,8 +1099,7 @@ export function createCanvas({ post, mount }) {
     // is under it then, which may have another number.
     if (session && found?.ref.kind === 'block' && !(found.boxes && session.ref.index === found.ref.index)) {
       closeText()
-      if (!target.isConnected) target = document.elementFromPoint(event.clientX, event.clientY) ?? target
-      found = under(target, event.clientY)
+      found = there()
     }
     if (!found) { addToEmpty(target) || select(null); return }
     if (found.ref.kind === 'rail') { event.preventDefault(); return askRail(found.ref.part) }

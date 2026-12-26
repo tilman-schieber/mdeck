@@ -138,6 +138,7 @@ try {
   const until = async (what, met) => {
     for (const end = Date.now() + 30000; Date.now() < end;) { if (await met()) return; await delay(50) }
     await picture('failed.png')
+    console.error('The tools on the slide:', await page.evaluate(`(() => { const bar = ${tools}.querySelector('.bar'), r = bar.getBoundingClientRect(); return JSON.stringify([bar.hidden, [...bar.children].map(e => e.value ?? e.textContent), [r.left, r.top, r.width].map(Math.round), document.activeElement.tagName, ${inFrame}.activeElement?.className]) })()`).catch(error => error.message))
     throw new Error(`${what} did not happen. The file:\n${source()}`)
   }
   const shows = expression => until(expression, () => page.evaluate(`(() => { try { return !!(${expression}) } catch { return false } })()`)) // the frame may still load
@@ -544,6 +545,12 @@ try {
   await page.type('later')
   await page.press('Enter')
   await file('b -> d: later {dashed}')
+  // A click elsewhere on the slide keeps the words, too.
+  await click(tool('Words at the arrow'))
+  await page.type('much later')
+  await click(text('Plans'))
+  await file('b -> d: much later {dashed}')
+  await page.press('Escape')
   await picture('diagram-boxes.png')
   await click(boxAt(2))
   await click(tool('Then click the box'))
@@ -552,7 +559,7 @@ try {
   // A box goes with its arrows, and one undo brings all of it back.
   await click(boxAt(2))
   await page.press('Delete')
-  await until('The box is gone', () => !/^c -> |-> c$/m.test(source()) && !lineOf('c') && source().includes('b -> d: later'))
+  await until('The box is gone', () => !/^c -> |-> c$/m.test(source()) && !lineOf('c') && source().includes('b -> d: much later'))
   await page.press('z', ['Control'])
   await file('\nc -> a\n:::')
 

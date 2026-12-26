@@ -68,7 +68,7 @@ export function createTools({ onGrip, onEdge }) {
   edges.addEventListener('dblclick', event => edgeAt(event.target)?.reset?.())
 
   // The buttons stay while only what they work on changes.
-  let shown = '', live = []
+  let shown = '', live = [], answer = null
   return {
     host, bar,
     hover(rect) { hover.hidden = !rect; if (rect) place(hover, rect, 4) },
@@ -132,8 +132,10 @@ export function createTools({ onGrip, onEdge }) {
       const finish = given => {
         if (!open) return
         open = false
+        answer = null
         done(given ? inputs.map(input => input.value.trim()) : null)
       }
+      answer = () => finish(true)
       const ok = Object.assign(document.createElement('button'), { type: 'button', title: 'Done', innerHTML: iconSvg('check') })
       ok.setAttribute('aria-label', 'Done')
       ok.addEventListener('click', () => finish(true))
@@ -152,6 +154,8 @@ export function createTools({ onGrip, onEdge }) {
       inputs[0].focus()
       if (inputs[0].select) inputs[0].select()
     },
+    /** What is written in the bar counts, as with Enter. */
+    answer: () => answer?.(),
     // `list`: see resize.js; a quiet one belongs to something that is not selected.
     edges(list) {
       dragged = list
