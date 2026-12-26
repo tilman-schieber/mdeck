@@ -21,6 +21,7 @@ button.talk-title:hover { border-color: #444; }
 .talk-title:focus-visible { outline: 2px solid #60a5fa; outline-offset: -1px; }
 input.talk-title { width: 280px; border-color: #444; background: #0f0f0f; }
 .bar-part .editor-status { margin: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.bar-part .editor-status:not(.is-error, .is-conflict) { flex: none; }
 .bar-part .btn { flex: none; }
 .talk-menu { gap: 2px !important; padding: 5px 4px !important; }
 .talk-menu img { border-radius: 5px; display: block; }
