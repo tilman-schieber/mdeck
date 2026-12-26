@@ -78,8 +78,8 @@ The service worker (`public/files-worker.js`) keeps every file of the editor.
 On the first visit it fetches them once the editor has opened. From then on the
 editor starts, edits and presents offline, and it can be installed as an app.
 The build writes the list of files and a version into the worker. A new version
-is fetched beside the old one and takes over when all windows of the editor are
-closed, so nothing changes during a talk. Fonts are kept once a deck has used
+is fetched beside the old one and takes over the next time the editor is opened
+or reloaded with no other window of it open, so nothing changes during a talk. Fonts are kept once a deck has used
 them.
 
 ## A link with a theme

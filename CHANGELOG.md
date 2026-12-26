@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The first slide in the editor on the web shows sooner on the very first visit: the files for offline use are fetched only after it.
+- The editor on the web changes to a new version when you reload it, unless another window of it is open. Before, every window had to be closed first.
 
 ## 4.0.0-beta.2 — 2026-12-25
 
