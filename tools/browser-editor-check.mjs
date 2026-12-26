@@ -190,8 +190,10 @@ try {
   if (page.resize) {
     await page.resize(390, 844)
     await until(page, "document.querySelector('.rail-slides').offsetParent !== null")
-    const covered = await page.evaluate("[...document.querySelectorAll('.editor-topbar button, .rail button')].filter(b => b.offsetParent).filter(b => { const { left, top, width, height } = b.getBoundingClientRect(); return left < 0 || left + width > innerWidth || document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') !== b }).map(b => b.title)")
-    assert.deepEqual(covered, [], 'no button is covered on a phone')
+    const covered = () => page.evaluate("[...document.querySelectorAll('.editor-topbar button, .rail button')].filter(b => b.offsetParent).filter(b => { const { left, top, width, height } = b.getBoundingClientRect(); return left < 0 || left + width > innerWidth || document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') !== b }).map(b => b.title)")
+    // The window may still be leaving full screen.
+    for (let tries = 0; tries < 40 && (await covered()).length; tries++) await new Promise(done => setTimeout(done, 50))
+    assert.deepEqual(await covered(), [], 'no button is covered on a phone')
     await page.evaluate("[...document.querySelectorAll('.rail button')].find(b => b.textContent.includes('Talk')).click()")
     await until(page, "document.querySelector('.editor-panel')?.getBoundingClientRect().top >= document.querySelector('.preview').getBoundingClientRect().bottom - 1")
     await page.evaluate(`document.querySelector('[aria-label="Close the settings"]').click()`)
@@ -253,10 +255,11 @@ try {
   await shows('drawing', "slide.querySelector('rect[id^=themed]')")
   await shows('widget', partSays('Clicks: 4 times', 'outline: 3px solid rgb(1, 2, 3)'))
   assert.equal(await deck.evaluate(`${active}.querySelector('.isolated-part iframe').contentDocument`), null, 'the code of a deck has a page without this one\'s storage')
-  // Chrome passes a click on to a new frame only some moments after it was drawn.
+  // Chrome passes a click on to a new frame only some moments after it was drawn;
+  // a part that is being drawn again says nothing for a moment.
   for (let tries = 0; tries < 20; tries++) {
     await deck.click(`${active}.querySelector('.isolated-part iframe')`)
-    if (await deck.waitFor(`(async () => { const slide = ${active}; return !await ${partSays('Clicks: 4 times')} })()`, { attempts: 10, interval: 50 })) break
+    if (await deck.waitFor(`(async () => { const slide = ${active}; return await ${partSays('Clicks: 5 times')} })()`, { attempts: 20, interval: 50 })) break
   }
   await shows('widget', partSays('Clicks: 5 times'))
   assert.equal(await deck.evaluate("new Promise(done => document.head.append(Object.assign(document.createElement('script'), { src: 'lib/words.js', onload: () => done('ran'), onerror: () => done('refused') })))"), 'refused', 'a file of the deck is no script of this site')

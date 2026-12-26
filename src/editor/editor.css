@@ -437,8 +437,8 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
    are rows at the bottom, and the list of slides comes when asked for. */
 .rail .rail-slides { display: none; }
 @media (max-width: 700px) {
-  .editor { box-sizing: border-box; padding-bottom: calc(46px + env(safe-area-inset-bottom)); }
-  .insert-tools { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; justify-content: space-around; height: 46px; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #222; background: #161616; }
+  .editor { position: relative; box-sizing: border-box; padding-bottom: calc(46px + env(safe-area-inset-bottom)); }
+  .insert-tools { position: absolute; z-index: 30; left: 0; right: 0; bottom: 0; justify-content: space-around; height: 46px; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #222; background: #161616; }
   .bar-part.insert-tools .btn.is-quiet { min-width: 40px; min-height: 38px; }
   .editor-main.is-closed, .editor-main.is-narrow, .editor-main.is-narrow.is-reviewing { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
   .editor-main.is-narrow:not(.is-closed), .editor-main.is-narrow.is-reviewing:not(.is-closed) { grid-template: minmax(0, 1fr) minmax(0, 52%) auto / minmax(0, 1fr); }
