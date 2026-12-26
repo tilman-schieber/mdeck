@@ -194,7 +194,7 @@ In a table of text, click a cell and type. Tab goes to the next one, and after t
 
 ## Find and replace
 
-Press ⌘F on a Mac or Ctrl+F elsewhere, or choose **Find and replace…** in the menu at the top left. The list shows every place on the slides, in their settings and in your notes; click one to go to its slide. **Replace** changes one place, **Replace all** changes all of them, and one undo brings them back. Names of files, web addresses, tags and citation keys are left alone. Words that are partly bold or linked are found only in one piece.
+Press ⌘F on a Mac or Ctrl+F elsewhere, or choose **Find and replace…** in the menu at the top left. The list shows every place on the slides, in their settings and in your notes; click one to go to its slide. **Replace** changes one place, **Replace all** changes all of them, and one undo brings them back. Names of files, web addresses, tags and citation keys are left alone. Words that are partly bold or linked are found only in one piece, and what stands in a linked CSV file is changed in the chart's grid.
 
 ## Cite your sources
 
