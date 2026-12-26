@@ -5,6 +5,7 @@ import { setDeckConfig } from '../../core/editDeck.js'
 import { resolvePalette } from '../../extensions/appearance.js'
 import { palettesFor } from '../../extensions/tokens.js'
 import { deckDiagnostics } from '../model.js'
+import { asWords } from '../objects.js'
 import { Field, Fold, NumberInput } from './Field.jsx'
 import { Diagnostics } from './Diagnostics.jsx'
 import { PalettePicker } from './PalettePicker.jsx'
@@ -171,6 +172,7 @@ function Format({ config, patch, text, input }) {
 function ParamInput({ def, value, onChange }) {
   const current = value != null && !paramValue(def, value).problem ? paramValue(def, value).value : def.default
   if (def.type === 'switch') return <Check label={current === '1' ? 'On' : 'Off'} checked={current === '1'} onChange={on => onChange(on ? 1 : 0)} />
+  if (def.type === 'choice' && def.choices.length <= 6) return <Choices label="" value={current} options={def.choices.map(choice => ({ id: choice, title: asWords(choice) }))} onChange={choice => onChange(choice === def.default ? '' : choice)} />
   if (def.type === 'choice') return <select value={value ?? ''} onChange={e => onChange(e.currentTarget.value)}>
     <option value="">{def.default} (the theme's)</option>
     {def.choices.filter(choice => choice !== def.default).map(choice => <option key={choice} value={choice}>{choice}</option>)}

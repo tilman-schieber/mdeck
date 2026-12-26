@@ -13,11 +13,13 @@
   - Code has syntax colors in the field on the right, and **Load a file** puts a code file on the slide. You can also drop the file there or on the slide.
   - A picture shows its file's name, kind and size, and an SVG drawing whether its colors follow the theme.
   - The answers of a poll can be moved up, a whole list can be pasted, and Enter goes to the next one.
+  - What was chosen from drop-down lists is now in view: small drawings show how a chart's bars, dots, numbers and order look and how it appears while presenting; columns, languages of code and AI services are buttons; the bar over the slide has a button for each kind of text, for a column's alignment and for the ends of an arrow. On the page for themes and colors you choose a theme by its picture. Lists are left where there are many names, such as languages and AI models.
   - Charts have the most used kinds first, a smaller place to paste a table, and room for three columns of numbers.
   - Diagram colors show as they are on the slide. Sizes are words such as Small and Large instead of numbers.
   - A formula says what is wrong with it, and an address that is not a video's is noticed.
 - Java, C, C++, R, Rust and Go code has syntax colors.
 - Fixed: while you typed quickly in `mdeck edit`, the editor could take its own last save for a change by another program and ask which one to keep.
+- Fixed: a slide chosen in the moment in which the editor still drew an older version of the talk could stay hidden behind the one before it.
 - Fixed: the settings of a formula closed while a command such as `\sqrt` was typed.
 - **Run** and **Copy** at a code block work while you edit the slide. Before, they worked only in the talk.
 - A slide whose content stands at the bottom, such as a title slide, is marked as too full when it runs off the top.

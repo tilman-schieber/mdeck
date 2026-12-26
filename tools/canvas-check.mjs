@@ -150,7 +150,7 @@ try {
   const slide = `${inFrame}?.querySelector('[data-deck-active]')`
   const text = words => `[...${slide}.querySelectorAll('h1, h2, h3, p, li, td, th')].findLast(e => e.textContent.trim() === ${JSON.stringify(words)})`
   const tools = `${inFrame}.querySelector('.mdeck-canvas-tools').shadowRoot`
-  const tool = title => `[...${tools}.querySelectorAll('.bar button, .bar select')].find(b => b.title.startsWith(${JSON.stringify(title)}))`
+  const tool = title => `[...${tools}.querySelectorAll('.bar button')].find(b => b.title.startsWith(${JSON.stringify(title)}))`
   const button = words => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(words)} && b.offsetParent)`
   // Something to put on the slide, from the menus with a drawing for each.
   const tile = words => `[...document.querySelectorAll('.is-tile')].find(b => b.querySelector('.menu-label').textContent === ${JSON.stringify(words)})`
@@ -160,7 +160,6 @@ try {
     return page.evaluate(`(() => { const e = ${element}; e.scrollIntoViewIfNeeded ? e.scrollIntoViewIfNeeded() : e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(), f = e.ownerDocument === document ? { left: 0, top: 0 } : ${frame}.getBoundingClientRect(); return [f.left + r.left + r.width * ${at}, f.top + r.top + r.height / 2] })()`)
   }
   const click = async (element, at) => page.drag([await place(element, at)])
-  const choose = (element, value) => page.evaluate(`(() => { const e = ${element}; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   const fill = (label, value) => page.evaluate(`(() => { const e = document.querySelector('.object-panel [aria-label=${JSON.stringify(label)}]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   const layout = name => `[...document.querySelectorAll('.layout-pictures button')].find(b => b.textContent.startsWith(${JSON.stringify(name)}))`
   const goTo = async number => { await click(`document.querySelectorAll('.outline-item')[${number - 1}]`); await until(`Slide ${number}`, () => page.evaluate(`document.querySelector('.slide-place').textContent.startsWith('${number} of') && [...${inFrame}.querySelectorAll('deck-stage > section')].indexOf(${slide}) === ${number - 1}`)) }
@@ -195,6 +194,10 @@ try {
   await page.press('End')
   await page.press('b', ['Control'])
   await file('- Tools go **missing**')
+  await click(tool('Numbers'))
+  await file('1. Tomatoes')
+  await click(tool('Bullets'))
+  await file('- Tomatoes')
   await click(tool('One by one'))
   await file(/:::steps\n- Tomatoes/)
   await click(tool('One by one'))
@@ -298,6 +301,12 @@ try {
   assert.ok(await page.evaluate("document.querySelector('.object-panel .insert-grid').getBoundingClientRect().right <= innerWidth"), 'a wide table scrolls inside the panel')
   await click("document.querySelector('[title^=\"Undo\"]')")
   await file(/<data show="bar" title="Harvest">\nmonth, kg\nJun, 35\nJul, 95\n<\/data>/)
+  // The order of its rows, from drawings of what each does.
+  const choice = words => `[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === ${JSON.stringify(words)})`
+  await click(choice('Largest first'))
+  await file('<data show="bar" title="Harvest" sort="kg desc">')
+  await click(choice('As written'))
+  await file('<data show="bar" title="Harvest">')
 
   // Something new from the bar above opens its form.
   await click("document.querySelector('.insert-tools [title=\"More to add\"]')")
@@ -335,7 +344,7 @@ try {
   await click(button('Make my own from it'))
   await shows(`${shown}.querySelector('.slide-area--slot')`)
   await enter('Name of the layout', 'Two uneven sides')
-  await choose("document.querySelector('[aria-label=\"Use it on\"]')", 'all')
+  await click("[...document.querySelectorAll('[aria-label=\"Use it on\"] .choice')].find(b => b.textContent.startsWith('Every slide'))")
   await click(box('Left'))
   await by("document.querySelector('.area-handles [data-edge=\"1,0\"]')", -150, 0)
   await page.press('z', ['Control'])
@@ -557,6 +566,10 @@ try {
   const [dotX, dotY] = await place(`${tools}.querySelector('.edge.is-arrow')`), [goalX, goalY] = await place(boxAt(3))
   await page.drag([[dotX, dotY], [dotX + 20, dotY + 30], [goalX - 20, goalY], [goalX, goalY]])
   await file('c -> d\nb -> d\n:::')
+  await click(tool('An arrowhead at both ends'))
+  await file('b <-> d')
+  await click(tool('One arrowhead'))
+  await file('b -> d')
   await click(tool('A dashed line'))
   await file('b -> d {dashed}')
   await click(tool('Words at the arrow'))

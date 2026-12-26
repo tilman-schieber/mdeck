@@ -2,7 +2,8 @@ import { h } from 'preact'
 
 // The small drawings on choices (Choices.jsx) and on what can be put on a
 // slide (insertItems.jsx): what a thing looks like or does, on 64 by 40.
-const TEAL = '#0d9488', LIGHT = '#5eead4', PAPER = '#f4f1e8', INK = '#1b1a17', GREY = '#8a8a86', DARK = '#22262b', RED = '#c2410c'
+export const TEAL = '#0d9488', LIGHT = '#5eead4', INK = '#1b1a17', GREY = '#8a8a86'
+const PAPER = '#f4f1e8', DARK = '#22262b', RED = '#c2410c'
 const Drawing = ({ children }) => <svg class="choice-picture" viewBox="0 0 64 40" aria-hidden="true">{children}</svg>
 const Sheet = ({ x = 8, y = 4, w = 48, h: tall = 32, fill = PAPER, opacity }) => <rect x={x} y={y} width={w} height={tall} rx="3" fill={fill} opacity={opacity} />
 const Bar = ({ x, y, w, h: tall = 3, fill = INK, opacity = 0.5 }) => <rect x={x} y={y} width={w} height={tall} rx={tall / 2} fill={fill} opacity={opacity} />
@@ -16,7 +17,7 @@ const Pen = ({ x, y }) => <g transform={`translate(${x} ${y}) rotate(45)`}><rect
 const Qr = ({ x, y, size = 16 }) => { const u = size / 7; return <g fill={INK}>{[[0, 0], [4, 0], [0, 4]].map(([a, b]) => <path key={`${a}${b}`} fill-rule="evenodd" d={`M${x + a * u} ${y + b * u}h${3 * u}v${3 * u}h${-3 * u}zm${u * 0.8} ${u * 0.8}v${u * 1.4}h${u * 1.4}v${-u * 1.4}z`} />)}{[[4, 4], [6, 4], [5, 5], [4, 6], [6, 6]].map(([a, b]) => <rect key={`${a}.${b}`} x={x + a * u} y={y + b * u} width={u} height={u} />)}</g> }
 const Hills = ({ x, y, w, h: tall }) => <svg x={x} y={y} width={w} height={tall} viewBox="0 0 40 30" preserveAspectRatio="xMidYMid slice"><rect width="40" height="30" fill="#99d5cf" /><circle cx="30" cy="8" r="3.5" fill="#fff" /><path d="M0 30 13 11l9 12 6-7 12 14z" fill="#0f766e" /></svg>
 
-const slide = inside => <Drawing><Sheet />{inside}</Drawing>
+export const slide = inside => <Drawing><Sheet />{inside}</Drawing>
 const dark = inside => <Drawing><Sheet fill={DARK} />{inside}</Drawing>
 // Two slides, the title slide before the others; `at` says which carry the mark.
 const places = (first, rest) => <Drawing>
@@ -96,6 +97,15 @@ export const pictures = {
   placeTitle: places(true, false), placeSlides: places(false, true), placeAll: places(true, true), placeNone: places(false, false),
   wide: shape(16, 9), classic: shape(4, 3), laptop: shape(16, 10), square: shape(1, 1), upright: shape(9, 16),
   ownShape: <Drawing><rect x="12" y="8" width="40" height="24" rx="3" fill="none" stroke={PAPER} stroke-width="1.6" stroke-dasharray="4 3" /><path d="M20 20h24m-20-3-4 3 4 3m16-6 4 3-4 3" stroke={LIGHT} fill="none" stroke-width="1.8" /></Drawing>,
+
+  // ─── What a layout's frame shows at the top and bottom ───
+  frameStandard: slide(<><Bar x={12} y={8} w={12} h={2} /><Bar x={12} y={18} w={26} /><Bar x={12} y={23} w={20} /><Bar x={46} y={31} w={6} h={2} /></>),
+  frameTitle: slide(<><Bar x={12} y={8} w={12} h={2} /><Bar x={12} y={18} w={34} h={5} opacity={0.85} /><Bar x={12} y={31} w={18} h={2} /></>),
+  frameChapter: slide(<><Bar x={12} y={8} w={12} h={2} /><Bar x={42} y={8} w={10} h={2} fill={TEAL} opacity={1} /><Bar x={12} y={18} w={26} h={5} opacity={0.85} /><Bar x={46} y={31} w={6} h={2} /></>),
+  frameNone: slide(<><Bar x={12} y={16} w={30} /><Bar x={12} y={21} w={24} /></>),
+
+  // ─── Light or dark ───
+  lookLight: slide(<><Title /><Lines /></>), lookDark: dark(<><Bar x={13} y={9} w={24} h={4} fill={PAPER} opacity={0.9} /><Bar x={13} y={18} w={34} fill={PAPER} /><Bar x={13} y={23} w={28} fill={PAPER} /></>),
 
   // ─── Parts of a diagram ───
   shapeBox: slide(<rect x="19" y="12" width="26" height="16" rx="1" fill={TEAL} />), shapeRound: slide(<rect x="19" y="12" width="26" height="16" rx="7" fill={TEAL} />),

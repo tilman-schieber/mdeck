@@ -6,6 +6,7 @@ import { DECK_NAME_RE, nameFrom } from '../src/core/deckFiles.js'
 import { deckServer, keepPublished, keepServer, liveSession, ownServer, pollServer } from './live.js'
 import { hasKey } from '../src/editor/pollServer.js'
 import { ServerForm } from '../src/editor/components/ServerForm.jsx'
+import { Choices } from '../src/editor/components/Choices.jsx'
 import { deck } from './deck.js'
 import { saveFile, saveFiles } from './saveFile.js'
 import { Card, LinkPicture, PdfPicture, SendPicture } from './StartPictures.jsx'
@@ -144,7 +145,7 @@ export function ShareMenu({ flush, commands }) {
           {extras()}
           <fieldset disabled={!!form.busy}>
             <p class="section-title">Pictures</p>
-            <label class="share-choice">Colors <select class="share-look" value={form.appearance} onChange={event => set({ appearance: event.currentTarget.value })}><option value="">As in the talk</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            <Choices label="Colors" value={form.appearance} onChange={appearance => set({ appearance })} options={[{ id: '', title: 'As in the talk' }, { id: 'light', title: 'Light' }, { id: 'dark', title: 'Dark' }]} />
             <div class="polls-actions">
               <button class="btn" onClick={pictures(false)}>A PNG of each slide</button>
               <button class="btn" onClick={pictures(true)}>All slides in one PNG</button>

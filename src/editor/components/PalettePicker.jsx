@@ -6,9 +6,8 @@ export function Swatches({ tokens = {} }) {
   return <span class="swatches">{['--bg', '--surface', '--rule', '--accent', '--accent-2', '--accent-3', '--ink'].map(key => tokens[key] ? <i key={key} style={{ background: tokens[key] }} /> : null)}</span>
 }
 
-// The palettes a theme offers, each with its colours in the light or dark
-// the deck shows, so they can be compared before choosing.
-export function PalettePicker({ offered, selected, defaultId, appearance, onChoose }) {
+/** Something that opens below its button, until one presses elsewhere or Escape. */
+export function useDropdown() {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -18,9 +17,16 @@ export function PalettePicker({ offered, selected, defaultId, appearance, onChoo
     document.addEventListener('keydown', close)
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close) }
   }, [open])
+  return { ref, open, setOpen }
+}
+
+// The palettes a theme offers, each with its colours in the light or dark
+// the deck shows, so they can be compared before choosing.
+export function PalettePicker({ offered, selected, defaultId, appearance, disabled = false, onChoose }) {
+  const { ref, open, setOpen } = useDropdown()
   const label = palette => <><span class="palette-name">{palette.title}{palette.id === defaultId && <span class="palette-default"> · theme default</span>}</span><Swatches tokens={palette[appearance] ?? {}} /></>
   return <div class="palette-picker" ref={ref}>
-    <button type="button" class="palette-current" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+    <button type="button" class="palette-current" aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => setOpen(o => !o)}>
       {selected ? label(selected) : <span class="palette-name" />}
       <Icon name="dropdown" size={14} />
     </button>

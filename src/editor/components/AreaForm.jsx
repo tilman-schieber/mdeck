@@ -6,6 +6,8 @@ import { AREA_COLORS, isFixed, isNamed, settingFits } from '../../layouts/areas.
 import { keepOn, labelOf } from '../layouts.js'
 import { Field, NumberInput, TextArea } from './Field.jsx'
 import { PictureButton } from './Pictures.jsx'
+import { Choices } from './Choices.jsx'
+import { pictures } from './choicePictures.jsx'
 import { shownKeys } from '../keys.js'
 
 const COLOR_NAMES = { bg: 'Background', surface: 'Surface', ink: 'Text', 'ink-soft': 'Softer text', muted: 'Quiet text', rule: 'Lines', accent: 'Accent', 'accent-2': 'Second accent', 'accent-3': 'Third accent', 'on-accent': 'Text on the accent' }
@@ -91,18 +93,14 @@ export function AreaForm({ area, index, count, colors, onChange, onCopy, onRemov
   </div>
 }
 
-const FRAMES = [['standard', 'As on other slides'], ['title', 'As on the title slide'], ['chapter', 'As on a chapter slide'], ['none', 'None']]
+const FRAMES = [['standard', 'As usual', pictures.frameStandard], ['title', 'As on the title', pictures.frameTitle], ['chapter', 'As on a chapter', pictures.frameChapter], ['none', 'None', pictures.frameNone]]
 export function LayoutForm({ draft, uses, areas, take, hasSlide, onChange, onTake, onSelect, onMove, onRemove }) {
   return <div class="form">
     <Field label="Name of the layout"><input type="text" aria-label="Name of the layout" value={draft.title} onInput={event => onChange({ title: event.currentTarget.value }, 'title')} /></Field>
     <Field label="What it is for" hint="optional"><input type="text" aria-label="What it is for" value={draft.description} onInput={event => onChange({ description: event.currentTarget.value }, 'description')} /></Field>
-    <Field label="Header and page number"><select aria-label="Header and page number" value={draft.frame} onChange={event => onChange({ frame: event.currentTarget.value })}>{FRAMES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
-    {take && <Field label="Use it on"><select aria-label="Use it on" value={take.on} onChange={event => onTake(event.currentTarget.value)}>
-      {hasSlide && <option value="slide">slide {take.slide + 1}, the selected one</option>}
-      <option value="new">a new slide{hasSlide ? ` after slide ${take.slide + 1}` : ''}</option>
-      {take.title && take.count > 0 && <option value="all">every slide with “{take.title}” ({take.count})</option>}
-      <option value="none">no slide yet</option>
-    </select></Field>}
+    <Choices label="Header and page number" columns={2} value={draft.frame} onChange={frame => onChange({ frame })} options={FRAMES.map(([id, title, picture]) => ({ id, title, picture }))} />
+    {take && <Choices label="Use it on" columns={1} value={take.on} onChange={onTake} options={[hasSlide && { id: 'slide', title: `Slide ${take.slide + 1}, the selected one` }, { id: 'new', title: `A new slide${hasSlide ? ` after slide ${take.slide + 1}` : ''}` },
+      take.title && take.count > 0 && { id: 'all', title: `Every slide with “${take.title}” (${take.count})` }, { id: 'none', title: 'No slide yet' }].filter(Boolean)} />}
     {!take && <p class="hint-text">{uses ? `${uses === 1 ? 'One slide uses' : `${uses} slides use`} this layout and will follow the change.` : 'No slide uses this layout yet.'}</p>}
     <h3 class="section-title">Areas, the front one first</h3>
     <ul class="area-list">

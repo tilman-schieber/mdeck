@@ -12,6 +12,8 @@ import { Icon } from '../../components/Icon.jsx'
 import { ExtensionsPanel, NewExtensionDialog } from './ExtensionsPanel.jsx'
 import { ExtensionEditor, BuiltInCard } from './ExtensionEditor.jsx'
 import { Preview } from './Preview.jsx'
+import { PalettePicker } from './PalettePicker.jsx'
+import { ThemePicker } from './ThemePicker.jsx'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { Resizer, readInspectorWidth, storeInspectorWidth } from './Resizer.jsx'
 import markUrl from '../../../assets/logo/mark.svg'
@@ -211,19 +213,12 @@ export function DesignApp() {
       <button type="button" class={onDeck ? 'is-active' : ''} aria-pressed={onDeck} onClick={() => { setOnDeck(true); setSlide(0) }}>My deck</button>
     </div>}
     <span class="spacer" />
-    <label class="preview-choice">Theme
-      <select value={themeId} disabled={Boolean(editing('theme'))} onChange={e => follow('theme', e.currentTarget.value)}>
-        {editing('theme') && !themes[themeId] && <option value={themeId}>{model.title || themeId}</option>}
-        {Object.values(themes).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-      </select>
-    </label>
-    <label class="preview-choice">Palette
-      <select value={paletteId} disabled={Boolean(editing('palette'))} onChange={e => setView(prev => ({ ...prev, palette: e.currentTarget.value }))}>
-        <option value="">{theme?.palette && manifests.palettes[theme.palette] ? `${manifests.palettes[theme.palette].title} (theme default)` : 'Theme default'}</option>
-        {editing('palette') && !offered.some(p => p.id === current.id) && <option value={current.id}>{model.title || current.id}</option>}
-        {offered.filter(p => p.id !== theme?.palette).map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
-      </select>
-    </label>
+    <div class="preview-choice">Theme
+      <ThemePicker themes={themes} selected={themeId} title={themes[themeId]?.title ?? model?.title ?? themeId} disabled={Boolean(editing('theme'))} onChoose={id => follow('theme', id)} />
+    </div>
+    <div class="preview-choice">Palette
+      <PalettePicker offered={offered} selected={manifests.palettes[paletteId || theme?.palette] ?? (editing('palette') ? { id: current.id, title: model.title || current.id, light: model.light, dark: model.dark } : null)} defaultId={theme?.palette} appearance={appearance} disabled={Boolean(editing('palette'))} onChoose={id => setView(prev => ({ ...prev, palette: id === theme?.palette ? '' : id }))} />
+    </div>
     <div class="appearance-toggle is-compact" role="group" aria-label="Light or dark">
       {['light', 'dark'].map(mode => <button type="button" key={mode} title={mode === 'light' ? 'Light' : 'Dark'} aria-label={mode === 'light' ? 'Light' : 'Dark'} aria-pressed={appearance === mode}
         class={`btn is-small is-icon${appearance === mode ? ' is-active' : ''}`} onClick={() => setView(prev => ({ ...prev, appearance: mode }))}><Icon name={mode === 'light' ? 'sun' : 'moon'} size={14} /></button>)}

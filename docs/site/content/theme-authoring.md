@@ -157,7 +157,7 @@ description = "12px by default, from about 6px to 20px; 0px leaves headings with
 | `size` | pixels: `12px`, or just `12` | a slider | `min`, `max`, `step` in pixels |
 | `number` | a number; a strength from 0 to 1 | a slider | `min`, `max`, `step` |
 | `switch` | `1` or `0` (also `true`/`false`, `on`/`off`) | a box to tick | |
-| `choice` | one of its `choices` | a list | `choices = ["left", "right"]` |
+| `choice` | one of its `choices` | buttons, or a list for more than six | `choices = ["left", "right"]` |
 | `font` | a CSS font list | a text box | |
 | `text` | words to show, such as a prompt; the author writes them plain and mdeck quotes them | a text box | |
 

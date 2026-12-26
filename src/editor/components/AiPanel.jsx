@@ -98,8 +98,8 @@ export function ModelChoice({ connect, role, model, chosen, ask, none, onConnect
   const { current, list, models, error } = connect
   const choices = models ? writingModels(current, models) : []
   return <div class="ai-model">
+    {list.length > 1 && <div class="chips" role="group" aria-label="Service">{list.map(({ id, name }) => <button type="button" key={id} class="chip" aria-pressed={id === current.id} onClick={() => connect.use(id)}>{name}</button>)}</div>}
     <div class="row">
-      {list.length > 1 && <select aria-label="Service" value={current.id} onChange={event => connect.use(event.currentTarget.value)}>{list.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select>}
       {models && !none && <select aria-label="Model" value={chosen ? model.id : ''} onChange={event => connect.choose(role, event.currentTarget.value)} title={role === 'quick' ? 'The model for small corrections' : 'The model for everything but small corrections'}>
         <option value="">{ask ? 'Choose a model' : `Automatic: ${chosen ? 'mdeck chooses' : model.id}`}</option>
         {choices.map(({ id, name }) => <option key={id} value={id}>{name && name !== id ? `${name} (${id})` : id}</option>)}

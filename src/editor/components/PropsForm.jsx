@@ -5,6 +5,7 @@ import { resolveLayoutProps, propertyErrors } from '../../layouts/layoutProps.js
 import { fieldKind, parseFieldValue, formatFieldValue } from '../schema.js'
 import { sharesOf } from '../../core/sizes.js'
 import { isPictureProp, propSource, setSlideProp } from '../model.js'
+import { asWords } from '../objects.js'
 import { Field, TextArea } from './Field.jsx'
 import { Check, Choices } from './Choices.jsx'
 import { pictures } from './choicePictures.jsx'
@@ -24,7 +25,8 @@ function PropControl({ name, schema, value, authored, onChange, onPictures, pict
   const shown = error ?? errors[0]?.replace(`${name} `, '') ?? null
   let control
   if (kind === 'select' && name === 'fit' && schema.enum.every(option => FITS[option])) return <Choices label={TITLES.fit} columns={2} value={value} options={schema.enum.map(option => ({ id: option, title: FITS[option][0], picture: FITS[option][1] }))} onChange={option => onChange(option === schema.default ? undefined : option)} />
-  if (kind === 'select') control = <select value={value ?? ''} onChange={e => commit(e.currentTarget.value)}>{schema.enum.map(option => <option key={option} value={option}>{String(option)}</option>)}</select>
+  if (kind === 'select' && schema.enum.length <= 6) control = <Choices label="" value={value} options={schema.enum.map(option => ({ id: option, title: asWords(String(option)) }))} onChange={option => onChange(option === schema.default ? undefined : option)} />
+  else if (kind === 'select') control = <select value={value ?? ''} onChange={e => commit(e.currentTarget.value)}>{schema.enum.map(option => <option key={option} value={option}>{String(option)}</option>)}</select>
   else if (kind === 'checkbox') control = <Check label={value ? 'On' : 'Off'} checked={Boolean(value)} onChange={commit} />
   else if (kind === 'number') control = <input type="number" value={value ?? ''} min={schema.minimum} max={schema.maximum} step={schema.type === 'integer' ? 1 : 'any'} onInput={e => commit(e.currentTarget.value)} />
   else if (isShares(schema)) control = <Shares value={value} onChange={onChange} />

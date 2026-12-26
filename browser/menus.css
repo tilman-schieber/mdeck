@@ -1,6 +1,5 @@
 /* The dialogs only the browser editor has; the rest is in src/editor/editor.css. */
 .modal fieldset { border: 0; margin: 0; padding: 0; }
-.modal select.share-look { width: auto; }
 .files-form h2:not(:first-child) { margin-top: 20px; }
 .deck-list li > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .files-list { max-height: 34vh; }

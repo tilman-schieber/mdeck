@@ -9,8 +9,9 @@ import { fieldKind } from '../schema.js'
 import { plainNumber, unclearNumber } from '../insert.js'
 import * as objects from '../objects.js'
 import { Field, Fold, TextArea } from './Field.jsx'
-import { Check, Choices } from './Choices.jsx'
+import { Check, Chips, Choices } from './Choices.jsx'
 import { pictures } from './choicePictures.jsx'
+import { chartSetting, orderPicture, stepsOf } from './chartChoices.jsx'
 import { AnswersTo } from './Answers.jsx'
 import { DiagramForm } from './DiagramForm.jsx'
 import { CitationForm, STYLES } from './SourcesPanel.jsx'
@@ -60,10 +61,16 @@ function TextSetting({ of, name, label, hint, placeholder, type = 'text', ...res
 }
 // Without https:// an address opens nowhere; it is added once the typing is done.
 const withScheme = address => /^[\w-]+(?:\.[\w-]+)+(?:[/?#:]|$)/.test(address.trim()) ? `https://${address.trim()}` : address
+// One of the table's columns, by its name.
+function ColumnSetting({ of, name, label, hint, columns, none }) {
+  const { value = '', set } = attribute(of, name)
+  return <Chips label={label} hint={hint} options={[...(none ? [['', none]] : []), ...columns.map(column => [column, column])]} value={value || (none ? '' : columns[0])} onChange={next => set(none || next !== columns[0] ? next : '')} />
+}
 function ChoiceSetting({ of, name, label, hint, options, columns = 3 }) {
   const { value, set } = attribute(of, name)
-  // With a drawing for each, else a list.
-  if (options.every(option => option.picture)) return <Choices label={label} hint={hint} options={options} value={value ?? ''} onChange={set} columns={columns} />
+  // With a drawing for each, a few as words, and a list only for many.
+  if (options.length <= 6 && Array.isArray(options[0])) options = options.map(([id, title]) => ({ id, title }))
+  if (!Array.isArray(options[0])) return <Choices label={label} hint={hint} options={options} value={value ?? ''} onChange={set} columns={columns} />
   return <Field label={label} hint={hint}><select aria-label={label} value={value ?? ''} onChange={event => set(event.currentTarget.value)}>{options.map(([id, title]) => <option key={id} value={id}>{title}</option>)}</select></Field>
 }
 const isOn = value => value != null && !/^(?:false|no|off|0)$/i.test(value)
@@ -257,10 +264,19 @@ function QrForm(props) {
   </>
 }
 
+// A long list on several slides: how many, and which of them this one is.
+function PartSetting(props) {
+  const { value, set } = attribute(props, 'part')
+  const [part, parts] = (value ?? '1/1').split('/').map(Number)
+  return <>
+    <Choices label="Spread the list over" options={[1, 2, 3].map(count => ({ id: count, title: count === 1 ? 'One slide' : `${count} slides` }))} value={parts} onChange={count => set(count === 1 ? null : `${Math.min(part, count)}/${count}`)} />
+    {parts > 1 && <Choices label="On this slide" columns={parts} options={Array.from({ length: parts }, (_, i) => ({ id: i + 1, title: `Part ${i + 1}` }))} value={part} onChange={next => set(`${next}/${parts}`)} />}
+  </>
+}
 const ReferencesForm = props => <>
   <p class="hint-text">{props.state.deck.deckConfig.bibliography ? 'Lists the works your slides cite, in the style ' + (STYLES.find(({ id }) => id === (props.state.deck.deckConfig.csl ?? ''))?.title ?? props.state.deck.deckConfig.csl) + '.' : 'Lists the works your slides cite. There are none yet.'}</p>
   <div><button type="button" class="btn is-small" onClick={() => props.onView('sources')}><Icon name="reader" size={13} />Sources of the talk</button></div>
-  <ChoiceSetting of={props} name="part" label="Show" options={[['', 'The whole list'], ['1/2', 'The first half'], ['2/2', 'The second half'], ['1/3', 'The first third'], ['2/3', 'The second third'], ['3/3', 'The last third']]} />
+  <PartSetting {...props} />
 </>
 
 // ─── Numbers: charts and tables ──────────────────────────────────────────
@@ -310,7 +326,9 @@ function DataForm(props) {
     write(next, 'show')
   }
   const unclear = view?.id !== 'table' && cells && unclearNumber(cells)
-  const own = Object.entries(view?.properties ?? {})
+  // What is chosen by its look is in view; numbers to type are needed less often.
+  const own = Object.entries(view?.properties ?? {}), typed = ([, schema]) => fieldKind(schema) === 'number'
+  const look = own.filter(entry => !typed(entry) && (entry[0] !== 'stacked' || columns.length > 2)), numbers = own.filter(typed)
   return <div class="data-form" onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }}
     onDrop={event => { const files = dataFilesIn(event.dataTransfer); if (files.length) { event.preventDefault(); link(pickFile(files[0])) } }}>
     <Choices label="Show as" value={show} onChange={choose} options={inOrder(views).map(({ id, title, description }) => ({ id, title, hint: description, picture: pictures[id] ?? pictures.dataview }))} />
@@ -330,23 +348,22 @@ function DataForm(props) {
     <TextSetting of={props} name="title" label="Title" />
     {cells && names.length > 60 ? <TextSetting of={props} name="highlight" label="Highlight" hint="Names of rows, with commas between them. The others fade." placeholder={names[0]} />
       : cells && <Several label="Highlight" hint={listOf(attrs.highlight ?? '').length ? 'The others fade.' : undefined} names={names} value={attrs.highlight} onChange={value => write(objects.setAttribute(text, 'highlight', value), 'highlight')} />}
+    {look.map(([name, schema]) => <PropertySetting key={name} of={props} view={view} name={name} schema={schema} columns={columns} />)}
+    <OrderSetting view={view?.id} value={attrs.sort} columns={columns} onChange={sort => write(objects.setAttribute(text, 'sort', sort), 'sort')} />
+    {view?.steps?.length > 0 && <ChoiceSetting of={props} name="steps" label="While presenting, it appears" options={stepsOf(view)} />}
     <Fold title="Unit and source">
       <TextSetting of={props} name="unit" label="Unit" hint="Stands behind every number." placeholder="kg" />
       <TextSetting of={props} name="caption" label="Line below" placeholder="Source: …" />
     </Fold>
-    <Fold title="Rows, order and size">
-      <Field label="Order"><select aria-label="Order" value={attrs.sort ?? ''} onChange={event => write(objects.setAttribute(text, 'sort', event.currentTarget.value || null), 'sort')}>
-        <option value="">As written</option>{columns.flatMap(name => [[`${name} desc`, `${name}, largest first`], [name, `${name}, smallest first`]]).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
-        {attrs.sort && !columns.some(name => [name, `${name} desc`].includes(attrs.sort)) && <option value={attrs.sort}>{attrs.sort}</option>}</select></Field>
+    <Fold title="Rows, columns and size">
       {(cells?.length > 4 || attrs.rows) && <Field label="Rows shown" hint="Such as 1-5. Empty: all, in the order above."><input type="text" aria-label="Rows shown" value={attrs.rows ?? ''} onInput={event => { const value = event.currentTarget.value.trim(); if (!value || /^\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*$/.test(value)) write(objects.setAttribute(text, 'rows', value || null), 'rows') }} /></Field>}
       {columns.length > 2 && <>
         <Several label="Columns shown" hint={attrs.y ? undefined : 'None chosen: all of them.'} names={columns.slice(1)} value={attrs.y} onChange={value => write(objects.setAttribute(text, 'y', value), 'y')} />
-        <ChoiceSetting of={props} name="x" label="Names of the rows" options={[['', 'The first column'], ...columns.map(name => [name, name])]} />
+        <ColumnSetting of={props} name="x" label="Column with the names" columns={columns} />
       </>}
       <SizeSetting of={props} name="height" label="Height" sizes={{ 'All there is': '', Low: '300', Medium: '450', Tall: '600' }} />
     </Fold>
-    {own.length > 0 && <Fold title={view.id === 'table' ? 'Columns' : 'Axis and values'}>{own.map(([name, schema]) => <PropertySetting key={name} of={props} name={name} schema={schema} columns={columns} />)}</Fold>}
-    {view?.steps?.length > 0 && <Fold title="While presenting"><ChoiceSetting of={props} name="steps" label="Appears" options={[['', 'All at once'], ...view.steps.map(mode => [mode, mode === 'rows' ? 'One row at a time' : 'One column of numbers at a time'])]} /></Fold>}
+    {numbers.length > 0 && <Fold title={numbers.some(([name]) => name === 'min') ? 'Axis' : 'More settings'}><div class="grid-2">{numbers.map(([name, schema]) => <PropertySetting key={name} of={props} view={view} name={name} schema={schema} columns={columns} />)}</div></Fold>}
   </div>
 }
 
@@ -360,8 +377,7 @@ function DataSource({ src, error, onPick, pickFile }) {
   const others = files.filter(file => file !== named)
   const take = async chosen => { setBusy(true); try { await onPick(pickFile(chosen[0])) } finally { setBusy(false) } }
   return <div class="data-source">
-    {(src || others.length > 0) && <select aria-label="The file" value={named ?? ''} onChange={event => onPick(event.currentTarget.value)}>
-      {src ? <option value={named}>{named}</option> : <option value="" disabled>Files of this talk</option>}{others.map(file => <option key={file} value={file}>{file}</option>)}</select>}
+    {(src || others.length > 0) && <div class="file-list" role="radiogroup" aria-label="The file">{[...new Set([...(named ? [named] : []), ...files])].map(file => <button type="button" role="radio" key={file} aria-checked={file === named} onClick={() => file !== named && onPick(file)}><Icon name="table" size={13} /><span>{file.replace(/^data\//, '')}</span></button>)}</div>}
     <PictureButton accept={DATA_ACCEPT} class="is-small" onFiles={take}><Icon name="table" size={13} />{busy ? 'Copying…' : src ? 'Another file' : 'Choose a file'}</PictureButton>
     {!src && <span class="hint-text">A CSV or Excel file. You can also drop it here.</span>}
     {error && <span class="error" role="alert">{error}</span>}
@@ -386,22 +402,41 @@ function Several({ label, hint, names, value, onChange }) {
 const namesColumn = schema => /column/i.test(schema.description ?? '') && fieldKind(schema) === 'text'
 
 // A setting of one way of showing numbers, by its manifest.
-function PropertySetting({ of, name, schema, columns }) {
+function PropertySetting({ of, view, name, schema, columns }) {
   const { value, set } = attribute(of, name)
-  const label = objects.asWords(schema.title ?? name)
+  const known = chartSetting(view, name, schema)
+  const label = known?.label ?? objects.asWords(schema.title ?? name), hint = known ? known.hint : schema.description
   const kind = fieldKind(schema)
+  if (known?.options) {
+    // A switch is written without its value when it is on.
+    const now = kind !== 'checkbox' ? value ?? '' : value == null || isOn(value) === !!schema.default ? '' : String(!schema.default)
+    return <Choices label={label} options={known.options} value={known.options.some(({ id }) => id === now) ? now : ''} onChange={id => set(id === 'true' ? true : id)} />
+  }
   if (kind === 'checkbox') {
     const on = value == null ? !!schema.default : isOn(value)
-    return <Field hint={schema.description}><Check label={schema.description ?? label} checked={on} onChange={checked => set(checked === !!schema.default ? null : checked ? true : 'false')} /></Field>
+    return <Check label={known?.label ?? schema.description ?? label} checked={on} onChange={checked => set(checked === !!schema.default ? null : checked ? true : 'false')} />
   }
-  if (kind === 'select') return <ChoiceSetting of={of} name={name} label={label} hint={schema.description} options={[['', String(schema.default ?? '')], ...schema.enum.filter(option => option !== schema.default).map(option => [String(option), String(option)])]} />
-  if (namesColumn(schema)) return <ChoiceSetting of={of} name={name} label={label} hint={schema.description} options={[['', 'none'], ...columns.map(column => [column, column])]} />
-  return <TextSetting of={of} name={name} label={label} hint={schema.description} type={kind === 'number' ? 'number' : 'text'} step="any" placeholder={schema.default == null ? '' : String(schema.default)} />
+  if (kind === 'select') return <ChoiceSetting of={of} name={name} label={label} hint={hint} options={[['', String(schema.default ?? '')], ...schema.enum.filter(option => option !== schema.default).map(option => [String(option), String(option)])]} />
+  if (namesColumn(schema)) return <ColumnSetting of={of} name={name} label={label} hint={hint} none="None" columns={columns} />
+  return <TextSetting of={of} name={name} label={label} hint={hint} type={kind === 'number' ? 'number' : 'text'} step="any" placeholder={known?.placeholder ?? (schema.default == null ? '' : String(schema.default))} />
+}
+
+// The order of the rows: by which column, and which end first.
+function OrderSetting({ view, value = '', columns, onChange }) {
+  const [, name, down] = /^(.*?)(?:\s+(asc|desc))?$/i.exec(value.trim())
+  const way = !value ? 'asWritten' : /^desc$/i.test(down ?? '') ? 'largest' : 'smallest'
+  const write = (way, by) => onChange(way === 'asWritten' ? null : way === 'largest' ? `${by} desc` : by)
+  if (!columns.length) return null
+  const by = columns.find(column => column.toLowerCase() === name.toLowerCase()) ?? columns[1] ?? columns[0]
+  return <>
+    <Choices label="Order" options={[['asWritten', 'As written'], ['largest', 'Largest first'], ['smallest', 'Smallest first']].map(([id, title]) => ({ id, title, picture: orderPicture(view, id) }))} value={way} onChange={next => write(next, by)} />
+    {value && <Chips label="Ordered by" options={columns.map(column => [column, column])} value={by} onChange={next => write(way, next)} />}
+  </>
 }
 
 // ─── Code, formulas, boxes, columns ──────────────────────────────────────
 
-const LANGUAGES = [['text', 'Plain text'], ['python', 'Python'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['jsx', 'JSX'], ['bash', 'Shell'], ['html', 'HTML'], ['css', 'CSS'], ['json', 'JSON'], ['yaml', 'YAML'], ['sql', 'SQL'], ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'], ['r', 'R'], ['rust', 'Rust'], ['go', 'Go']]
+const LANGUAGES = [['python', 'Python'], ['javascript', 'JavaScript'], ['r', 'R'], ['sql', 'SQL'], ['bash', 'Shell'], ['html', 'HTML'], ['text', 'Plain text'], ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'], ['rust', 'Rust'], ['go', 'Go'], ['typescript', 'TypeScript'], ['jsx', 'JSX'], ['css', 'CSS'], ['json', 'JSON'], ['yaml', 'YAML']]
 const SHORT = { js: 'javascript', py: 'python', ts: 'typescript', sh: 'bash', yml: 'yaml' }
 const RUNS = ['python', 'javascript']
 const USES = [
@@ -427,12 +462,10 @@ function CodeForm({ text, write }) {
       set({ ...read, ...(RUNS.includes(read.language) ? {} : { flags: flags(['live', 'editable'], []) }) })
     } catch (error) { setProblem(error.message) }
   }
-  const known = use === 'read' ? LANGUAGES : LANGUAGES.filter(([id]) => RUNS.includes(id))
   return <DropPlace filesIn={codeFilesIn} onFiles={load}>
     <Choices label="What it is for" options={USES} value={use} onChange={choose} />
-    {use === 'read' ? <Field label="Language"><select aria-label="Language" value={language} onChange={event => set({ language: event.currentTarget.value }, 'language')}>
-      {known.map(([id, title]) => <option key={id} value={id}>{title}</option>)}{!LANGUAGES.some(([id]) => id === language) && <option value={language}>{language}</option>}</select></Field>
-      : <Choices label="Language" columns={2} options={known.map(([id, title]) => ({ id, title }))} value={language} onChange={id => set({ language: id })} />}
+    {use === 'read' ? <Chips label="Language" options={LANGUAGES.some(([id]) => id === language) ? LANGUAGES : [...LANGUAGES, [language, objects.asWords(language)]]} few={7} value={language} onChange={id => set({ language: id }, 'language')} />
+      : <Choices label="Language" columns={2} options={LANGUAGES.filter(([id]) => RUNS.includes(id)).map(([id, title]) => ({ id, title }))} value={language} onChange={id => set({ language: id })} />}
     <Field label="Code" error={problem}><CodeField aria-label="Code" rows={6} value={block.code} language={language} onInput={code => set({ code }, 'code')} />
       <div class="row field-actions"><PictureButton accept={CODE_ACCEPT} class="is-small" title="Puts the text of a file in place of this code" onFiles={load}><Icon name="file-code" size={13} />Load a file</PictureButton><span class="hint-text">or drop it here</span></div></Field>
     {use !== 'read' && <p class="hint-text">Press the button on the slide to try it.{language === 'python' ? ' Python needs a connection the first time.' : ''}</p>}

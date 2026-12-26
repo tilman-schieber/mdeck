@@ -3,6 +3,8 @@ import { useEffect, useState } from 'preact/hooks'
 import { ID_RE } from '../extensions.js'
 import { Icon } from '../../components/Icon.jsx'
 import { LookThumbnail } from './LookThumbnail.jsx'
+import { Field } from './Field.jsx'
+import { Swatches } from './PalettePicker.jsx'
 import { loadCatalogue } from '../api.js'
 
 const KINDS = [['theme', 'Themes'], ['palette', 'Palettes']]
@@ -84,6 +86,13 @@ function OnlinePackages({ kind, onInstall }) {
   </>
 }
 
+// What a new theme or palette begins with: a small slide in each theme, or the colors of each palette.
+const StartFrom = ({ kind, options, value, onChange }) => <Field label="Start from">{kind === 'theme'
+  ? <div class="theme-grid start-from" role="radiogroup" aria-label="Start from">{options.map(({ id, title, description }) => <button type="button" key={id} role="radio" aria-checked={id === value} title={description} class={`theme-choice${id === value ? ' is-active' : ''}`} onClick={() => onChange(id)}>
+    <LookThumbnail theme={id} sample /><span class="theme-choice-name">{title}</span></button>)}</div>
+  : <div class="palette-choices start-from" role="radiogroup" aria-label="Start from">{[{ id: '', title: 'Plain colors' }, ...options].map(({ id, title, light, dark }) => <button type="button" key={id} role="radio" aria-checked={id === value} onClick={() => onChange(id)}>
+    <span class="palette-name">{title}</span><Swatches tokens={light ?? dark ?? {}} /></button>)}</div>}</Field>
+
 export function NewExtensionDialog({ kind, registry, existing, onCreate, onClose, initial = null }) {
   const [id, setId] = useState(initial?.id ?? '')
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -102,7 +111,7 @@ export function NewExtensionDialog({ kind, registry, existing, onCreate, onClose
       <div class="form" style={{ padding: 0 }}>
         <div class="field"><label>Title</label><input type="text" value={title} autofocus onInput={e => { setTitle(e.currentTarget.value); if (!initial?.id) setId(e.currentTarget.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '')) }} /></div>
         <div class="field"><label>Id <span class="hint">folder name in extensions/</span></label><input type="text" value={id} onInput={e => setId(e.currentTarget.value)} />{id && !ID_RE.test(id) && <span class="error">Use lowercase letters, digits and hyphens, starting with a letter</span>}{taken && <span class="error">That id is already in use</span>}</div>
-        <div class="field"><label>Start from</label><select value={from} onChange={e => setFrom(e.currentTarget.value)}>{kind !== 'theme' && <option value="">Plain colours</option>}{options.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></div>
+        <StartFrom kind={kind} options={options} value={from} onChange={setFrom} />
         <div class="row" style={{ display: 'flex', gap: '8px' }}>
           <button class="btn is-primary" disabled={!valid} onClick={() => onCreate({ kind, id, title: title.trim(), from: from || null })}>Create</button>
           <button class="btn" onClick={onClose}>Cancel</button>

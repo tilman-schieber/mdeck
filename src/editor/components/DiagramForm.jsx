@@ -129,9 +129,9 @@ function BoxesForm({ diagram, put, part, arrow, write, page }) {
   const line = (item, i) => <div class={`diagram-arrow${i === arrow ? ' is-selected' : ''}`} key={i}>
     <div class="row">
       <select aria-label={`Arrow ${i + 1} from`} value={item.from} onChange={event => set(i, { from: event.currentTarget.value })}>{ends(item.from)}</select>
-      <select class="is-ends" aria-label={`Ends of arrow ${i + 1}`} value={`${item.start ? '<' : ''}-${item.end ? '>' : ''}`} onChange={event => set(i, { start: event.currentTarget.value.startsWith('<'), end: event.currentTarget.value.endsWith('>') })}>{[['->', '→'], ['<-', '←'], ['<->', '↔'], ['-', '–']].map(([id, sign]) => <option key={id} value={id}>{sign}</option>)}</select>
       <select aria-label={`Arrow ${i + 1} to`} value={item.to} onChange={event => set(i, { to: event.currentTarget.value })}>{ends(item.to)}</select>
     </div>
+    <div class="segmented is-wide" role="group" aria-label={`Ends of arrow ${i + 1}`}>{[[false, true, '→', 'Forwards'], [true, false, '←', 'Backwards'], [true, true, '↔', 'Both ways'], [false, false, '–', 'A line without an arrowhead']].map(([start, end, sign, title]) => <button type="button" key={sign} title={title} aria-label={title} class={!!item.start === start && !!item.end === end ? 'is-active' : ''} aria-pressed={!!item.start === start && !!item.end === end} onClick={() => set(i, { start, end })}>{sign}</button>)}</div>
     <div class="row">
       <input type="text" aria-label={`Words at arrow ${i + 1}`} placeholder="Words at the arrow" value={item.label} onInput={event => set(i, { label: event.currentTarget.value }, `arrow:${i}`)} />
       <button type="button" class="btn is-small is-icon" title="Remove" aria-label={`Remove arrow ${i + 1}`} onClick={() => put({ items, arrows: arrows.filter((_, j) => j !== i) })}><Icon name="close" size={13} /></button>

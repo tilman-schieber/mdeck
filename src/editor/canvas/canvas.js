@@ -28,14 +28,15 @@ import './canvas.css'
 const opaque = new Set([...Object.keys(registry), 'svg', 'style', 'script', 'iframe', 'video', 'audio', 'table'])
 const read = content => readBlocks(content, { opaque })
 const unix = text => String(text ?? '').replace(/\r\n?/g, '\n')
-const KINDS = [['h1', 'Heading'], ['h2', 'Subheading'], ['h3', 'Small heading'], ['p', 'Text'], ['ul', 'Bullets'], ['ol', 'Numbers']]
-const ALIGN = [['left', 'Left'], ['center', 'Centred'], ['right', 'Right']]
+// Choices in the bar: [value, title, { icon, size } or { text }].
+const KINDS = [['h1', 'Heading', { icon: 'heading', size: 19 }], ['h2', 'Subheading', { icon: 'heading', size: 15 }], ['h3', 'Small heading', { icon: 'heading', size: 11 }], ['p', 'Text', { icon: 'text' }], ['ul', 'Bullets', { icon: 'list' }], ['ol', 'Numbers', { icon: 'numbered-list' }]]
+const ALIGN = [['left', 'Left', { icon: 'align-left' }], ['center', 'Centered', { icon: 'align-center' }], ['right', 'Right', { icon: 'align-right' }]]
 const NAMES = { component: '', table: 'Table', code: 'Code', quote: 'Quote', callout: 'Box', columns: 'Columns', diagram: 'Diagram', steps: 'One by one', list: 'List', blockKatex: 'Formula', hr: 'Line' }
 // The talk's details in the header and footer of its slides.
 const DETAILS = { author: 'Author', date: 'Date', organization: 'Organization', section: 'Section' }
 // What a part of a diagram is called.
 const PARTS = { process: 'Step', timeline: 'Date', cycle: 'Step', tree: 'Box', boxes: 'Box' }
-const ENDS = [['end', '→'], ['both', '↔'], ['none', '–']]
+const ENDS = [['end', 'One arrowhead', { text: '→' }], ['both', 'An arrowhead at both ends', { text: '↔' }], ['none', 'No arrowhead', { text: '–' }]]
 const PLACEHOLDER = { heading: 'Heading', item: 'Point', paragraph: 'Text' }
 
 export function createCanvas({ post, mount }) {
@@ -871,7 +872,7 @@ export function createCanvas({ post, mount }) {
     const items = []
     const kind = edits.kindOf(block)
     if (block.diagram && block.kind === 'item') items.push(PARTS[block.diagram])
-    else if (kind) items.push({ title: 'Kind of text', options: block.depth > 3 ? [...KINDS, [kind, 'Smallest heading']] : KINDS, value: kind, run: act.kind })
+    else if (kind) items.push({ title: 'Kind of text', options: block.depth > 3 ? [...KINDS, [kind, 'Smallest heading', { icon: 'heading', size: 8 }]] : KINDS, value: kind, run: act.kind })
     else items.push(block.kind === 'component' ? objects.nameOf(block.name, contentOf(selected.region).slice(block.start, block.end)) : NAMES[block.kind] ?? 'Block')
     if (session?.leaf) {
       const range = rich.selection(session.host) ?? { from: 0, to: 0 }

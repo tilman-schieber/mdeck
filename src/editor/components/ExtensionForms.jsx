@@ -3,6 +3,8 @@ import { Icon } from '../../components/Icon.jsx'
 import { CORE_TOKENS } from '../extensions.js'
 import { Field, TextArea } from './Field.jsx'
 import { PalettePicker, Swatches } from './PalettePicker.jsx'
+import { Choices } from './Choices.jsx'
+import { pictures } from './choicePictures.jsx'
 
 const isColor = value => /^#[0-9a-f]{3,8}$/i.test(String(value ?? '').trim())
 const update = (list, index, patch) => list.map((item, i) => i === index ? { ...item, ...patch } : item)
@@ -105,7 +107,7 @@ export function ThemeForm({ model, files, palettes = {}, onChange, onFile }) {
       <Field label="Default palette">
         <PalettePicker offered={offered} selected={palettes[model.palette] ?? null} appearance={appearance} onChoose={id => onChange({ palette: id })} />
       </Field>
-      <Field label="Starts"><select value={appearance} onChange={e => onChange({ appearance: e.currentTarget.value })}><option value="light">Light</option><option value="dark">Dark</option></select></Field>
+      <Choices label="Starts" columns={2} value={appearance} onChange={next => onChange({ appearance: next })} options={[{ id: 'light', title: 'Light', picture: pictures.lookLight }, { id: 'dark', title: 'Dark', picture: pictures.lookDark }]} />
     </div>
     <Field label="Offers these palettes" hint="none ticked offers every palette">
       <div class="palette-checks">
@@ -124,11 +126,9 @@ export function ThemeForm({ model, files, palettes = {}, onChange, onFile }) {
         <input type="text" value={param.name} placeholder="fontBody" onInput={e => onChange({ params: update(model.params, index, { name: e.currentTarget.value }) })} />
         <select value={param.token ?? ''} onChange={e => onChange({ params: update(model.params, index, { token: e.currentTarget.value }) })}><option value="">token…</option>{tokenNames.map(name => <option key={name} value={name}>{name}</option>)}</select>
         <input type="text" value={param.title ?? ''} placeholder="Title" onInput={e => onChange({ params: update(model.params, index, { title: e.currentTarget.value }) })} />
-        <select value={param.type ?? ''} aria-label="Kind of value" title="Kind of value" onChange={e => onChange({ params: update(model.params, index, { type: e.currentTarget.value || undefined }) })}>
-          {PARAM_KINDS.map(([type, label]) => <option key={type} value={type}>{label}</option>)}
-        </select>
         <button class="btn is-small is-icon" title="Remove setting" aria-label="Remove setting" onClick={() => onChange({ params: without(model.params, index) })}><Icon name="close" size={14} /></button>
       </div>
+      <div class="chips" role="group" aria-label="Kind of value">{PARAM_KINDS.map(([type, label]) => <button type="button" key={type} class="chip" aria-pressed={type === (param.type ?? '')} onClick={() => onChange({ params: update(model.params, index, { type: type || undefined }) })}>{label}</button>)}</div>
       {(param.type === 'size' || param.type === 'number') && <div class="row">
         {['min', 'max', 'step'].map(key => <input key={key} type="number" value={param[key] ?? ''} placeholder={key} aria-label={key}
           onInput={e => onChange({ params: update(model.params, index, { [key]: e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value) }) })} />)}

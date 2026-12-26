@@ -14,16 +14,14 @@ const STYLE = `
 .bar, .hint { position: fixed; top: 6px; left: 6px; right: 6px; margin: 0 auto; width: fit-content; }
 .bar { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; background: #1c1c1e; color: #eee; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); white-space: nowrap; flex-wrap: wrap; justify-content: center; }
 .hint { padding: 7px 0; color: #8e8e93; pointer-events: none; }
-.bar button, .bar select { appearance: none; border: 0; border-radius: 5px; background: transparent; color: inherit; height: 28px; min-width: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
-.bar select { background: #2c2c2f url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23aaa" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>') no-repeat right 6px center / 13px; padding: 0 24px 0 8px; }
-.bar select option { background: #2c2c2f; color: #eee; }
-.bar button:hover, .bar select:hover { background: #3a3a3e; }
+.bar button { appearance: none; border: 0; border-radius: 5px; background: transparent; color: inherit; height: 28px; min-width: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
+.bar button:hover { background: #3a3a3e; }
 .bar button[aria-pressed=true] { background: #27436a; }
 .bar button:disabled { opacity: 0.35; cursor: default; }
-.bar button:focus-visible, .bar select:focus-visible, .bar input:focus-visible { outline: 2px solid #60a5fa; }
+.bar button:focus-visible, .bar input:focus-visible { outline: 2px solid #60a5fa; }
 .bar hr { width: 1px; height: 18px; margin: 0 3px; border: 0; background: #48484c; }
 .bar .name { padding: 0 8px; color: #b8b8bd; }
-.bar select { max-width: 230px; }
+.bar .group { display: flex; gap: 1px; }
 .bar input { width: 240px; height: 28px; border: 1px solid #48484c; border-radius: 5px; background: #111; color: #eee; padding: 0 8px; }
 .grip { position: fixed; width: 22px; height: 28px; border-radius: 5px; background: #1c1c1e; color: #ccc; display: flex; align-items: center; justify-content: center; cursor: grab; box-shadow: 0 1px 6px rgb(0 0 0 / 0.35); touch-action: none; }
 .grip:hover { background: #3a3a3e; }
@@ -97,12 +95,18 @@ export function createTools({ onGrip, onEdge }) {
           if (item === '-') return document.createElement('hr')
           if (typeof item === 'string') return Object.assign(document.createElement('span'), { className: 'name', textContent: item })
           if (item.options) {
-            const select = document.createElement('select')
-            select.title = item.title
-            select.setAttribute('aria-label', item.title)
-            for (const [value, label] of item.options) select.append(new Option(label, value, false, value === item.value))
-            select.addEventListener('change', () => live[index].run(select.value))
-            return select
+            const group = Object.assign(document.createElement('div'), { className: 'group' })
+            group.setAttribute('role', 'group')
+            group.setAttribute('aria-label', item.title)
+            group.append(...item.options.map(([value, title, { icon, size, text }]) => {
+              const button = Object.assign(document.createElement('button'), { type: 'button', title, innerHTML: icon ? iconSvg(icon, size) : '' })
+              if (text) button.append(text)
+              button.setAttribute('aria-label', title)
+              button.setAttribute('aria-pressed', String(value === item.value))
+              button.addEventListener('click', () => { if (value !== item.value) live[index].run(value) })
+              return button
+            }))
+            return group
           }
           const button = Object.assign(document.createElement('button'), { type: 'button', title: item.title, disabled: !!item.disabled })
           button.innerHTML = item.icon ? iconSvg(item.icon) : ''
@@ -116,14 +120,12 @@ export function createTools({ onGrip, onEdge }) {
       Object.assign(grip.style, { left: `${Math.max(2, rect.left - 36)}px`, top: `${rect.top + Math.min(rect.height, 44) / 2 - 14}px` })
     },
     // Asks for something in the bar, such as a link's address. `fields`:
-    // [{ label, value, options? }]; `done` gets their values, or null.
+    // [{ label, value, size? }]; `done` gets their values, or null.
     ask({ fields, done }) {
       shown = ''
       let open = true
-      const inputs = fields.map(({ label, value = '', options, size }) => {
-        const input = document.createElement(options ? 'select' : 'input')
-        if (options) for (const [id, title] of options) input.append(new Option(title, id, false, id === value))
-        else Object.assign(input, { value, placeholder: label })
+      const inputs = fields.map(({ label, value = '', size }) => {
+        const input = Object.assign(document.createElement('input'), { value, placeholder: label })
         if (size) input.style.width = `${size}px`
         input.title = label
         input.setAttribute('aria-label', label)
@@ -152,7 +154,7 @@ export function createTools({ onGrip, onEdge }) {
       hint.hidden = true
       bar.replaceChildren(...inputs, ok)
       inputs[0].focus()
-      if (inputs[0].select) inputs[0].select()
+      inputs[0].select()
     },
     /** What is written in the bar counts, as with Enter. */
     answer: () => answer?.(),
