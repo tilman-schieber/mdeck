@@ -85,6 +85,11 @@ if sun
 
 ---
 # Plans
+
+---
+# No room
+
+${Array.from({ length: 8 }, (_, i) => `- Reason ${i + 1}`).join('\n')}
 `
 writeFileSync(resolve(folder, 'dots.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400"><circle cx="400" cy="200" r="150" fill="#1f3fd1"/></svg>')
 writeFileSync(file, deck)
@@ -593,6 +598,25 @@ try {
   await until('The box is gone', () => !/^c -> |-> c$/m.test(source()) && !lineOf('c') && source().includes('b -> d: much later'))
   await page.press('z', ['Control'])
   await file('\nc -> a\n:::')
+
+  // A chart on a full slide: it goes beside the text or to a slide of its own,
+  // stays selected, and one undo puts it back.
+  await goTo(titles().indexOf('No room') + 1)
+  await click(button('Chart'))
+  await shows("document.querySelector('.full-slide')?.textContent.includes('the chart does not fit on this slide')")
+  await shows(button('Place it beside the text'))
+  await picture('no-room.png')
+  await click(button('Place it beside the text'))
+  await file(/layout: split\n:::\n# No room\n\n:::slot left\n- Reason 1\n[^]*- Reason 8\n:::\n\n:::slot right\n<data show="bar">/)
+  await shows("!document.querySelector('.full-slide') && document.querySelector('.object-panel')?.getAttribute('aria-label') === 'Chart'")
+  await picture('beside.png')
+  await click("document.querySelector('button[title^=\"Undo\"]')")
+  await until('The chart is below the text again', () => !source().includes(':::slot left\n- Reason 1'))
+  await click(button('Move the chart to a new slide'))
+  await file(/- Reason 8\n+---\n# No room\n\n<data show="bar">/)
+  await shows("document.querySelector('.slide-place').textContent.startsWith('11 of') && !document.querySelector('.full-slide') && document.querySelector('.object-panel')?.getAttribute('aria-label') === 'Chart'")
+  await picture('new-slide.png')
+  await goTo(titles().indexOf('Plans') + 1)
 
   // Drawing: the slide opens with the pen in hand, and is listed afterwards.
   await click(rail('Draw'))

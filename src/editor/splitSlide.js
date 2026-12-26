@@ -46,7 +46,7 @@ function piecesOf(text) {
     // A heading, or a line that ends in a colon, stays with what it is about.
     if (last && (glued || !isWhole(last.text)) && !(cut.section && isWhole(last.text))) last.text += raw
     else if (raw.trim()) pieces.push({ text: raw, section: !!cut.section })
-    glued = !!cut.section || (!raw.trim() && glued) || /:(?:\*\*|__)?\s*$/.test(raw)
+    glued = !!cut.section || (!raw.trim() && glued) || /(?<!:):(?:\*\*|__)?\s*$/.test(raw)
   })
   for (const piece of pieces) piece.lines = linesOf(piece.text)
   return { heading: heading ? text.slice(heading.start, heading.end) : '', pieces, notes }

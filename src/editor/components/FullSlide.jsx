@@ -1,15 +1,20 @@
 import { h } from 'preact'
 import { Icon } from '../../components/Icon.jsx'
 
-// Below a slide that holds more than fits: what can be done about it.
-export function FullSlide({ found, parts, onCompact, onSplit, onShorten }) {
+// Below a slide that holds more than fits: what can be done about it. `offer`
+// is about the thing that was just put there or is selected (useFullOffer.js);
+// without `found` the slide is not too full, but leaves a new picture hardly any room.
+export function FullSlide({ found, parts, offer, onMove, onBeside, onCompact, onSplit, onShorten }) {
+  const { word } = offer?.thing ?? {}, many = ['columns', 'pictures', 'references'].includes(word)
   return <div class="full-slide" role="status">
     <Icon name="alert" size={15} />
-    <span>Too full: this slide has more on it than fits.</span>
+    <span>{!found ? `There is hardly any room for the ${word} on this slide.` : offer?.isNew ? `Too full: ${word ? `the ${word} ${many ? 'do' : 'does'} not fit` : 'what you added does not fit'} on this slide.` : 'Too full: this slide has more on it than fits.'}</span>
     <span class="spacer" />
-    {found.size && <button type="button" class="btn is-small" onClick={onCompact} title="Smaller text, heading and gaps, still large enough to read">Make it compact</button>}
-    {parts > 1 && <button type="button" class="btn is-small" onClick={onSplit} title="Shares its text out; the heading is on each of them">Split into {parts} slides</button>}
-    <button type="button" class="btn is-small" onClick={onShorten} title="An AI proposes a shorter text; your words go into the notes"><Icon name="ai" size={13} />Shorten with AI</button>
+    {offer?.beside && <button type="button" class="btn is-small" onClick={onBeside} title="The text on the left, this on the right">Place {many ? 'them' : 'it'} beside the text</button>}
+    {found?.size && <button type="button" class="btn is-small" onClick={onCompact} title="Smaller text, heading and gaps, still large enough to read">Make the slide compact</button>}
+    {!offer && parts > 1 && <button type="button" class="btn is-small" onClick={onSplit} title="Shares its text out; the heading is on each of them">Split into {parts} slides</button>}
+    {found && <button type="button" class="btn is-small" onClick={onShorten} title="An AI proposes a shorter text; your words go into the notes"><Icon name="ai" size={13} />Shorten with AI</button>}
+    {offer && <button type="button" class="btn is-small is-primary" onClick={onMove} title="On the next slide, under the same heading">Move {word ? `the ${word}` : 'it'} to a new slide</button>}
   </div>
 }
 
