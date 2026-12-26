@@ -59,14 +59,14 @@ export function savedConnection(given, before = null, { newId = randomId } = {})
     ...(key ? { key } : {}),
     // The person's own choice for small and for larger work; none is automatic.
     models: Object.fromEntries(MODEL_ROLES.filter(role => models[role]).map(role => [role, words(models[role], 200)])),
-    // How each model was found to answer (models.js), and which are strong where names say nothing.
+    // How each model was found to answer (models.js), and which are strong where names say nothing, or cannot read pictures.
     learned: { ...(same ? before.learned : {}), ...cleanLearned(given.learned) },
   }
 }
 
 export const FORMS = ['schema', 'json', 'plain']
-const cleanLearned = learned => Object.fromEntries(Object.entries(learned ?? {}).slice(0, 200).map(([model, { form, role } = {}]) =>
-  [words(model, 200), { ...(FORMS.includes(form) || form === 'none' ? { form } : {}), ...(MODEL_ROLES.includes(role) ? { role } : {}) }]))
+const cleanLearned = learned => Object.fromEntries(Object.entries(learned ?? {}).slice(0, 200).map(([model, { form, role, sees } = {}]) =>
+  [words(model, 200), { ...(FORMS.includes(form) || form === 'none' ? { form } : {}), ...(MODEL_ROLES.includes(role) ? { role } : {}), ...(typeof sees === 'boolean' ? { sees } : {}) }]))
 
 /** What the page may know of a connection: that it has a key, not which. */
 export function shownConnection({ key, ...connection }) { return { ...connection, hasKey: !!key } }

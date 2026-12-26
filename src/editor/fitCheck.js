@@ -5,6 +5,15 @@ import { FITS, MEASURE } from '../build/measureSlide.js'
 
 const pause = time => new Promise(done => setTimeout(done, time))
 
+// The labels of the slide's drawings that run over their edge, where they are cut off.
+function cutLabels(document, index) {
+  const slide = document.querySelectorAll('deck-stage > section:not([data-extra-page])')[index]
+  return [...slide?.querySelectorAll('.themed-picture svg text') ?? []].flatMap(text => {
+    const box = text.getBoundingClientRect(), edge = text.ownerSVGElement.getBoundingClientRect()
+    return box.width && (box.left < edge.left - 2 || box.right > edge.right + 2 || box.top < edge.top - 2 || box.bottom > edge.bottom + 2) ? [`The label "${text.textContent.replace(/\s+/g, ' ').trim()}" runs over the edge of the drawing`] : []
+  })
+}
+
 export function createFitCheck({ width, height }) {
   const frame = Object.assign(document.createElement('iframe'), { className: 'off-stage', title: '', tabIndex: -1, src: './?editor=1&embedded=1' })
   frame.setAttribute('aria-hidden', 'true')
@@ -24,7 +33,7 @@ export function createFitCheck({ width, height }) {
   document.body.append(frame)
   const post = message => frame.contentWindow.postMessage(message, location.origin)
 
-  async function draw({ source, index, overrides, tag }) {
+  async function draw({ source, index, overrides, tag, drawing = false }) {
     if (!await ready) return { problems: [], failure: null }
     const drawn = next(data => data.deckRendered, 15000)
     const part = tag ? next(data => data.deckPart?.tag === tag, 25000) : null
@@ -37,7 +46,7 @@ export function createFitCheck({ width, height }) {
     await Promise.race([Promise.all([page.document.fonts.ready, ...[...page.document.images].map(image => image.decode().catch(() => {}))]), pause(4000)])
     await pause(120)
     page.__index = index
-    return { problems: page.eval(MEASURE).filter(problem => FITS.test(problem)), failure: null }
+    return { problems: [...page.eval(MEASURE).filter(problem => FITS.test(problem)), ...(drawing ? cutLabels(page.document, index) : [])], failure: null }
   }
 
   let last = Promise.resolve()

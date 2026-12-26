@@ -27,7 +27,7 @@ import { AiPanel } from './AiPanel.jsx'
 // The settings on the right, of one thing at a time: what is selected on the
 // slide, else the slide; or another panel of the row at the right edge
 // (Rail.jsx), or the slide's Markdown.
-export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, translation, onAskAi,
+export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, onWanted, translation, onAskAi, onRedraw,
   command, onSelect, onInsert, onListed, present, home, reloadPreview, onDraw, drawn, page, rendered }) {
   const { deck, manifests, selectedIndex, range } = state
   const slide = deck.slides[selectedIndex]
@@ -51,18 +51,18 @@ export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, w
         : view === 'audience' ? <AudiencePanel state={state} edit={edit} onSelect={onSelect} onInsert={onInsert} present={present} home={home} reloadPreview={reloadPreview} />
         : view === 'drawings' ? <DrawingsPanel state={state} onDraw={onDraw} onSelect={onSelect} drawn={drawn} reloadPreview={reloadPreview} />
           : view === 'find' ? <FindPanel deck={deck} selectedIndex={selectedIndex} edit={edit} onSelect={onSelect} page={page} drawn={rendered} />
-          : view === 'ai' ? <AiPanel ai={ai} state={state} picked={picked} wanted={wanted} translation={translation} />
+          : view === 'ai' ? <AiPanel ai={ai} state={state} picked={picked} wanted={wanted} onWanted={onWanted} translation={translation} />
           : !slide ? <p class="empty">Add a slide to get started.</p>
             : view === 'markdown' ? <SlideMarkdown key={selectedIndex} deck={deck} slide={slide} problems={slideDiagnostics(state.diagnostics, slide)} slideEdit={slideEdit} pickFile={pickFile} takenRooms={takenRooms} />
               : <>
-                {picked && <div class="form"><ObjectPanel picked={picked} write={writePicked} registry={state.registry} pickFile={pickFile} state={state} edit={edit} onView={onView} page={page} /></div>}
+                {picked && <div class="form"><ObjectPanel picked={picked} write={writePicked} registry={state.registry} pickFile={pickFile} state={state} edit={edit} onView={onView} page={page} onRedraw={onRedraw} /></div>}
                 {/* Kept meanwhile, so that the pictures of the layouts are there at once afterwards. */}
                 <div class="form" hidden={!!picked}>
                   <Diagnostics items={slideDiagnostics(state.diagnostics, slide)} />
                   {slide.include && !several ? <IncludeForm key={selectedIndex} slide={slide} slideEdit={slideEdit} />
                     : <LayoutChoice deck={deck} range={range} slide={slide} manifests={manifests} edit={edit} slideEdit={slideEdit} onEditLayout={onEditLayout} overrides={overrides} onAskAi={onAskAi} />}
                   {!several && <>
-                    <PropsForm slide={slide} manifest={manifests.layouts[slide.meta.layout ?? 'generic']} slideEdit={slideEdit} addPictures={addPictures} />
+                    <PropsForm slide={slide} manifest={manifests.layouts[slide.meta.layout ?? 'generic']} slideEdit={slideEdit} addPictures={addPictures} onAskAi={onAskAi} onRedraw={(name, src, alt) => onRedraw({ src, alt, spot: { slide: selectedIndex, prop: name, diagram: false } })} />
                     <SlideMeta key={selectedIndex} slide={slide} slideEdit={slideEdit} />
                   </>}
                 </div>

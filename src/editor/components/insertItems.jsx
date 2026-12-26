@@ -14,7 +14,7 @@ const GROUPS = [
   { title: 'Numbers', items: [['chart', 'Bar chart', 'chart'], ['linechart', 'Line chart', 'chart'], ['datafile', 'Chart from a file', 'chart', 'A CSV or Excel file'], ['figures', 'Key figures', 'numbered-list', 'One to four large numbers'], ['numbers', 'Table of numbers', 'table', 'Aligned, sorted and highlighted by mdeck'], ['textTable', 'Table to write in', 'table']] },
   { title: 'Code and science', items: [['code', 'Code', 'code'], ['codeRun', 'Code to run', 'play', 'You or your readers change it on the slide and run it: Python or JavaScript'], ['formula', 'Formula', 'formula'], ['inlineFormula', 'Formula in the text', 'formula'], ['theorem', 'Theorem or proof', 'box']] },
   { title: 'Sources and notes', items: [['citation', 'Citation', 'reader', 'Cites a work of your sources in the text'], ['footnote', 'Footnote', 'footnote'], ['bibliography', 'List of references', 'reader']] },
-  { title: 'Pictures and media', items: [['picture', 'Picture', 'picture'], ['video', 'Video', 'play'], ['qrcode', 'QR code', 'join']] },
+  { title: 'Pictures and media', items: [['picture', 'Picture', 'picture'], ['drawing', 'Drawing by AI', 'pen', 'From your description, in the colors of your theme'], ['video', 'Video', 'play'], ['qrcode', 'QR code', 'join']] },
 ]
 const INLINE = { inlineFormula: 'formula', footnote: 'footnote' }
 

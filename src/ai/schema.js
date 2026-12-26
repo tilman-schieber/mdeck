@@ -28,11 +28,24 @@ const KINDS = {
   remove: object({ kind: kind('remove'), slide: whole('Number of the slide'), why }),
 }
 export const CHANGE_KINDS = Object.keys(KINDS)
+// Asked for on its own, with its own instructions (drawing.js).
+const DRAWING = object({
+  kind: kind('drawing'), form: { type: 'string', enum: ['svg', 'diagram'] }, name: text('A file name of two or three words, such as water-cycle'),
+  alt: text('What it shows, for people who cannot see it: one sentence in the language of the slide'),
+  source: text('The whole <svg> element, or the whole block from :::diagram to :::'), why,
+})
+const formOf = name => name === 'drawing' ? DRAWING : Object.hasOwn(KINDS, name) ? KINDS[name] : null
 
 /** The schema of an answer with changes of these kinds. */
 export const answerSchema = (kinds = CHANGE_KINDS) => object({
   message: text('One or two sentences to the person: what you did, what you left open. No list of the changes.'),
   changes: { type: 'array', items: kinds.length === 1 ? KINDS[kinds[0]] : { anyOf: kinds.map(name => KINDS[name]) } },
+})
+
+/** The schema of an answer with a drawing (drawing.js): none where there is nothing to draw. */
+export const drawingSchema = () => object({
+  message: text('One or two sentences to the person: what you left out or could not read, or why there is no drawing; else empty.'),
+  changes: { type: 'array', items: DRAWING },
 })
 
 /** The schema of an answer with slides in another language (translate.js). */
@@ -48,7 +61,7 @@ export const translationSchema = () => object({
 /** What is wrong with a change as it came, or null. */
 export function changeProblem(change) {
   if (!change || typeof change !== 'object' || Array.isArray(change)) return 'A change is not an object'
-  const form = Object.hasOwn(KINDS, change.kind) ? KINDS[change.kind] : null
+  const form = formOf(change.kind)
   if (!form) return `"${change.kind}" is not a kind of change; use one of: ${CHANGE_KINDS.join(', ')}`
   for (const [name, { type }] of Object.entries(form.properties)) {
     const value = change[name]
@@ -58,11 +71,12 @@ export function changeProblem(change) {
 }
 // A model that is not held to the schema leaves out what does not apply.
 export function filledChange(change) {
-  if (!change || typeof change !== 'object' || !Object.hasOwn(KINDS, change.kind)) return change
+  if (!change || typeof change !== 'object' || !formOf(change.kind)) return change
   const next = { ...change }
   if (next.why === undefined) next.why = ''
   if (next.kind === 'layout') { next.areas ??= []; next.title ??= '' }
   if (next.kind === 'interactive') { next.slide ??= 0; next.after ??= 0 }
+  if (next.kind === 'drawing') { next.name ??= ''; next.alt ??= ''; next.form ??= /^\s*:::/.test(next.source) ? 'diagram' : 'svg' }
   for (const name of ['slide', 'after']) if (/^\d+$/.test(next[name])) next[name] = Number(next[name])
   return next
 }

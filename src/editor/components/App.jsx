@@ -44,6 +44,7 @@ import { roomsIn } from '../../live/roomTag.js'
 import { freeSlideId } from '../../core/slideId.js'
 import { designUrl, launchPageUrl } from '../designLink.js'
 import { shownKeys } from '../keys.js'
+import { svgMarkup } from '../../core/svgMarkup.js'
 
 const GUIDES = 'https://mdeck.tilmans.ch/docs/'
 // Slides that were copied, also for another talk in another tab.
@@ -92,6 +93,13 @@ export function App() {
   const more = useRef({})
   const [home] = useState(launchPageUrl)
   const [pictureError, setPictureError] = useState(null)
+  // Drawings that follow the theme and were added since the preview was loaded: { path: markup }.
+  const [addedDrawings, setAddedDrawings] = useState({})
+  const savePicture = async file => {
+    const saved = await savePictureFile(file)
+    if (/\.svg$/i.test(saved.path)) { const markup = svgMarkup(await file.text()); if (/var\(--/.test(markup)) setAddedDrawings(now => ({ ...now, [saved.path]: markup })) }
+    return saved
+  }
   // Saves the pictures beside the deck, then puts them on the slide they were
   // given to, also when another one is selected by then.
   const addPictures = async (files, place = {}) => {
@@ -101,7 +109,9 @@ export function App() {
     setPictureError(null)
     try {
       const paths = []
-      for (const file of files) paths.push((await savePictureFile(file)).path)
+      for (const file of files) paths.push((await savePicture(file)).path)
+      // Its settings come next.
+      if (paths.length === 1 && !place.prop && !place.replace && stateRef.current.deck.slides[stateRef.current.selectedIndex]?.id === slide.id) { panel.expect(); canvas.current?.({ pick: `](${paths[0]})` }) }
       edit(d => d.slides.some(s => s.id === slide.id) ? placePictures(d, slide.id, paths, manifests.layouts[slide.meta.layout ?? 'generic'], place) : d.source)
     } catch (error) { setPictureError(error.message) }
   }
@@ -143,7 +153,7 @@ export function App() {
   // An Excel file with several tables: { file, sheets, pick }.
   const [sheets, setSheets] = useState(null)
   const chooseSheet = (found, file) => new Promise(done => setSheets({ file, sheets: found, pick: sheet => { setSheets(null); done(sheet) } }))
-  const pickFile = async file => (await savePictureFile(holdsNumbers(file) ? await dataFileFrom(file, { chooseSheet }) : file)).path
+  const pickFile = async file => (await savePicture(holdsNumbers(file) ? await dataFileFrom(file, { chooseSheet }) : file)).path
   // A file of numbers becomes a chart of its own, which stays linked to it.
   const addData = async file => {
     setPictureError(null)
@@ -165,6 +175,7 @@ export function App() {
 
   const insert = what => {
     // Which work is chosen among the talk's sources.
+    if (what === 'drawing') return askAi('drawing')
     if (what === 'citation') return panel.show('sources')
     if (inlineThing(what)) return canvas.current?.({ ask: inlineThing(what) })
     // The settings of the new thing are what comes next.
@@ -225,12 +236,13 @@ export function App() {
   // Layouts made of areas go to the preview with the deck, so that one that was
   // just changed shows without loading the page again.
   const { layouts: ownLayouts } = state.manifests
-  const overrides = useMemo(() => ({ layouts: Object.fromEntries(Object.entries(ownLayouts).filter(([, manifest]) => manifest.areas)) }), [ownLayouts])
+  const overrides = useMemo(() => ({ layouts: Object.fromEntries(Object.entries(ownLayouts).filter(([, manifest]) => manifest.areas)), svgs: addedDrawings }), [ownLayouts, addedDrawings])
   // The AI: the task someone came for from elsewhere, and what it proposed.
   const [wanted, setWanted] = useState(null)
   const askAi = task => { setTranslating(null); setWanted({ task }); panel.show('ai') }
+  const askRedraw = redraw => { setTranslating(null); setWanted({ redraw }); panel.show('ai') }
   const reviewing = panel.open && panel.view === 'ai'
-  const ai = useAssistant({ state, stateRef, edit, select, overrides, active: reviewing, addLayouts: (registry, ids) => { shownLayouts.current = ids; dispatch({ type: 'setRegistry', registry }) } })
+  const ai = useAssistant({ state, stateRef, edit, select, savePicture, overrides, active: reviewing, addLayouts: (registry, ids) => { shownLayouts.current = ids; dispatch({ type: 'setRegistry', registry }) } })
   const languages = useLanguages({ state, stateRef, edit, flush })
   const [arrival] = useState(readArrival)
   // { from, start }: the language this one is being brought up to date with.
@@ -345,7 +357,7 @@ export function App() {
       {panel.open && <aside class="editor-panel" aria-label="Settings">
         <Resizer onResize={panel.resize} min={260} />
         <SidePanel state={state} view={panel.view} picked={shown} edit={edit} slideEdit={slideEdit} addPictures={addPictures} writePicked={writePicked} pickFile={pickFile} takenRooms={takenRooms}
-          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} translation={translation} onAskAi={askAi}
+          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} onWanted={setWanted} translation={translation} onAskAi={askAi} onRedraw={askRedraw}
           command={value => canvas.current?.(value)} onSelect={select} onInsert={insert} present={present} home={home} reloadPreview={reloadPreview} onDraw={draw} drawn={inked} page={drawing.page} rendered={drawing.count}
           onListed={() => edit(d => insertSlide(d, d.slides.length, '# References\n\n<bibliography />'))} />
       </aside>}

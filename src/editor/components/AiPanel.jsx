@@ -6,25 +6,30 @@ import { ConnectionForm } from './AiConnection.jsx'
 import { ChangeCard } from './ChangeCard.jsx'
 import { Field } from './Field.jsx'
 import { TranslationBox } from './Languages.jsx'
+import { RedrawBox } from './RedrawPicture.jsx'
+import { spotForNew } from '../../ai/placeDrawing.js'
 
 const TASKS = {
   spelling: { label: 'Fix spelling', icon: 'check', now: true, title: 'Spelling, grammar and punctuation of the slides chosen below' },
   shorten: { label: 'Shorten', icon: 'remove', now: true, title: 'Fewer words on the slides chosen below; your words go into the notes' },
   layout: { label: 'Other layouts', icon: 'columns', now: true, title: 'Three other arrangements of this slide' },
   new: { label: 'New slides', icon: 'add', placeholder: 'What are the new slides about? For example: two slides on how a vaccine works, for pupils of 14' },
+  drawing: { label: 'Drawing', icon: 'pen', placeholder: 'What should the drawing show? For example: the water cycle, with sea, clouds, rain and river' },
   interactive: { label: 'Interactive part', icon: 'finger', placeholder: 'What should one be able to try? For example: a curve of growth, with a slider for the rate' },
 }
 const STEPS = {
   start: () => 'Starting…', try: ({ model }) => `Trying how ${model} answers. This happens once…`,
   ask: ({ model }) => `${model} is working on it…`,
+  redraw: ({ model }) => `${model} is redrawing the picture…`, draw: ({ model }) => `${model} is drawing…`,
   translate: ({ part, parts, language }) => `Writing ${language}${parts > 1 ? `, part ${part} of ${parts}` : ''}…`,
   check: () => 'Checking that it works and fits…', repair: ({ count }) => `Having ${count === 1 ? 'one change' : `${count} changes`} corrected…`, other: () => 'Making another version…',
 }
 
 // Asking the AI, and deciding on what it proposes. `wanted` is the task the
-// person came for from elsewhere in the editor: { task, at }. `translation`
+// person came for from elsewhere in the editor: { task }, or { redraw } with
+// the picture to redraw; `onWanted(null)` when that is done. `translation`
 // is the language they are bringing this one up to date with, if they are.
-export function AiPanel({ ai, state, picked, wanted, translation }) {
+export function AiPanel({ ai, state, picked, wanted, onWanted, translation }) {
   const { connect } = ai
   const [form, setForm] = useState(null) // the connection to change, or 'new'
   // Stays until the first connection works.
@@ -33,7 +38,8 @@ export function AiPanel({ ai, state, picked, wanted, translation }) {
   if (form || !connect.current) return <ConnectionForm key={form?.id ?? 'new'} connection={form === 'new' ? null : form} first={!connect.list.length} onSave={connect.save} onDone={() => setForm(null)}
     onCancel={connect.list.length ? () => setForm(null) : null} onRemove={async id => { await connect.remove(id); setForm(null) }} />
   return <div class="form ai-panel">
-    {translation?.wanted && translation.languages.ready ? <TranslationBox key={translation.wanted.from} ai={ai} {...translation} onConnection={setForm} /> : <RequestBox ai={ai} state={state} picked={picked} wanted={wanted} onConnection={setForm} />}
+    {wanted?.redraw ? <RedrawBox key={wanted.redraw.src} ai={ai} state={state} redraw={wanted.redraw} onConnection={setForm} onClose={() => onWanted(null)} />
+      : translation?.wanted && translation.languages.ready ? <TranslationBox key={translation.wanted.from} ai={ai} {...translation} onConnection={setForm} /> : <RequestBox ai={ai} state={state} picked={picked} wanted={wanted} onConnection={setForm} />}
     <Changes ai={ai} state={state} />
   </div>
 }
@@ -56,11 +62,11 @@ function RequestBox({ ai, state, picked, wanted, onConnection }) {
   const { model, chosen, ask, none, role } = ai.picked(task, text)
   const indexes = !any ? [] : scope === 'talk' ? deck.slides.map((_, index) => index) : scope === 'range' ? range : [selectedIndex]
   const selected = about && scope === 'slide' && picked?.text ? picked.text : ''
-  const send = (which, words = '') => ai.ask({ task: which, text: words, scope: which === 'layout' ? [selectedIndex] : indexes, notes, selected: which === 'free' ? selected : '' })
+  const send = (which, words = '') => which === 'drawing' ? ai.draw({ spot: spotForNew(deck, selectedIndex, picked, state.manifests), wish: words }) : ai.ask({ task: which, text: words, scope: which === 'layout' ? [selectedIndex] : indexes, notes, selected: which === 'free' ? selected : '' })
   const submit = event => { event?.preventDefault(); if (!text.trim() || run || !model) return; send(task, text); setText(''); setTask('free') }
   const chip = which => {
     const { label, icon, now, title } = TASKS[which]
-    return <button key={which} type="button" class={`btn is-small${task === which ? ' is-primary' : ''}`} title={now && model ? `${title}, by ${ai.picked(which).model?.id}` : title} disabled={!!run || !model || (now && !any)} aria-pressed={now ? undefined : task === which}
+    return <button key={which} type="button" class={`btn is-small${task === which ? ' is-primary' : ''}`} title={now && model ? `${title}, by ${ai.picked(which).model?.id}` : title} disabled={!!run || !model || ((now || which === 'drawing') && !any)} aria-pressed={now ? undefined : task === which}
       onClick={() => now ? send(which) : task === which ? setTask('free') : start(which)}><Icon name={icon} size={13} />{label}</button>
   }
   const scopes = [['slide', 'This slide'], several && ['range', `${range.length} slides`], ['talk', 'Whole talk']].filter(Boolean)
@@ -68,16 +74,17 @@ function RequestBox({ ai, state, picked, wanted, onConnection }) {
     <textarea ref={box} rows={4} aria-label="What should change?" value={text} placeholder={TASKS[task]?.placeholder ?? 'What should change? For example: make this shorter, or explain the second point with a chart'}
       onInput={event => setText(event.currentTarget.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); submit() } }} />
     <div class="ai-chips">{Object.keys(TASKS).map(chip)}</div>
-    {any && <span class="segmented" role="group" aria-label="Which slides">{scopes.map(([id, label]) => <button key={id} type="button" class={scope === id ? 'is-active' : ''} aria-pressed={scope === id} onClick={() => setScope(id)}>{label}</button>)}</span>}
-    {picked?.text && scope === 'slide' && <label class="insert-check"><input type="checkbox" checked={about} onChange={event => setAbout(event.currentTarget.checked)} />About what is selected on the slide</label>}
-    <label class="insert-check"><input type="checkbox" checked={notes} onChange={event => setNotes(event.currentTarget.checked)} />Send my notes, too</label>
+    {any && task !== 'drawing' && <span class="segmented" role="group" aria-label="Which slides">{scopes.map(([id, label]) => <button key={id} type="button" class={scope === id ? 'is-active' : ''} aria-pressed={scope === id} onClick={() => setScope(id)}>{label}</button>)}</span>}
+    {picked?.text && scope === 'slide' && task !== 'drawing' && <label class="insert-check"><input type="checkbox" checked={about} onChange={event => setAbout(event.currentTarget.checked)} />About what is selected on the slide</label>}
+    {task !== 'drawing' && <label class="insert-check"><input type="checkbox" checked={notes} onChange={event => setNotes(event.currentTarget.checked)} />Send my notes, too</label>}
     <ModelChoice connect={connect} role={role} model={model} chosen={chosen} ask={ask} none={none} onConnection={onConnection} />
     <div class="row">
       {run ? <button type="button" class="btn" onClick={ai.stop}>Stop</button> : <button type="submit" class="btn is-primary" disabled={!text.trim() || !model}><Icon name="ai" size={14} />Ask</button>}
       <Said run={run} />
     </div>
     <Said said={run ? null : said} />
-    {!ai.items.length && !run && <p class="hint-text">{connect.current.name} gets the text of your whole talk and the titles of your sources, so that what it writes fits in. Nothing changes in your talk until you accept it.</p>}
+    {!ai.items.length && !run && task === 'drawing' && <p class="hint-text">It comes onto the slide you see, in the colors of your theme. {connect.current.name} gets what you write and the text of this slide.</p>}
+    {!ai.items.length && !run && task !== 'drawing' && <p class="hint-text">{connect.current.name} gets the text of your whole talk and the titles of your sources, so that what it writes fits in. Nothing changes in your talk until you accept it.</p>}
   </form>
 }
 

@@ -58,6 +58,25 @@ export function pickModel(connection, models, role) {
   return { none: true }
 }
 
+// Names of models that read only text, where the service does not say.
+const BLIND = /gpt-oss|gpt-3\.5|\bo[13]-mini/i
+/** Whether a model reads pictures: true, false, or null where only trying tells. */
+export const seesPictures = (model, learned = {}) => learned[model.id]?.sees ?? model.sees ?? (BLIND.test(model.id) ? false : null)
+
+/**
+ * As pickModel, for a request with a picture: a model that cannot read one is
+ * passed over, also the person's own choice, which is `instead` then; `blind`
+ * where no model of the service can.
+ */
+export function pickSeeing(connection, models, role) {
+  const usual = pickModel(connection, models, role)
+  if (usual.none || (usual.model && seesPictures(usual.model, connection.learned) !== false)) return usual
+  const seeing = models.filter(model => seesPictures(model, connection.learned) !== false)
+  const next = pickModel({ ...connection, models: {} }, seeing, role)
+  if (next.none) return { blind: true }
+  return { ...next, ...(usual.chosen ? { instead: usual.model.id } : {}) }
+}
+
 /** The models that write text, for a list to choose from: the quick and strong picks first. */
 export function writingModels(connection, models) {
   const first = ['strong', 'quick'].map(role => pickModel({ ...connection, models: {} }, models, role).model?.id)

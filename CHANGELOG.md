@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Redraw with AI** in a picture's settings turns a diagram, sketch or simple chart into a drawing in the colors of your theme. You compare it with your picture before you accept it, and the picture stays in your files. It needs an AI model that can read pictures.
+- **Drawing** under **Ask AI**, and **Drawing by AI** under **More**, draw what you describe onto the slide.
+- A picture you add is selected, so that its settings show.
+- Fixed: an SVG file that follows the theme and is added in the editor shows in the theme's colors at once, not only after the page was loaded again.
 - **Find and replace** in the editor, in the menu or with ⌘F or Ctrl+F: looks through all slides, their settings and your notes, and replaces one place or all of them. Names of files, addresses and tags stay as they are.
 - Charts from a CSV or Excel file in the editor: choose **More** and **Chart from a file**, or drop the file on the slide. A chart that is there takes its numbers from a file under **In a file**. Of an Excel file with several sheets you choose one; its table is copied as CSV. The chart stays linked: numbers changed in the editor are saved in the file, and with `mdeck edit` a file saved from Excel shows at once. **On the slide** copies the file's numbers onto the slide; before, it put in made-up ones. Files that Excel saves in its older alphabet or with thousands separators are read, too.
 - Rows and columns of a chart's numbers have a button to delete them.

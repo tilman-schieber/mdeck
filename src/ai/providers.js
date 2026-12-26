@@ -10,9 +10,11 @@ export class AiError extends Error {
   constructor(code, message, { status = null, detail = '' } = {}) { super(message); this.code = code; this.status = status; this.detail = detail }
 }
 
-// A message's content is a text, or a list of texts of which the first stays the same.
+// A message's content is a text, or a list of texts of which the first stays
+// the same. A picture among them is { picture: { type, data } }, in base64.
 const partsOf = content => [content].flat()
-const whole = ({ role, content }) => ({ role, content: partsOf(content).join('\n\n') })
+const textIn = content => partsOf(content).filter(part => typeof part === 'string').join('\n\n')
+const picturesIn = content => partsOf(content).flatMap(part => part.picture ?? [])
 
 const secretsOut = (text, key) => key ? String(text).replaceAll(key, '…') : String(text)
 function errorFor(connection, status, detail = '') {
@@ -98,7 +100,7 @@ const anthropic = {
       for await (const model of client.models.list({ limit: 100 }, { signal })) {
         list.push({
           id: model.id, name: model.display_name, context: model.max_input_tokens ?? null, output: model.max_tokens ?? null, created: Date.parse(model.created_at) || 0, writes: true,
-          schema: model.capabilities?.structured_outputs?.supported ?? null, effort: model.capabilities?.effort?.supported ?? null,
+          sees: model.capabilities?.image_input?.supported ?? null, schema: model.capabilities?.structured_outputs?.supported ?? null, effort: model.capabilities?.effort?.supported ?? null,
         })
       }
       return list
@@ -114,7 +116,7 @@ const anthropic = {
         // The instructions are the same from request to request; read again they cost a twentieth.
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         // So is the talk, the first part of a message, when changes go back or the next request comes.
-        messages: messages.map(({ role, content }) => ({ role, content: partsOf(content).map((text, i, all) => ({ type: 'text', text, ...(i === 0 && all.length > 1 ? { cache_control: { type: 'ephemeral' } } : {}) })) })),
+        messages: messages.map(({ role, content }) => ({ role, content: partsOf(content).map((text, i, all) => text.picture ? { type: 'image', source: { type: 'base64', media_type: text.picture.type, data: text.picture.data } } : ({ type: 'text', text, ...(i === 0 && all.length > 1 ? { cache_control: { type: 'ephemeral' } } : {}) })) })),
         ...(Object.keys(config).length ? { output_config: config } : {}),
         ...(PASSES_ON.test(model.id) && connection.address === 'https://api.anthropic.com' ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
       }, { signal })
@@ -133,6 +135,10 @@ const FORMATS = {
   json: () => ({ response_format: { type: 'json_object' } }),
   plain: () => ({}),
 }
+const openaiMessage = ({ role, content }) => {
+  const pictures = picturesIn(content)
+  return { role, content: pictures.length ? [{ type: 'text', text: textIn(content) }, ...pictures.map(({ type, data }) => ({ type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }))] : textIn(content) }
+}
 const openai = {
   async models(connection, options) {
     const { data, models } = await answer(connection, await call(connection, '/models', options))
@@ -143,11 +149,12 @@ const openai = {
       context: model.context_length ?? model.context_window ?? model.max_context_length ?? null, output: model.top_provider?.max_completion_tokens ?? null,
       // OpenRouter says what goes in and out; others only have names.
       writes: model.architecture?.output_modalities ? model.architecture.output_modalities.includes('text') && !model.architecture.output_modalities.includes('image') : null,
+      sees: model.architecture?.input_modalities?.includes('image') ?? null,
       schema: model.supported_parameters ? model.supported_parameters.includes('structured_outputs') : null,
     }))
   },
   async complete(connection, { model, system, messages, schema, form, onText, signal, fetch }) {
-    const response = await call(connection, '/chat/completions', { signal, fetch, headers: { Accept: 'text/event-stream' }, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages.map(whole)], ...FORMATS[form](schema) } })
+    const response = await call(connection, '/chat/completions', { signal, fetch, headers: { Accept: 'text/event-stream' }, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages.map(openaiMessage)], ...FORMATS[form](schema) } })
     let stop = null, served = model.id, usage = null
     if (/json/.test(response.headers.get('content-type') ?? '')) {
       // A service that does not send pieces.
@@ -182,6 +189,9 @@ export function roomFor(letters, most) {
   const needed = Math.ceil(letters / 3) + 16000
   return Math.min(most || Infinity, Math.max(8192, Math.ceil(needed / 8192) * 8192))
 }
+const ollamaMessage = ({ role, content }) => { const pictures = picturesIn(content); return { role, content: textIn(content), ...(pictures.length ? { images: pictures.map(({ data }) => data) } : {}) } }
+// What a picture takes of the room, in letters.
+const PICTURE_ROOM = 6000
 const ollama = {
   async models(connection, options) {
     const { models } = await answer(connection, await call(connection, '/api/tags', options))
@@ -190,14 +200,14 @@ const ollama = {
       let shown = {}
       try { shown = await answer(connection, await call(connection, '/api/show', { ...options, body: { model: name } })) } catch (error) { if (error.code === 'stopped') throw error }
       const context = Object.entries(shown.model_info ?? {}).find(([key]) => key.endsWith('.context_length'))?.[1] ?? null
-      return { id: name, name, created: Date.parse(at) || 0, context, output: null, size: billions(shown.details?.parameter_size ?? details?.parameter_size), writes: shown.capabilities ? shown.capabilities.includes('completion') : null, schema: true }
+      return { id: name, name, created: Date.parse(at) || 0, context, output: null, size: billions(shown.details?.parameter_size ?? details?.parameter_size), writes: shown.capabilities ? shown.capabilities.includes('completion') : null, sees: shown.capabilities ? shown.capabilities.includes('vision') : null, schema: true }
     }))
   },
   async complete(connection, { model, system, messages, schema, form, onText, signal, fetch }) {
-    const letters = system.length + messages.reduce((sum, message) => sum + whole(message).content.length, 0)
+    const letters = system.length + messages.reduce((sum, message) => sum + textIn(message.content).length + picturesIn(message.content).length * PICTURE_ROOM, 0)
     const room = roomFor(letters, model.context)
     if (letters / 3 > room) throw new AiError('long', 'The request is too long for this model. Choose a model that can read more.')
-    const response = await call(connection, '/api/chat', { signal, fetch, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages.map(whole)], options: { num_ctx: room }, ...(form === 'schema' ? { format: schema } : form === 'json' ? { format: 'json' } : {}) } })
+    const response = await call(connection, '/api/chat', { signal, fetch, body: { model: model.id, stream: true, messages: [{ role: 'system', content: system }, ...messages.map(ollamaMessage)], options: { num_ctx: room }, ...(form === 'schema' ? { format: schema } : form === 'json' ? { format: 'json' } : {}) } })
     let last = null
     for await (const line of linesOf(connection, response)) {
       if (!line.trim()) continue
@@ -213,7 +223,7 @@ const ollama = {
 
 const PROVIDERS = { anthropic, openai, ollama }
 
-/** The models of a connection: { id, name, context, output, size, writes, schema … }, null where unknown. */
+/** The models of a connection: { id, name, context, output, size, writes, sees, schema … }, null where unknown. */
 export const listModels = (connection, options = {}) => PROVIDERS[connection.kind].models(connection, options)
 
 /**

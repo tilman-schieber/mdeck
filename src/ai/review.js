@@ -10,7 +10,10 @@ import { insertSlide, moveSlide, removeSlide, replaceSlideSource, setDeckConfig,
 import { openTagsIn } from '../core/tags.js'
 import { validateAreas } from '../layouts/areas.js'
 import { draftManifest, freeId, layoutToml } from '../editor/layouts.js'
+import { placeDrawing } from './placeDrawing.js'
 import { changeProblem, filledChange } from './schema.js'
+import { cleanDrawing, drawingUrl } from './svg.js'
+import { readDiagram } from '../core/diagram.js'
 
 export const slideTexts = deck => deck.slides.map(({ source }) => deck.source.slice(source.start, source.end))
 // The deck's settings, as they are written before the first slide.
@@ -133,11 +136,11 @@ export class Review {
 
   /**
    * Takes in a change that came from the AI. `instead` is the item it is a
-   * new version of. Returns the item; its `problems` say what does not work.
+   * new version of, `spot` where a drawing goes (placeDrawing.js). Returns the item; its `problems` say what does not work.
    */
-  add(from, given, { instead = null } = {}) {
+  add(from, given, { instead = null, spot = null } = {}) {
     const raw = filledChange(given)
-    const item = { id: `c${++this.count}`, given: raw, change: null, kind: raw?.kind, key: null, was: null, problems: [], from }
+    const item = { id: `c${++this.count}`, given: raw, change: null, kind: raw?.kind, key: null, was: null, problems: [], from, ...(spot ? { spot } : {}) }
     const problem = changeProblem(raw)
     if (problem) item.problems.push(problem)
     else {
@@ -167,6 +170,7 @@ export class Review {
   // Which slide it is about, by key.
   place(item) {
     const { change, from } = item
+    if (change.kind === 'drawing') { item.key = from.keys[item.spot.slide]; item.was = from.texts[item.spot.slide]; return }
     const count = from.keys.length
     const isNew = change.kind === 'new' || (change.kind === 'interactive' && !change.slide)
     if (!isNew) {
@@ -187,6 +191,7 @@ export class Review {
   // stays as it was, and a new layout gets its name.
   prepare(item) {
     const { change, from } = item
+    if (change.kind === 'drawing') { this.prepareDrawing(item); return }
     if (typeof change.source !== 'string') return
     // A model may write the lines between slides all the same.
     change.source = `${change.source.replace(/\r\n/g, '\n').replace(/^\s*---[ \t]*\n/, '').replace(/\n---[ \t]*\s*$/, '\n').trim()}\n`
@@ -232,6 +237,22 @@ export class Review {
     if (item.was != null && change.kind !== 'interactive' && sameText(change.source, item.was)) item.problems.push('This changes nothing')
   }
 
+  // A drawing is cleaned before anything shows it; a diagram has to be one.
+  prepareDrawing(item) {
+    const { change, spot } = item
+    if (change.form === 'diagram') {
+      const text = change.source.replace(/\r\n/g, '\n').replace(/^\s*```\w*\n([\s\S]*)\n```\s*$/, '$1').trim()
+      const diagram = readDiagram(text)
+      if (!spot.diagram) item.problems.push('A diagram cannot stand in this place: draw an SVG')
+      else if (!diagram?.items.length || diagram.rest.length || /<[a-z/!]/i.test(text)) item.problems.push('"source" is not a diagram: a line :::diagram <kind>, a list, for boxes the arrows, and a line :::')
+      else item.drawing = { diagram: text, words: [] }
+      return
+    }
+    const { svg, words, problems, remarks } = cleanDrawing(change.source)
+    item.problems.push(...problems)
+    if (svg) item.drawing = { svg, words, remarks }
+  }
+
   // Tries it on the deck as it was asked about.
   check(item) {
     const deck = parseSlides(this.source)
@@ -252,7 +273,7 @@ export class Review {
     const known = new Map()
     for (const { message } of found(deck)) known.set(message, (known.get(message) ?? 0) + 1)
     for (const { message } of found(after)) if (known.get(message)) known.set(message, known.get(message) - 1); else item.problems.push(message)
-    const text = change.source ?? (change.kind === 'text' ? change.replace : '')
+    const text = change.kind === 'drawing' ? '' : change.source ?? (change.kind === 'text' ? change.replace : '')
     for (const ref of pictureRefs(text)) if (!this.source.includes(ref) && !item.from.beside?.includes(ref)) item.problems.push(`"${ref}" is not a picture of this talk`)
     // What is cited has to be among the talk's works, or in the talk already.
     // In a sentence, @name can be a handle; with a year it is meant as a key.
@@ -319,13 +340,16 @@ export class Review {
       keys.splice(at, 0, item.key)
       return { ...moveSlide(deck, slide.id, at), keys }
     }
+    // Until its file is saved, the drawing stands in the slide itself.
+    if (change.kind === 'drawing') return { source: placeDrawing(deck, index, item, item.path ?? (item.drawing.svg && drawingUrl(item.drawing.svg)), this.manifests), index, keys }
     // The function: a "$" in the text is only that.
     const text = change.kind === 'text' ? this.texts[index].replace(change.find, () => change.replace) : change.source
     return { source: replaceSlideSource(deck, slide.id, text), index, keys }
   }
 
-  /** The files that come with a change: a component, a layout. */
+  /** The files that come with a change: a component, a layout, a picture, whose `path` the item needs before it is accepted. */
   filesOf(item) {
+    if (item.drawing?.svg) return [{ picture: `${item.change.name.replace(/\.svg$/i, '').trim() || 'drawing'}.svg`, text: item.drawing.svg }]
     if (item.kind === 'interactive') return [{ component: item.updates ?? item.change.name, text: item.change.code }]
     if (item.layout) return [{ layout: item.layout.id, text: layoutToml(item.layout) }]
     return []

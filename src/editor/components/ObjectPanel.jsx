@@ -24,6 +24,8 @@ import { DataGrid, TablePaste, enterMovesOn } from './DataGrid.jsx'
 import { DropPlace, PictureButton, pictureFiles } from './Pictures.jsx'
 import { PictureInfo } from './PictureInfo.jsx'
 import { CodeField } from './CodeField.jsx'
+import { RedrawOffer } from './RedrawPicture.jsx'
+import { spotOfPicture } from '../../ai/placeDrawing.js'
 
 const KINDS = { code: 'Code', blockKatex: 'Formula', callout: 'Box', columns: 'Columns', diagram: 'Diagram', steps: 'One by one', list: 'List', table: 'Table', quote: 'Quote', citation: 'Citation', 'layout-picture': 'Picture' }
 
@@ -34,11 +36,11 @@ export const hasPanel = picked => !!picked && (picked.pictures || picked.kind ==
 
 // The form for the thing selected on the slide. `picked` is what the canvas
 // says about it; `write(text, group)` puts other Markdown in its place.
-export function ObjectPanel({ picked, write, registry, pickFile, state, edit, onView, page }) {
+export function ObjectPanel({ picked, write, registry, pickFile, state, edit, onView, onRedraw, page }) {
   const isCode = picked.kind === 'code'
   const text = isCode ? objects.plainCode(picked.text, picked) : picked.text
   const put = isCode ? (next, group) => write(objects.placeCode(next, picked.prefix), group) : write
-  const props = { text, write: put, registry, pickFile, state, edit, onView, page, part: picked.part ?? null, arrow: picked.arrow ?? null }
+  const props = { picked, text, write: put, registry, pickFile, state, edit, onView, onRedraw, page, part: picked.part ?? null, arrow: picked.arrow ?? null }
   const Form = picked.pictures ? PicturesForm : picked.kind === 'component' ? FORMS[picked.name] ?? TagForm : { code: CodeForm, blockKatex: FormulaForm, callout: BoxForm, columns: ColumnsForm, diagram: DiagramForm, citation: CitationForm }[picked.kind]
   return <section class="object-panel" aria-label={titleOf(picked)}>
     <Form key={`${picked.slide}:${picked.region}:${picked.kind}:${picked.name}:${picked.start}`} {...props} />
@@ -492,7 +494,7 @@ function ColumnsForm({ text, write }) {
 
 // ─── Pictures ────────────────────────────────────────────────────────────
 
-function PicturesForm({ text, write, pickFile }) {
+function PicturesForm({ picked, text, write, pickFile, onRedraw }) {
   const [error, setError] = useState(null)
   const copy = work => async files => { setError(null); try { work(await pickFile(files[0])) } catch (problem) { setError(problem.message) } }
   const pictures = objects.picturesIn(text)
@@ -507,6 +509,7 @@ function PicturesForm({ text, write, pickFile }) {
       </DropPlace>
       <Field label="Description" hint="For people who cannot see the picture."><input type="text" aria-label="Description" value={picture.alt} onInput={event => write(objects.setPicture(text, i, { alt: event.currentTarget.value }), `alt:${i}`)} /></Field>
       <PercentField label="Width" value={picture.width} none="Original" onChange={width => write(objects.setPicture(text, i, { width }), `width:${i}`)} />
+      <RedrawOffer src={picture.src} onRedraw={onRedraw && (() => onRedraw({ src: picture.src, alt: picture.alt, spot: spotOfPicture(picked, i) }))} />
     </div>)}
     <div class="row"><PictureButton class="is-small" onFiles={copy(src => write(`${text} ![](${src})`))}><Icon name="add" size={13} />Another picture beside it</PictureButton></div>
     {error && <p class="insert-error" role="alert">{error}</p>}

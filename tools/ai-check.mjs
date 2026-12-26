@@ -2,7 +2,8 @@
 // Chrome: in `mdeck edit` and in the browser-only editor, at the same time. The
 // AI is a stand-in on this computer that speaks OpenAI's format, so the check
 // needs no key and costs nothing.
-//   npm run test:ai [-- screenshot-folder]
+//   npm run test:ai [-- screenshot-folder] [--drawings]
+// With --drawings, only what it draws.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -16,7 +17,8 @@ import { NAVIGATED, launchChrome, serveDirectory } from '../src/build/chrome.js'
 import { zipOf } from '../src/core/deckFiles.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const pictures = process.argv[2] && resolve(process.argv[2])
+const [target] = process.argv.slice(2).filter(word => !word.startsWith('--'))
+const pictures = target && resolve(target)
 if (pictures) mkdirSync(pictures, { recursive: true })
 const KEY = 'sk-stand-in-7'
 
@@ -78,7 +80,18 @@ function translated(question) {
   if (!again && listed.includes('<texts number="0">')) changes.unshift({ kind: 'translation', slide: 0, same: false, source: 'meta.title: Der Garten', why: '' })
   return { message: '', changes }
 }
+// The water cycle: with a colour of its own and a script at first, which go back to the AI.
+const WATER = (sea, field = 'var(--accent, #1f3fd1)') => `<svg viewBox="0 0 1200 600"><defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--ink, #222)"/></marker></defs>
+  <rect x="60" y="400" width="420" height="140" rx="16" fill="${field}"/><text x="270" y="482" font-size="36" text-anchor="middle" fill="var(--on-accent, #fff)">${sea}</text>
+  <ellipse cx="840" cy="130" rx="240" ry="90" fill="var(--surface, #eef1fb)" stroke="var(--accent, #1f3fd1)" stroke-width="4"/><text x="840" y="142" font-size="36" text-anchor="middle" fill="var(--ink, #222)">Cloud</text>
+  <path d="M270 390C300 220 420 140 580 130" fill="none" stroke="var(--ink, #222)" stroke-width="4" marker-end="url(#tip)"/><text x="230" y="220" font-size="30" text-anchor="middle" fill="var(--muted, #667)">evaporates, 90 %</text>
+  <path d="M840 230C830 380 700 470 500 470" fill="none" stroke="var(--ink, #222)" stroke-width="4" marker-end="url(#tip)"/><text x="860" y="430" font-size="30" fill="var(--muted, #667)">rain</text></svg>`
+const drawn = source => ({ message: '', changes: [{ kind: 'drawing', form: 'svg', name: 'water cycle', alt: 'Water rises from the sea and falls as rain', source, why: 'Drawn in the colors of your theme' }] })
 function answerTo(question) {
+  if (question.includes('It cannot be used as it is')) return drawn(WATER('Sea'))
+  if (question.includes('You drew this')) return drawn(WATER('The sea'))
+  if (question.includes('Redraw the picture')) return drawn(WATER('Sea', 'red').replace('</svg>', '<script>window.top.hacked = true</script></svg>'))
+  if (question.includes('Draw what the person asks for')) return { message: '', changes: [{ kind: 'drawing', form: 'diagram', name: 'garden', alt: 'From seed to harvest', source: ':::diagram process\n- Seed\n- Plant {accent}\n- Harvest\n:::', why: 'Three steps' }] }
   if (question.includes('keeps this talk in several languages')) return translated(question)
   if (question.includes('Our gardn')) return { message: '', changes: [{ kind: 'text', slide: 1, find: 'gardn', replace: 'garden', why: 'Spelling' }] }
   if (question.includes('You proposed this change')) return { message: '', changes: [{ kind: 'new', after: 2, source: '# Beans, shorter\n\n- They climb\n', why: 'Shorter' }] }
@@ -108,8 +121,9 @@ const service = createServer(async (request, response) => {
   let body = ''
   for await (const piece of request) body += piece
   const { model, messages } = JSON.parse(body)
-  const question = messages.at(-1).content
-  asked[who].push({ model, question, origin: request.headers.origin ?? null })
+  const parts = [messages.at(-1).content].flat()
+  const question = parts.map(part => part.text ?? (typeof part === 'string' ? part : '')).join('\n\n'), sent = parts.flatMap(part => part.image_url?.url ?? [])
+  asked[who].push({ model, question, pictures: sent, origin: request.headers.origin ?? null })
   const text = JSON.stringify(answerTo(question))
   response.writeHead(200, { 'Content-Type': 'text/event-stream' })
   for (let at = 0; at < text.length; at += 200) { response.write(`data: ${JSON.stringify({ model, choices: [{ delta: { content: text.slice(at, at + 200) } }] })}\n\n`); await delay(5) }
@@ -147,6 +161,64 @@ async function check(name, page, { address, source, files, secrets, inFile }) {
   const slide = "document.querySelector('.preview iframe[title=\"Slide preview\"]')?.contentDocument?.querySelector('[data-deck-active]')"
   const has = (...texts) => until(`The slides with ${JSON.stringify(texts)}`, async () => { const text = await source(); return texts.every(part => text.includes(part)) })
 
+  const drawings = async () => {
+    // A picture that was just added can be redrawn in the theme's colours. The AI
+    // gets it only when asked; what it draws is cleaned, shown and then a file.
+    // The page may have just loaded another language.
+    await shows(`${slide}?.textContent.includes('Last') || void [...document.querySelectorAll('.outline-item')].at(-1).click()`)
+    await page.evaluate("document.querySelector('[aria-label=\"Back to the slide\"]')?.click()")
+    const sentBefore = asked[name].length
+    await page.evaluate(`(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 300 }), draw = canvas.getContext('2d')
+      draw.fillStyle = '#fff'; draw.fillRect(0, 0, 600, 300); draw.fillStyle = '#c33'; draw.fillRect(30, 200, 210, 70); draw.strokeStyle = '#333'; draw.lineWidth = 4; draw.beginPath(); draw.ellipse(420, 65, 120, 45, 0, 0, 7); draw.stroke(); draw.beginPath(); draw.moveTo(135, 195); draw.lineTo(290, 65); draw.moveTo(420, 115); draw.lineTo(250, 235); draw.stroke()
+      draw.font = '20px sans-serif'; draw.fillStyle = '#fff'; draw.fillText('Sea', 115, 242); draw.fillStyle = '#333'; draw.fillText('Cloud', 392, 72); draw.fillText('evaporates, 90 %', 20, 110); draw.fillText('rain', 400, 190)
+      const files = new DataTransfer(); files.items.add(new File([await new Promise(done => canvas.toBlob(done))], 'Water.png', { type: 'image/png' }))
+      const input = document.querySelector('.insert-tools input[type=file]'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await has('![](./img/water.png)')
+    await shows(button('Redraw with AI', panel))
+    await picture('redraw-offer')
+    await press('Redraw with AI', panel)
+    await shows(button('Redraw', panel))
+    assert.equal(asked[name].length, sentBefore, 'the picture is not sent before the person says so')
+    await picture('redraw')
+    await press('Redraw', panel)
+    const drawing = `${proposed}?.querySelector('.themed-picture svg')`
+    await shows(`${drawing}?.textContent.includes('evaporates') && ${button('Accept', "document.querySelector('.ai-changes')")} && !${button('Stop')}`)
+    assert.match(asked[name].at(-2).pictures[0], /^data:image\/png;base64,/)
+    assert.doesNotMatch(asked[name].at(-2).question, /What we learned/, 'the rest of the talk stays here')
+    assert.match(asked[name].at(-1).question, /<script> is not possible[^]*Fixed colours/, 'what a drawing may not have goes back')
+    assert.equal(await page.evaluate('window.hacked'), undefined)
+    assert.ok(!(await source()).includes('<svg') && !(await source()).includes('data:image'), 'nothing changes before it is accepted')
+    await shows(`${panel}.textContent.includes('Compare it with your picture') && ${panel}.querySelector('.redraw-original')?.naturalWidth === 600`)
+    await picture('redrawn')
+    await press('Change it…')
+    await type('.ai-change form input', 'Write the sea')
+    await press('Ask', "document.querySelector('.ai-change form')")
+    await shows(`${drawing}?.textContent.includes('The sea') && !${button('Stop')}`)
+    await press('Accept', "document.querySelector('.ai-changes')")
+    await has('![Water rises from the sea and falls as rain](./img/water-cycle.svg)')
+    assert.match(await inFile('img/water-cycle.svg'), /^<svg [^]*The sea/)
+    assert.ok(await inFile('img/water.png'), 'the picture itself stays')
+    const accent = "[...document.querySelector('.preview iframe[title=\"Slide preview\"]').contentDocument.querySelectorAll('[data-deck-active] .themed-picture svg rect')].map(rect => getComputedStyle(rect).fill)[0]"
+    await shows(`${accent} && !['rgb(31, 63, 209)', 'rgb(255, 0, 0)'].includes(${accent})`)
+    await picture('redrawn-accepted')
+
+    // From a description, as a diagram that can be edited.
+    await page.evaluate("document.querySelectorAll('.outline-item')[1].click()")
+    await page.evaluate("document.querySelector('.insert-tools [title=\"More to add\"]').click()")
+    await shows("[...document.querySelectorAll('.menu .is-tile')].some(tile => tile.textContent.includes('Drawing by AI'))")
+    await page.evaluate("[...document.querySelectorAll('.menu .is-tile')].find(tile => tile.textContent.includes('Drawing by AI')).click()")
+    await type('.ai-request textarea', 'From the seed to the harvest')
+    await picture('draw')
+    await press('Ask', "document.querySelector('.ai-request')")
+    await shows(`${proposed}?.querySelector('.diagram') && ${button('Accept', "document.querySelector('.ai-changes')")} && !${button('Stop')}`)
+    assert.deepEqual(asked[name].at(-1).pictures, [])
+    await picture('drawn')
+    await press('Accept', "document.querySelector('.ai-changes')")
+    await has(':::diagram process\n- Seed\n- Plant {accent}\n- Harvest\n:::')
+  }
+
   // A first connection; a wrong key is said at once, and never shown again.
   await shows(`${slide}?.textContent.includes('The garden')`)
   await page.evaluate("document.querySelector('[aria-label=\"Ask AI\"]').click()")
@@ -160,6 +232,8 @@ async function check(name, page, { address, source, files, secrets, inFile }) {
   await press('Connect', panel)
   await shows("document.querySelector('.ai-model select[aria-label=Model]')?.selectedOptions[0].textContent === 'Automatic: gpt-5.2'")
   assert.ok(!(await page.evaluate('document.documentElement.outerHTML')).includes(KEY), 'the page does not show the key')
+
+  if (process.argv.includes('--drawings')) return drawings()
 
   // Spelling: one change for each word, by the quick model. One is accepted, one is not.
   await page.evaluate(`document.querySelectorAll('.outline-item')[1].click()`)
@@ -324,6 +398,8 @@ async function check(name, page, { address, source, files, secrets, inFile }) {
   await languageMenu('up to date')
   await page.evaluate(`${menuItem('English')}.click()`)
   await shows(`document.querySelector('.language-menu')?.textContent.includes('English') && ${slide}`)
+
+  await drawings()
 
   // Code on a slide runs, but reaches neither the key nor what asks for it.
   await page.send('Page.navigate', { url: new URL('./?view=deck#5', address).href })
