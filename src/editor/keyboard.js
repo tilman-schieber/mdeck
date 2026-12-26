@@ -12,6 +12,8 @@ export function installShortcuts(handlers, target = window) {
     if (mod && key === 'z') { event.preventDefault(); return event.shiftKey ? handlers.redo?.() : handlers.undo?.() }
     if (mod && key === 'y') { event.preventDefault(); return handlers.redo?.() }
     if (mod && key === '/') { event.preventDefault(); return handlers.markdown?.() }
+    // The browser's own search sees only the slide that shows.
+    if (mod && key === 'f' && !event.shiftKey && !event.altKey && handlers.find) { event.preventDefault(); return handlers.find() }
     if (event.target?.closest?.(EDITABLE)) return
     if (mod && key === 'enter') { event.preventDefault(); return handlers.add?.() }
     if (mod && key === 'backspace') { event.preventDefault(); return handlers.remove?.() }

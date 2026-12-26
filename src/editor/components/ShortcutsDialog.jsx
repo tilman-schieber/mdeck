@@ -3,7 +3,7 @@ import { shownKeys } from '../keys.js'
 import { useDialog } from '../useDialog.js'
 
 const GROUPS = [
-  ['Everywhere', [['⌘Z', 'Undo'], ['⇧⌘Z', 'Redo'], ['⌘↩', 'New slide'], ['⌘/', 'Slide as Markdown']]],
+  ['Everywhere', [['⌘Z', 'Undo'], ['⇧⌘Z', 'Redo'], ['⌘↩', 'New slide'], ['⌘F', 'Find and replace'], ['⌘/', 'Slide as Markdown']]],
   ['In the slide list', [['↑ ↓', 'Another slide'], ['⇧↑ ⇧↓', 'Select several'], ['⌥↑ ⌥↓', 'Move'], ['⌘D', 'Duplicate'], ['⌘C ⌘X ⌘V', 'Copy, cut, paste'], ['⌫', 'Delete']]],
   ['In a text on the slide', [['⌘B', 'Bold'], ['⌘I', 'Emphasis'], ['⌘E', 'Code'], ['⌘K', 'Link'], ['Tab', 'A list point one level down'], ['Esc', 'Done with the text']]],
 ]

@@ -15,7 +15,7 @@ import { AnswersTo } from './Answers.jsx'
 import { DiagramForm } from './DiagramForm.jsx'
 import { CitationForm, STYLES } from './SourcesPanel.jsx'
 import { listDataFiles, loadDataFile } from '../api.js'
-import { DATA_ACCEPT, dataFilesIn } from '../dataImport.js'
+import { DATA_ACCEPT, dataFilesIn, isCancelled } from '../dataImport.js'
 import { useDataFile } from '../dataFile.js'
 import { tableOf } from '../../core/tableText.js'
 import { DataGrid, TablePaste } from './DataGrid.jsx'
@@ -264,13 +264,15 @@ function DataForm(props) {
   const [fileError, setFileError] = useState(null)
   const link = async path => {
     setFileError(null)
-    try { const { rows } = tableOf((await loadDataFile(await path)).text); setCells(null); setAsks(false); write(objects.linkData(text, await path, rows, holdColumns)) } catch (error) { setFileError(error.message) }
+    try { const { rows } = tableOf((await loadDataFile(await path)).text); setCells(null); setAsks(false); write(objects.linkData(text, await path, rows, holdColumns)) } catch (error) { if (!isCancelled(error)) setFileError(error.message) }
   }
   const ownNumbers = () => { setAsks(false); setFileError(null); if (src) replace(cells ?? [['Name', 'Value'], ['First', '1']]) }
   const inFile = !!src || asks
   // More rows than anyone types into; the rest stays as it is in the file.
   const rest = src && cells?.length > MOST_ROWS + 1 ? cells.slice(MOST_ROWS + 1) : []
   const changeFile = next => file.change([...plain(rest.length ? next.slice(0, MOST_ROWS + 1) : next), ...rest])
+  // Settings that name what is gone go with it.
+  const removeFromFile = next => { changeFile(next); write(objects.fitSettings(text, [...next, ...rest], holdColumns)) }
   const names = [...new Set((cells ?? []).slice(1).map(row => row[0]).filter(Boolean))]
   const columns = cells?.[0]?.filter(Boolean) ?? []
   // Another way of showing them has other settings.
@@ -287,13 +289,13 @@ function DataForm(props) {
     <Choices label="Show as" value={show} onChange={choose} options={views.map(({ id, title, description }) => ({ id, title, hint: description, picture: pictures[id] ?? pictures.dataview }))} />
     <Field label="Where the numbers are"><div class="segmented" role="group" aria-label="Where the numbers are">
       <button type="button" class={inFile ? '' : 'is-active'} aria-pressed={!inFile} title={src ? 'Copies the numbers of the file onto the slide' : undefined} onClick={ownNumbers}>On the slide</button>
-      <button type="button" class={inFile ? 'is-active' : ''} aria-pressed={inFile} onClick={() => setAsks(true)}>In a CSV file</button></div></Field>
+      <button type="button" class={inFile ? 'is-active' : ''} aria-pressed={inFile} onClick={() => setAsks(true)}>In a file</button></div></Field>
     {inFile && <DataSource src={src} error={fileError} onPick={path => link(path)} pickFile={pickFile} />}
     {!inFile && fileError && <p class="error" role="alert">{fileError}</p>}
     {!inFile && <Field label="Paste a table" hint="It takes the place of all the numbers below."><TablePaste onTable={replace} /></Field>}
     {src && file.error && <p class="error" role="alert">{file.error}</p>}
-    {cells && !(asks && !src) && <Field label="Numbers" hint={src ? 'What you change here is saved in the file. Rows and columns you empty go away.' : 'The first row names the columns. Rows and columns you empty go away.'}>
-      <DataGrid rows={rest.length ? cells.slice(0, MOST_ROWS + 1) : cells} fixed={rest.length > 0} onChange={src ? changeFile : change} onTable={src ? null : replace} />
+    {cells && !(asks && !src) && <Field label="Numbers" hint={src ? 'What you change here is saved in the file.' : 'The first row names the columns.'}>
+      <DataGrid rows={rest.length ? cells.slice(0, MOST_ROWS + 1) : cells} fixed={rest.length > 0} onChange={src ? changeFile : change} onRemove={src ? removeFromFile : replace} onTable={src ? null : replace} />
       {rest.length > 0 && <span class="hint-text">These are the first {MOST_ROWS} of {cells.length - 1} rows. The slide uses all of them.</span>}
       {file?.changed && <div><button type="button" class="btn is-small" onClick={file.restore}><Icon name="undo" size={13} />Put the file back as it was</button></div>}
     </Field>}
@@ -334,7 +336,7 @@ function DataSource({ src, error, onPick, pickFile }) {
     {(src || others.length > 0) && <select aria-label="The file" value={named ?? ''} onChange={event => onPick(event.currentTarget.value)}>
       {src ? <option value={named}>{named}</option> : <option value="" disabled>Files of this talk</option>}{others.map(file => <option key={file} value={file}>{file}</option>)}</select>}
     <PictureButton accept={DATA_ACCEPT} class="is-small" onFiles={take}><Icon name="table" size={13} />{busy ? 'Copying…' : src ? 'Another file' : 'Choose a file'}</PictureButton>
-    {!src && <span class="hint-text">Save the sheet as CSV in Excel, Numbers or Google Sheets. You can also drop the file here.</span>}
+    {!src && <span class="hint-text">A CSV or Excel file. You can also drop it here.</span>}
     {error && <span class="error" role="alert">{error}</span>}
   </div>
 }

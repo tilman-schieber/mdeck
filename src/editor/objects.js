@@ -93,7 +93,7 @@ export function linkData(text, src, cells, options = []) {
   return fitSettings(tag.raw.replace(/\s*\/?>$/, ' />'), cells, options)
 }
 
-function fitSettings(text, cells, options) {
+export function fitSettings(text, cells, options) {
   const [header, ...rows] = filledCells(cells)
   const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
   const inTable = name => header.some(column => same(column, name))

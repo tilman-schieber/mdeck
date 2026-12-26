@@ -1207,6 +1207,7 @@ export function createCanvas({ post, mount }) {
       return key(name === 'y' || event.shiftKey ? 'redo' : 'undo')(event)
     }
     if (mod && name === '/') return key('markdown')(event)
+    if (mod && name === 'f' && !event.shiftKey && !event.altKey) return key('find')(event)
     if (session?.code) { codeKey(event, { mod, name, take }); return event.stopPropagation() }
     if (session && !session.meta) { if (textKey(event, { mod, name, take })) return } else if (session) {
       if (name === 'enter' || name === 'escape') take(() => { closeText(); tell() })

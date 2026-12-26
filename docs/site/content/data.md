@@ -31,7 +31,7 @@ Numbers you keep in a spreadsheet can stay there. Save it as CSV beside the slid
 <data src="enrolment.csv" show="line" />
 ```
 
-In the editor, choose **More** and **Chart from a file**, or drop the CSV file on the slide: [Change charts, questions and the rest](editing.html#change-charts-questions-and-the-rest) says how to go on.
+In the editor, choose **More** and **Chart from a file**, or drop a CSV or Excel file on the slide: [Change charts, questions and the rest](editing.html#change-charts-questions-and-the-rest) says how to go on.
 
 The file travels with the deck when you send it or make a PDF. While `mdeck run` shows the slides, saving the file shows the new numbers.
 

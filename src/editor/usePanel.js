@@ -1,6 +1,6 @@
 // The settings on the right of the editor: open or not, how wide, and what
 // they are about: 'slide' (or what is selected on it), another one of the
-// panels in Rail.jsx, or 'markdown'. In a narrow window they lie over the slide, and start closed.
+// panels in Rail.jsx, 'markdown' or 'find'. In a narrow window they lie over the slide, and start closed.
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 const KEY = 'mdeck-editor-panel'
@@ -41,7 +41,7 @@ export function usePanel() {
     leave: () => { if (followed.current) setView('slide'); followed.current = false },
     expect: () => { expected.current = Date.now() },
     picked: () => {
-      if (['markdown', 'ai'].includes(now.current.view)) return
+      if (['markdown', 'ai', 'find'].includes(now.current.view)) return
       setView('slide')
       if (Date.now() - expected.current < 3000) now.current.setOpen(true)
       expected.current = 0

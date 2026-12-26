@@ -403,6 +403,20 @@ try {
   await page.evaluate(`${labelled('Undo')}.click()`)
   await until(page, `!${slide}.querySelector('.dataview--bar') && document.querySelector('.editor-status').classList.contains('is-saved')`)
 
+  // Words in the whole talk: found, marked on the slide, replaced and brought back.
+  await page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))")
+  await until(page, `!!${labelled('Find')}`)
+  const typeInto = (label, text) => page.evaluate(`(() => { const field = ${labelled(label)}; field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await typeInto('Find', 'wheat')
+  await until(page, "document.querySelectorAll('.found li').length > 0 && document.querySelector('.preview iframe').contentWindow.CSS.highlights.has('mdeck-found')")
+  await picture(page, 'find.png')
+  await typeInto('Replace with', 'spelt')
+  await page.evaluate(`${button('Replace all')}.click()`)
+  await until(page, "/^Replaced/.test(document.querySelector('.find-sum').textContent)")
+  await page.evaluate(`${labelled('Undo')}.click()`)
+  await until(page, "/^Found/.test(document.querySelector('.find-sum').textContent) && document.querySelector('.editor-status').classList.contains('is-saved')")
+  await page.evaluate(`${labelled('Close the settings')}.click()`)
+
   // The files beside the slides: a table changed, a component written, one put in, one deleted.
   const type = (selector, text) => page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await openMenu('Files', "document.querySelectorAll('.files-list li').length > 5")

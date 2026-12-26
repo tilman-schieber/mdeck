@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Charts from a CSV file in the editor: choose **More** and **Chart from a file**, or drop the file on the slide. A chart that is there takes its numbers from a file under **In a CSV file**. The chart stays linked: numbers changed in the editor are saved in the file, and with `mdeck edit` a file saved from Excel shows at once. **On the slide** copies the file's numbers onto the slide; before, it put in made-up ones. Files that Excel saves in its older alphabet or with thousands separators are read, too.
+- **Find and replace** in the editor, in the menu or with ⌘F or Ctrl+F: looks through all slides, their settings and your notes, and replaces one place or all of them. Names of files, addresses and tags stay as they are.
+- Charts from a CSV or Excel file in the editor: choose **More** and **Chart from a file**, or drop the file on the slide. A chart that is there takes its numbers from a file under **In a file**. Of an Excel file with several sheets you choose one; its table is copied as CSV. The chart stays linked: numbers changed in the editor are saved in the file, and with `mdeck edit` a file saved from Excel shows at once. **On the slide** copies the file's numbers onto the slide; before, it put in made-up ones. Files that Excel saves in its older alphabet or with thousands separators are read, too.
+- Rows and columns of a chart's numbers have a button to delete them.
 - A slide whose content stands at the bottom, such as a title slide, is marked as too full when it runs off the top.
 - Esc and the arrow keys work in the editor's menus, and Esc closes every dialog but a file you are writing. On a phone, a press beside a menu closes it; the longest one covered the whole screen.
 - On a tablet held upright and on a phone, the drawings to choose from are smaller, so that the settings below them are in view.

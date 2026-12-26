@@ -32,9 +32,13 @@ export function TablePaste({ onTable }) {
   </>
 }
 
+const RemoveButton = ({ label, onClick }) => <button type="button" class="grid-remove" title={label} aria-label={label} onClick={onClick}><Icon name="close" size={12} /></button>
+
 // Cells to type into or paste from a spreadsheet; the first row names the
-// columns. A table pasted into the first cell goes to `onTable`. A `fixed` one does not grow.
-export function DataGrid({ rows, example = [], fixed = false, onChange, onTable }) {
+// columns. A table pasted into the first cell goes to `onTable`. A `fixed`
+// one keeps its columns and does not grow. `onRemove(rows)` gets the table
+// without a row or column, else `onChange` does.
+export function DataGrid({ rows, example = [], fixed = false, onChange, onRemove = onChange, onTable }) {
   const width = rows[0].length
   const set = (r, c, cells) => onChange(fillCells(rows, r, c, cells))
   const paste = (event, r, c) => {
@@ -47,10 +51,11 @@ export function DataGrid({ rows, example = [], fixed = false, onChange, onTable 
   return <>
     <div class="insert-grid" onKeyDown={event => enterMovesOn(event, 'input', width)}>
       <table><tbody>
+        {!fixed && width > 2 && <tr class="grid-tools">{rows[0].map((name, c) => <td key={c}><RemoveButton label={`Delete the column ${name || c + 1}`} onClick={() => onRemove(rows.map(row => row.filter((_, i) => i !== c)))} /></td>)}<td /></tr>}
         {rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>
           <input type="text" class={r ? '' : 'is-name'} aria-label={r ? `Row ${r}, column ${c + 1}` : `Name of column ${c + 1}`} placeholder={example[r]?.[c] ?? ''} value={cell}
             onInput={event => set(r, c, [[event.currentTarget.value]])} onPaste={event => paste(event, r, c)} />
-        </td>)}</tr>)}
+        </td>)}<td class="grid-tools">{r > 0 && rows.length > 2 && <RemoveButton label={`Delete the row ${row[0] || r}`} onClick={() => onRemove(rows.filter((_, i) => i !== r))} />}</td></tr>)}
       </tbody></table>
     </div>
     {!fixed && <div class="row insert-more">

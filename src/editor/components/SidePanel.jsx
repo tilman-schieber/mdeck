@@ -20,6 +20,7 @@ import { DrawingsPanel } from './DrawingsPanel.jsx'
 import { SourcesPanel } from './SourcesPanel.jsx'
 import { Choices } from './Choices.jsx'
 import { pictures } from './choicePictures.jsx'
+import { FindPanel } from './FindPanel.jsx'
 import { PANELS } from './Rail.jsx'
 import { AiPanel } from './AiPanel.jsx'
 
@@ -27,11 +28,11 @@ import { AiPanel } from './AiPanel.jsx'
 // slide, else the slide; or another panel of the row at the right edge
 // (Rail.jsx), or the slide's Markdown.
 export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, translation, onAskAi,
-  command, onSelect, onInsert, onListed, present, home, reloadPreview, onDraw, drawn }) {
+  command, onSelect, onInsert, onListed, present, home, reloadPreview, onDraw, drawn, page, rendered }) {
   const { deck, manifests, selectedIndex, range } = state
   const slide = deck.slides[selectedIndex]
   const several = view === 'slide' && !picked && range.length > 1
-  const title = view === 'markdown' ? 'Slide as Markdown' : view !== 'slide' ? PANELS.find(({ id }) => id === view).panel : picked ? titleOf(picked) : several ? `${range.length} slides` : 'Slide'
+  const title = view === 'markdown' ? 'Slide as Markdown' : view === 'find' ? 'Find and replace' : view !== 'slide' ? PANELS.find(({ id }) => id === view).panel : picked ? titleOf(picked) : several ? `${range.length} slides` : 'Slide'
   const scroll = useRef(null)
   // The changes an AI proposed are gone through slide by slide, in one list.
   useEffect(() => { scroll.current.scrollTop = 0 }, [title, ['slide', 'markdown'].includes(view) ? selectedIndex : null])
@@ -49,6 +50,7 @@ export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, w
         : view === 'sources' ? <SourcesPanel state={state} edit={edit} command={command} onListed={onListed} />
         : view === 'audience' ? <AudiencePanel state={state} edit={edit} onSelect={onSelect} onInsert={onInsert} present={present} home={home} reloadPreview={reloadPreview} />
         : view === 'drawings' ? <DrawingsPanel state={state} onDraw={onDraw} onSelect={onSelect} drawn={drawn} reloadPreview={reloadPreview} />
+          : view === 'find' ? <FindPanel deck={deck} selectedIndex={selectedIndex} edit={edit} onSelect={onSelect} page={page} drawn={rendered} />
           : view === 'ai' ? <AiPanel ai={ai} state={state} picked={picked} wanted={wanted} translation={translation} />
           : !slide ? <p class="empty">Add a slide to get started.</p>
             : view === 'markdown' ? <SlideMarkdown key={selectedIndex} deck={deck} slide={slide} problems={slideDiagnostics(state.diagnostics, slide)} slideEdit={slideEdit} pickFile={pickFile} takenRooms={takenRooms} />

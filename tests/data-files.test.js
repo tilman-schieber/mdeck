@@ -56,7 +56,7 @@ test('files as spreadsheets save them become readable, and the others stay as th
   assert.throws(() => readableData(bytes('hello')), /no table/)
   const same = new File(['a,b\n1,2\n'], 'x.csv')
   assert.equal(await dataFileFrom(same), same)
-  await assert.rejects(dataFileFrom(new File(['PK'], 'x.xlsx')), /CSV/)
+  await assert.rejects(dataFileFrom(new File(['PK'], 'x.xlsx')), /not an Excel file/)
 })
 
 test('years are first shown as a line, names as bars, words as a table', () => {

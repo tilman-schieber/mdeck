@@ -42,5 +42,5 @@ export function PictureDrop({ onFiles, onData }) {
     return () => { clearTimeout(done.current); window.removeEventListener('dragenter', over); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
   }, [])
   if (!dragging) return null
-  return <div class="picture-drop" onDrop={event => { event.preventDefault(); const files = pictureFiles(event.dataTransfer), data = dataFilesIn(event.dataTransfer); if (files.length) onFiles(files); else if (data.length) onData(data[0]) }}>Drop a picture, or a CSV file for a chart, on this slide</div>
+  return <div class="picture-drop" onDrop={event => { event.preventDefault(); const files = pictureFiles(event.dataTransfer), data = dataFilesIn(event.dataTransfer); if (files.length) onFiles(files); else if (data.length) onData(data[0]) }}>Drop a picture, or a CSV or Excel file for a chart, on this slide</div>
 }

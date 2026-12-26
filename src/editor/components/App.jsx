@@ -20,10 +20,11 @@ import { LayoutStudio } from './LayoutStudio.jsx'
 import { ShortcutsDialog } from './ShortcutsDialog.jsx'
 import { areaStarter } from '../../layouts/areas.js'
 import { ConflictBanner } from './ConflictBanner.jsx'
+import { SheetDialog } from './SheetDialog.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { placePictures, renameTalk, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
 import { savePictureFile, loadDataFile, loadDrawings, DeckMenu } from '../api.js'
-import { dataFileFrom, holdsNumbers, showFor } from '../dataImport.js'
+import { dataFileFrom, holdsNumbers, isCancelled, showFor } from '../dataImport.js'
 import { tableOf } from '../../core/tableText.js'
 import { presentHere } from '../present.js'
 import { Resizer } from './Resizer.jsx'
@@ -137,16 +138,19 @@ export function App() {
     edit(d => replacePicked(d, now, text) ?? d.source, { group: group ? `picked:${now.slide}:${now.region}:${now.start}:${group}` : undefined })
     setPicked({ ...now, text, end: now.start + text.length })
   }
-  const pickFile = async file => (await savePictureFile(holdsNumbers(file) ? await dataFileFrom(file) : file)).path
+  // An Excel file with several tables: { file, sheets, pick }.
+  const [sheets, setSheets] = useState(null)
+  const chooseSheet = (found, file) => new Promise(done => setSheets({ file, sheets: found, pick: sheet => { setSheets(null); done(sheet) } }))
+  const pickFile = async file => (await savePictureFile(holdsNumbers(file) ? await dataFileFrom(file, { chooseSheet }) : file)).path
   // A file of numbers becomes a chart of its own, which stays linked to it.
   const addData = async file => {
     setPictureError(null)
     try {
-      const path = await savePictureFile(await dataFileFrom(file)).then(saved => saved.path)
+      const path = await savePictureFile(await dataFileFrom(file, { chooseSheet })).then(saved => saved.path)
       const { rows } = tableOf((await loadDataFile(path)).text)
       panel.expect()
       canvas.current?.({ markdown: `<data src="${path}" show="${showFor(rows)}" />` })
-    } catch (error) { setPictureError(error.message) }
+    } catch (error) { if (!isCancelled(error)) setPictureError(error.message) }
   }
 
   const insert = what => {
@@ -175,6 +179,7 @@ export function App() {
     remove: () => change(removeSlides),
     duplicate: () => change(duplicateSlides),
     markdown: () => panel.toggle('markdown'),
+    find: () => { panel.show('find'); setTimeout(() => document.querySelector('.editor-panel input[aria-label="Find"]')?.select()) },
     // What the slide's own tools leave to a panel.
     sources: () => panel.show('sources'),
     talk: () => panel.show('talk'),
@@ -285,6 +290,7 @@ export function App() {
     home && { icon: 'home', label: 'Launch page', href: home, target: '_self' },
     '-',
     { icon: 'code', label: panel.view === 'markdown' && panel.open ? 'Hide the slide’s Markdown' : 'Show the slide as Markdown', keys: shownKeys('⌘/'), run: actions.markdown },
+    { icon: 'find', label: 'Find and replace…', keys: shownKeys('⌘F'), run: actions.find },
     '-',
     { icon: 'menu', label: 'Keyboard shortcuts', run: () => setShortcuts(true) },
     { icon: 'guides', label: 'Guides', href: GUIDES },
@@ -330,7 +336,7 @@ export function App() {
         <Resizer onResize={panel.resize} min={260} />
         <SidePanel state={state} view={panel.view} picked={shown} edit={edit} slideEdit={slideEdit} addPictures={addPictures} writePicked={writePicked} pickFile={pickFile} takenRooms={takenRooms}
           onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} translation={translation} onAskAi={askAi}
-          command={value => canvas.current?.(value)} onSelect={select} onInsert={insert} present={present} home={home} reloadPreview={reloadPreview} onDraw={draw} drawn={inked}
+          command={value => canvas.current?.(value)} onSelect={select} onInsert={insert} present={present} home={home} reloadPreview={reloadPreview} onDraw={draw} drawn={inked} page={drawing.page} rendered={drawing.count}
           onListed={() => edit(d => insertSlide(d, d.slides.length, '# References\n\n<bibliography />'))} />
       </aside>}
       <Rail view={panel.view} open={panel.open} listed={listed} onList={() => setListed(!listed)} onPress={id => { setListed(false); if (id === 'ai' && panel.view !== 'ai' && !ai.run && !ai.open.length) setTranslating(null); panel.press(id) }} counts={{ ai: ai.open.length ? { count: ai.open.length, text: `${ai.open.length} changes to decide on` } : null }} />
@@ -340,6 +346,7 @@ export function App() {
     {design && <iframe class="design-layer" title="Themes and palettes" src={design} />}
     {adding && <AddLanguage languages={languages} onClose={() => setAdding(false)} />}
     {leaving && <LeaveDialog count={ai.open.length} onClose={() => setLeaving(null)} onGo={() => { setLeaving(null); ai.stop(); leaving.go() }} />}
+    {sheets && <SheetDialog file={sheets.file} sheets={sheets.sheets} onPick={sheets.pick} onClose={() => sheets.pick(null)} />}
     {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
     {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} overrides={overrides} onNewLayout={() => { setPicker(false); setStudio({ open: null }) }} onAsk={() => { setPicker(false); askAi('new') }} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onInclude={() => { setPicker(false); setInclude(true) }} onClose={() => setPicker(false)} />}
     {include && <IncludeDialog onInsert={text => { actions.insertSlides(text); setInclude(false) }} onClose={() => setInclude(false)} />}

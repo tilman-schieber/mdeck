@@ -4,8 +4,8 @@ import { parseDate, parseNumber } from '../core/csv.js'
 import { isDataFile } from '../core/pictureNames.js'
 import { isTable, plainNumber, withoutThousands } from './insert.js'
 
-export const DATA_ACCEPT = '.csv,.tsv,text/csv,text/tab-separated-values'
-const SPREADSHEET = /\.(?:xlsx?|xlsm|ods|numbers)$/i
+export const DATA_ACCEPT = '.csv,.tsv,.xlsx,.xlsm,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const EXCEL = /\.xls[xm]$/i, SPREADSHEET = /\.(?:xls[xm]?|ods|numbers)$/i
 /** Whether a file has numbers for a chart, or is a spreadsheet that has to be saved as CSV first. */
 export const holdsNumbers = ({ name }) => isDataFile(name) || SPREADSHEET.test(name)
 /** The files of numbers in a drop; a spreadsheet's own too, to say what to do with it. */
@@ -27,10 +27,28 @@ export function readableData(bytes) {
   return JSON.stringify(rows) === JSON.stringify(table.rows) ? text : csvOf({ ...table, rows })
 }
 
-/** The chosen file, written anew only where a chart could not read it. */
-export async function dataFileFrom(file) {
-  if (SPREADSHEET.test(file.name)) throw new Error('Charts read CSV. In Excel, Numbers or Google Sheets, save or download the sheet as CSV and choose that file.')
-  if (!isDataFile(file.name)) throw new Error('Choose a file that ends in .csv or .tsv.')
+/** What a person took back; nobody has to hear of it. */
+export const isCancelled = error => error?.name === 'AbortError'
+
+// A sheet of an Excel file as CSV, named after it.
+async function sheetOf(file, chooseSheet) {
+  const { readXlsx } = await import('../import/xlsx.js')
+  const sheets = await readXlsx(new Uint8Array(await file.arrayBuffer()))
+  const sheet = sheets.length > 1 ? await chooseSheet(sheets, file.name) : sheets[0]
+  if (!sheet) throw Object.assign(new Error('No sheet was chosen'), { name: 'AbortError' })
+  const name = file.name.replace(/\.[^.]*$/, '')
+  return new File([csvOf({ rows: sheet.rows, separator: ',' })], `${sheets.length > 1 ? `${name} ${sheet.name}` : name}.csv`, { type: 'text/csv' })
+}
+
+/**
+ * The chosen file, written anew only where a chart could not read it. Of an
+ * Excel file with several tables, `chooseSheet(sheets, name)` gives one, or
+ * null for none.
+ */
+export async function dataFileFrom(file, { chooseSheet = sheets => sheets[0] } = {}) {
+  if (EXCEL.test(file.name)) return sheetOf(file, chooseSheet)
+  if (SPREADSHEET.test(file.name)) throw new Error('Charts read CSV and Excel files. Save the sheet as one of them (.csv or .xlsx) and choose that file.')
+  if (!isDataFile(file.name)) throw new Error('Choose a file that ends in .csv, .tsv or .xlsx.')
   const bytes = new Uint8Array(await file.arrayBuffer()), text = readableData(bytes)
   const written = new TextEncoder().encode(text)
   return written.length === bytes.length && written.every((byte, i) => byte === bytes[i]) ? file : new File([written], file.name, { type: 'text/csv' })

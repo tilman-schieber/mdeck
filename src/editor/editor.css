@@ -107,6 +107,21 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea, f
 .text-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
 .text-tools .btn { min-height: 26px; }
 .markdown-area.is-over textarea { border-color: #8ab4f8; }
+.find-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #b8b8b8; }
+.find-sum .btn { flex: none; }
+.found { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.found li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 2px 8px 2px 0; border: 1px solid #2a2a2a; border-radius: 6px; background: #161616; }
+.found li.is-here { border-color: #4a6a8a; }
+.found-place { appearance: none; display: grid; gap: 2px; padding: 6px 0 6px 9px; border: 0; background: none; color: #e0e0e0; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.found-place small { color: #a0a0a0; }
+.found mark { border-radius: 2px; background: #ffd54a; color: #1b1a17; }
+.sheets { display: grid; gap: 8px; margin: 12px 0; }
+.sheet-choice { appearance: none; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 10px 12px; border: 1px solid #333; border-radius: 7px; background: #1b1b1b; color: #e6e6e6; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.sheet-choice:is(:hover, :focus-visible) { border-color: #14b8a6; outline: 0; }
+.sheet-choice small { color: #a8a8a8; }
+.sheet-choice table { grid-column: 1 / -1; justify-self: start; border-spacing: 0; color: #b8b8b8; font-size: 12px; }
+.sheet-choice :is(td, th) { padding: 1px 14px 1px 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.sheet-choice th { color: #e0e0e0; }
 .data-form { display: contents; }
 .data-form .segmented { justify-self: start; align-self: start; }
 .data-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -215,6 +230,10 @@ details.more > .form { padding: 10px 0 0; }
 .insert-grid table { border-spacing: 4px; margin: -4px; width: calc(100% + 8px); }
 .insert-grid td { padding: 0; min-width: 90px; }
 .insert-grid .is-name { font-weight: 600; background: #232a33; }
+.insert-grid .grid-tools, .insert-grid .grid-tools td { min-width: 0; text-align: center; line-height: 0; }
+.insert-grid td.grid-tools { position: sticky; right: 0; width: 22px; background: #111; }
+.grid-remove { appearance: none; display: inline-grid; place-items: center; width: 22px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: #8a8a8a; cursor: pointer; }
+.grid-remove:is(:hover, :focus-visible) { background: #3a2020; color: #f28b82; outline: 0; }
 .insert-more { display: flex; gap: 6px; margin-top: 4px; }
 .insert-error { margin: 0; color: #f28b82; }
 .insert-actions { display: flex; justify-content: flex-end; gap: 8px; }
