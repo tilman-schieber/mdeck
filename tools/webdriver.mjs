@@ -8,9 +8,9 @@ const KEYS = { Backspace: '\uE003', Tab: '\uE004', Enter: '\uE007', Shift: '\uE0
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf'
 
 export async function connectWebDriver(server, capabilities = {}) {
-  const call = async (method, path, body) => {
+  const call = async (method, path, body, limit = 60000) => {
     // A browser that stops answering ends the check, and says at which step.
-    const signal = AbortSignal.timeout(60000)
+    const signal = AbortSignal.timeout(limit)
     const response = await fetch(`${server}${path}`, { method, signal, ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) } : {}) })
       .catch(error => { throw new Error(`${method} ${path} ${JSON.stringify(body ?? {}).slice(0, 200)}: ${error.message}`) })
     const { value } = await response.json()
@@ -18,7 +18,7 @@ export async function connectWebDriver(server, capabilities = {}) {
     return value
   }
   const { sessionId, capabilities: found } = await call('POST', '/session', { capabilities: { alwaysMatch: capabilities } })
-  const session = (method, path, body) => call(method, `/session/${sessionId}${path}`, body)
+  const session = (method, path, body, limit) => call(method, `/session/${sessionId}${path}`, body, limit)
   await session('POST', '/timeouts', { script: 45000 })
   let fresh = true
   // Windows, not tabs: a tab in the background is not drawn, as Chrome's pages here all are.
@@ -32,16 +32,17 @@ export async function connectWebDriver(server, capabilities = {}) {
     await here()
     await session('POST', '/url', { url })
     const page = {
-      async evaluate(expression) {
+      async evaluate(expression, limit) {
         await here()
         const result = await session('POST', '/execute/async', {
           script: "const [source, done] = arguments; (async () => (0, eval)(source))().then(value => done({ value }), error => done({ error: String(error) }))", args: [expression],
-        })
+        }, limit)
         if (result?.error) throw new Error(result.error)
         return result?.value
       },
       async waitFor(expression, { attempts, interval }) {
-        for (let i = 0; i < attempts; i++) { if (await page.evaluate(expression)) return true; await delay(interval) }
+        // WebKit never answers what was asked while the page loaded anew: it is asked again.
+        for (let i = 0; i < attempts; i++) { if (await page.evaluate(expression, 10000).catch(error => { if (!/due to timeout/.test(error.message)) throw error })) return true; await delay(interval) }
         return false
       },
       async click(expression) {
@@ -57,7 +58,8 @@ export async function connectWebDriver(server, capabilities = {}) {
         return actions([{ type: 'key', id: 'keys', actions: [...held.map(name => ({ type: 'keyDown', value: KEYS[name] })), { type: 'keyDown', value }, { type: 'keyUp', value }, ...held.map(name => ({ type: 'keyUp', value: KEYS[name] }))] }])
       },
       pressRight: () => actions([{ type: 'key', id: 'keys', actions: [{ type: 'keyDown', value: '\uE014' }, { type: 'keyUp', value: '\uE014' }] }]),
-      reload: async () => { await here(); await session('POST', '/refresh') },
+      // WebKit may never say that it is done.
+      reload: async () => { await here(); await session('POST', '/refresh', {}, 15000).catch(error => { if (!/due to timeout/.test(error.message)) throw error }) },
       resize: async (width, height) => { await here(); await session('POST', '/window/rect', { width, height }) },
       screenshot: async () => { await here(); return Buffer.from(await session('GET', '/screenshot'), 'base64') },
       close: async () => { await here(); await session('DELETE', '/window') },

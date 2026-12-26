@@ -6,11 +6,12 @@
 // MDECK_WEBDRIVER_OPTIONS holds its capabilities as JSON.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'vite'
+import { build, parseAst } from 'vite'
 import { startLiveServer } from '../src/live/server.js'
 import { launchChrome, serveDirectory } from '../src/build/chrome.js'
 import { readZip } from '../src/core/deckFiles.js'
@@ -23,6 +24,11 @@ const pictures = process.argv[2] && resolve(process.argv[2])
 if (pictures) mkdirSync(pictures, { recursive: true })
 const dist = mkdtempSync(resolve(tmpdir(), 'mdeck-browser-editor-'))
 for (const mode of ['production', 'reader']) await build({ configFile: resolve(root, 'browser/vite.config.js'), mode, logLevel: 'error', build: { outDir: dist } })
+
+// No module waits while it loads: Safari stands still when the frame that
+// loads one is taken away (browser/partScript.js).
+const waits = node => node && typeof node === 'object' && !/Function/.test(node.type ?? '') && (node.type === 'AwaitExpression' || (node.type === 'ForOfStatement' && node.await) || Object.values(node).some(waits))
+for (const file of readdirSync(resolve(dist, '_mdeck')).filter(name => name.endsWith('.js'))) assert.ok(!waits(parseAst(readFileSync(resolve(dist, '_mdeck', file), 'utf8'))), `${file} waits while it loads`)
 
 // A theme as the theme repository would have it.
 function repositoryTheme(id, title) {

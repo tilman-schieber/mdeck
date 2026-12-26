@@ -2,6 +2,7 @@
 // extension manifests.
 import { marked } from 'marked'
 import { findSlide, removeRegion, replaceSlideSource, slideSourceText, setRegion, setSlideMeta, setDeckConfig } from '../core/editDeck.js'
+import { mergeText } from '../core/mergeText.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { insertPictures } from './markdownText.js'
 import { readBlocks } from './canvas/source.js'
@@ -122,16 +123,36 @@ function movePicture(deck, id, manifest) {
   return parseSlides(removeRegion(deck, id, name))
 }
 
-/** The Markdown at a selected thing's place replaced (canvas/canvas.js says where); null when it is not there any more. */
-export function replacePicked(deck, { slide: index, region, start, end, text }, next) {
-  const slide = deck.slides[index]
-  if (!slide) return null
-  const content = regionText(deck, slide.id, region)
-  const lead = content.length - content.trimStart().length
-  if (content.slice(lead + start, lead + end) !== text) return null
-  return setRegion(deck, slide.id, region, content.slice(0, lead + start) + next + content.slice(lead + end))
+// The slide's text a selected thing is in (canvas/canvas.js says where), and where that begins.
+function aroundPicked(deck, { slide, region }) {
+  const content = deck.slides[slide] && region ? regionText(deck, deck.slides[slide].id, region) : ''
+  return { content, lead: content.length - content.trimStart().length }
 }
-export const isPicked = (deck, picked) => !!picked?.region && replacePicked(deck, picked, picked.text) != null
+export const isPicked = (deck, picked) => {
+  if (!picked?.region || !deck.slides[picked.slide]) return false
+  const { content, lead } = aroundPicked(deck, picked)
+  return content.slice(lead + picked.start, lead + picked.end) === picked.text
+}
+
+/** The selected thing with its text as it is in the deck now; null when it is not there any more. */
+export function pickedNow(deck, picked) {
+  if (isPicked(deck, picked)) return picked
+  const { content } = aroundPicked(deck, picked), text = content.trim()
+  const block = readBlocks(text, { opaque: OPAQUE }).blocks.find(({ start, kind }) => start === picked.start && kind === picked.kind)
+  return block ? { ...picked, end: block.end, text: text.slice(block.start, block.end) } : null
+}
+
+/**
+ * Other Markdown in place of the selected thing's. What was written in it on the slide meanwhile
+ * stays; null when it is not there any more, or was changed at the same place.
+ */
+export function replacePicked(deck, picked, next) {
+  const now = pickedNow(deck, picked)
+  const text = now && mergeText(picked.text, next, now.text)
+  if (text == null) return null
+  const { content, lead } = aroundPicked(deck, picked)
+  return setRegion(deck, deck.slides[picked.slide].id, picked.region, content.slice(0, lead + now.start) + text + content.slice(lead + now.end))
+}
 
 // A layout's property that takes the path of a picture.
 export const isPictureProp = (name, schema) => name === 'image' && schema?.type === 'string'
@@ -149,15 +170,17 @@ const replacePicture = (text, path) => text.replace(/(!\[[^\]]*\]\()(?:<[^>]*>|[
 /**
  * A change made on the slide itself (canvas/canvas.js): new text for some of
  * the slide's regions, and settings; `config` has some of the whole talk's,
- * such as { meta: { author } }, where null takes one away. Does nothing when the slide is no longer
- * the one the change was made to.
+ * such as { meta: { author } }, where null takes one away. A form may have changed another place
+ * of the text meanwhile; both changes are kept. Does nothing when the slide is no longer the one
+ * the change was made to.
  */
 export function applyCanvasEdit(deck, { index, changes, meta, props, config }) {
   let next = deck
   const slide = () => next.slides[index]
   if (!slide()) return deck.source
-  if (changes.some(({ region, expected }) => regionText(next, slide().id, region).trim() !== expected.trim())) return deck.source
-  for (const { region, content } of changes) next = parseSlides(setRegion(next, slide().id, region, content))
+  const merged = changes.map(({ region, content, expected }) => ({ region, content: mergeText(expected.trim(), content, regionText(next, slide().id, region).trim()) }))
+  if (merged.some(({ content }) => content == null)) return deck.source
+  for (const { region, content } of merged) next = parseSlides(setRegion(next, slide().id, region, content))
   if (meta) next = parseSlides(setSlideMeta(next, slide().id, Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, metaValue(key, value)]))))
   for (const [key, value] of Object.entries(props ?? {})) next = parseSlides(setSlideProp(next, slide().id, key, value ?? undefined))
   for (const [group, values] of Object.entries(config ?? {})) {

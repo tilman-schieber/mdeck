@@ -29,6 +29,12 @@
 - Esc and the arrow keys work in the editor's menus, and Esc closes every dialog but a file you are writing. On a phone, a press beside a menu closes it; the longest one covered the whole screen.
 - On a tablet held upright and on a phone, the drawings to choose from are smaller, so that the settings below them are in view.
 - Fixed: a chart shows again once a mistake in its numbers is corrected. It stayed empty until the page was loaded again.
+- Fixed: the whole editor on the web could freeze in Safari when you left the **Design** panel while its small pictures were still loading.
+- Fixed: a text on a slide lost the cursor right after a click in Safari.
+- Fixed: a change on the slide could get lost when a form beside it changed the same text at that moment, and a color could go to another step of a diagram than the one you had just clicked.
+- Fixed: a chart, diagram or video on a **Big statement** slide could be invisible in some themes.
+- Fixed: the frame around a chart fits it right after you add it, and settings of what you add show also when **Ask AI** was open.
+- **Ask AI** names a service of your own by its address, so that two of them can be told apart. A model that turned out to be of no use is not kept as your choice.
 
 ## 4.0.0-beta.3 — 2026-12-26
 

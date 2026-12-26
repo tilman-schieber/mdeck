@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
 import { listOf } from '../../core/dataset.js'
 import { parseTarget, targetOn } from '../../components/pinpoint.js'
@@ -111,7 +111,7 @@ function PollForm(props) {
   const { text, write } = props
   // An empty answer is only here, until something is typed into it.
   const [rows, setRows] = useState(() => [...objects.pollAnswers(text), { text: '', right: false }])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const written = objects.pollAnswers(text)
     if (JSON.stringify(written) !== JSON.stringify(rows.map(row => ({ ...row, text: row.text.trim() })).filter(row => row.text))) setRows([...written, { text: '', right: false }])
   }, [text])

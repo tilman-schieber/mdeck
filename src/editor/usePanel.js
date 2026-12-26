@@ -41,9 +41,10 @@ export function usePanel() {
     leave: () => { if (followed.current) setView('slide'); followed.current = false },
     expect: () => { expected.current = Date.now() },
     picked: () => {
-      if (['markdown', 'ai', 'find'].includes(now.current.view)) return
+      const added = Date.now() - expected.current < 3000
+      if (['markdown', 'find'].includes(now.current.view) || (now.current.view === 'ai' && !added)) return
       setView('slide')
-      if (Date.now() - expected.current < 3000) now.current.setOpen(true)
+      if (added) now.current.setOpen(true)
       expected.current = 0
     },
     resize: width => keep({ width: Math.round(width) }),

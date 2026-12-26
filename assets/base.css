@@ -329,6 +329,11 @@ deck-stage[data-ink-hidden] .slide-ink { display: none; }
 }
 .slide-body td { color: var(--ink-soft); }
 
+/* A big statement is as wide as its words in some themes. A chart, a diagram or a video has no width of its own. */
+.slide--focus .focus-content:has(.dataview-body--fixed, .diagram, .video-player-container),
+.slide--focus .focus-content > :has(.dataview-body--fixed, .diagram, .video-player-container),
+.slide--focus .focus-content > :is(.diagram, .video-player-container) { width: 100%; box-sizing: border-box; }
+
 /* ── Step reveals ────────────────────────────────────────────────────────── */
 [data-step] {
   opacity: 0;

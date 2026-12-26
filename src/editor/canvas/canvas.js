@@ -907,7 +907,18 @@ export function createCanvas({ post, mount }) {
     return { left: rect.left, top: rect.top, height: rect.height, size: parseFloat(style.fontSize) * scale, family: style.fontFamily, weight: style.fontWeight, color: style.color, align: style.textAlign, rtl: style.direction === 'rtl' }
   }
 
+  // A chart, a picture or a component gets its size only some moments after it is drawn.
+  const sized = new ResizeObserver(() => requestAnimationFrame(() => show()))
+  let watched = null
+  function watchSize() {
+    const element = (selected && elementOf(selected)) || null
+    if (element === watched) return
+    sized.disconnect()
+    watched = element
+    if (element) sized.observe(element)
+  }
   function show() {
+    watchSize()
     tools.placeholder(null)
     const rect = selected && rectOf(selected)
     if (!resizing) tools.edges(document.documentElement.hasAttribute('data-canvas-dragging') ? [] : edges())
@@ -1126,14 +1137,14 @@ export function createCanvas({ post, mount }) {
       const { x, y } = { x: event.clientX, y: event.clientY }
       if (openText({ region, leaf: found.leaf }, { focus: false })) {
         // The press went to an element that may be gone by now.
-        if (!event.target.isConnected || !session.host.contains(event.target)) { session.host.focus({ preventScroll: true }); caretAt(x, y) }
+        if (!event.target.isConnected || !session.host.contains(event.target)) focusAt(x, y)
         return
       }
     }
     if (isCode(found.ref) && target.closest('.code-block')) {
       const { clientX: x, clientY: y } = event
       if (openCode(found.ref, { focus: false })) {
-        if (!event.target.isConnected || !session.host.contains(event.target)) { event.preventDefault(); session.host.focus({ preventScroll: true }); caretAt(x, y) }
+        if (!event.target.isConnected || !session.host.contains(event.target)) { event.preventDefault(); focusAt(x, y) }
         return
       }
     }
@@ -1194,6 +1205,13 @@ export function createCanvas({ post, mount }) {
   })
   document.addEventListener('pointerleave', () => tools.hover(null))
 
+  // Safari takes the focus away again when what was pressed is gone from the slide.
+  function focusAt(x, y) {
+    const open = session
+    const focus = () => { open.host.focus({ preventScroll: true }); caretAt(x, y) }
+    focus()
+    setTimeout(() => { if (session === open && !asking && document.activeElement === document.body) focus() }, 0)
+  }
   function caretAt(x, y) {
     const position = document.caretPositionFromPoint?.(x, y)
     const range = position ? null : document.caretRangeFromPoint?.(x, y)

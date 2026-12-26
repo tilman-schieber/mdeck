@@ -55,7 +55,7 @@ export function savedConnection(given, before = null, { newId = randomId } = {})
   const models = { ...(same ? before.models : {}), ...(given.models ?? {}) }
   return {
     id: before?.id ?? newId(), preset: preset?.id ?? 'other', kind, address,
-    name: words(given.name ?? before?.name, 60) || preset?.name || new URL(address).hostname,
+    name: words(given.name ?? before?.name, 60) || (preset?.other ? '' : preset?.name) || new URL(address).host,
     ...(key ? { key } : {}),
     // The person's own choice for small and for larger work; none is automatic.
     models: Object.fromEntries(MODEL_ROLES.filter(role => models[role]).map(role => [role, words(models[role], 200)])),

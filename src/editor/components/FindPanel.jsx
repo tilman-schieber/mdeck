@@ -6,7 +6,8 @@ import { Check } from './Choices.jsx'
 import { Field } from './Field.jsx'
 
 const MARK = 'mdeck-found'
-// Marks the words in the page that shows the slides, without changing it.
+// Marks the words on the slide that shows, without changing its page. Only
+// there: with a place in hidden text, Safari marks other words.
 function markIn(document, { text, matchCase }) {
   const { CSS, Highlight, NodeFilter } = document.defaultView
   if (!CSS?.highlights || !Highlight) return
@@ -14,7 +15,7 @@ function markIn(document, { text, matchCase }) {
   if (!text) return
   if (!document.getElementById(MARK)) document.head.append(Object.assign(document.createElement('style'), { id: MARK, textContent: `::highlight(${MARK}) { background-color: #ffd54a; color: #1b1a17; }` }))
   const wanted = matchCase ? text : text.toLowerCase(), ranges = []
-  const walker = document.createTreeWalker(document.querySelector('deck-stage') ?? document.body, NodeFilter.SHOW_TEXT)
+  const walker = document.createTreeWalker(document.querySelector('[data-deck-active]') ?? document.body, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const here = matchCase ? node.data : node.data.toLowerCase()
     // Some letters get longer in lower case; then the places would not fit.
@@ -40,8 +41,10 @@ export function FindPanel({ deck, selectedIndex, edit, onSelect, page, drawn }) 
   useEffect(() => {
     if (!page) return
     const mark = value => { try { markIn(page, value) } catch {} }
-    const timer = setTimeout(() => mark(query), 60)
-    return () => { clearTimeout(timer); mark({ text: '' }) }
+    const again = () => mark(query)
+    const timer = setTimeout(again, 60)
+    page.addEventListener('slidechange', again)
+    return () => { clearTimeout(timer); page.removeEventListener('slidechange', again); mark({ text: '' }) }
   }, [page, drawn, deck.source, text, matchCase])
   const change = set => value => { setSaid(null); set(value) }
   const times = count => count === 1 ? 'once' : `${count} times`
