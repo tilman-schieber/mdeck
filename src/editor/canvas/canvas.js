@@ -1489,14 +1489,21 @@ export function createCanvas({ post, mount }) {
   // Pictures and fonts that arrive late move things.
   document.addEventListener('load', () => show(), true)
   document.fonts?.addEventListener('loadingdone', () => show())
+  function pickAwaited() {
+    if (awaited) for (const region of Object.keys(docs[slideIndex()] ?? {})) {
+      const block = docOf(region).blocks.find(block => contentOf(region).trim().slice(block.start, block.end).includes(awaited))
+      if (block) { selected = { kind: 'block', at: { region, at: block.start, kind: block.kind } }; awaited = null; break }
+    }
+  }
   document.addEventListener('slidechange', () => {
     if (session) closeText()
     // The other slide's text is the editor's until it is changed here.
     known = {}
     selected = null
     tools.hover(null)
-    show()
-    tell()
+    // It may have been drawn while an older slide still showed.
+    pickAwaited()
+    settle()
   })
 
   return {
@@ -1513,10 +1520,7 @@ export function createCanvas({ post, mount }) {
       known = {}
       draw(incoming)
       // What the editor has just put on the slide is selected once it is there.
-      if (awaited) for (const region of Object.keys(docs[slideIndex()] ?? {})) {
-        const block = docOf(region).blocks.find(block => contentOf(region).trim().slice(block.start, block.end).includes(awaited))
-        if (block) { selected = { kind: 'block', at: { region, at: block.start, kind: block.kind } }; awaited = null; break }
-      }
+      pickAwaited()
       if (resume) {
         const { region, at, caret, code } = resume
         resume = null

@@ -17,6 +17,9 @@ export function Preview({ source, selection, config = null, overrides = null, re
   const [ready, setReady] = useState(0)
   const reportReady = () => setReady(count => count + 1)
   const reported = useRef(null)
+  const selected = useRef(selection)
+  selected.current = selection
+  const goTo = ({ index, slideId }) => post({ deckControl: { command: 'setState', value: { index, slideId, step: -1 } } })
   // Safari drops what the frame still loads when the editor around it changes,
   // for example with the window's size, and leaves the page without its code.
   const again = useRef(0)
@@ -44,6 +47,8 @@ export function Preview({ source, selection, config = null, overrides = null, re
       if (data.deckStateChanged) {
         reported.current = data.deckStateChanged.index
         if (!['init', 'sync'].includes(data.reason)) onState(data.deckStateChanged.index)
+        // A source that was still being drawn when another slide was selected brings its own slide back.
+        else if (data.deckStateChanged.index !== selected.current.index) goTo(selected.current)
       }
     }
     window.addEventListener('message', onMessage)
@@ -55,7 +60,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
   const overridesKey = useMemo(() => JSON.stringify({ config, overrides }), [config, overrides])
   useEffect(() => {
     if (!ready) return
-    const id = setTimeout(() => post({ deckSource: { source, selection, config, overrides, rev: canvasRev } }), 0)
+    const id = setTimeout(() => post({ deckSource: { source, selection: selected.current, config, overrides, rev: canvasRev } }), 0)
     return () => clearTimeout(id)
   }, [ready, source, overridesKey, canvasRev])
 
@@ -70,7 +75,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
   }, [reloadKey])
 
   useEffect(() => {
-    if (ready && reported.current !== selection.index) post({ deckControl: { command: 'setState', value: { index: selection.index, slideId: selection.slideId, step: -1 } } })
+    if (ready && reported.current !== selection.index) goTo(selection)
   }, [ready, selection.index])
 
   const control = command => post({ deckControl: { command } })
