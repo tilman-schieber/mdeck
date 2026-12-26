@@ -40,6 +40,8 @@ export function writeDataFile(deckPath, { file, text, base }, { beforeWrite = ()
   if (typeof text !== 'string' || typeof base !== 'string') throw refuse(400, 'Expected { file, text, base }')
   const path = placeOf(deckPath, file), now = readFileSync(path, 'utf8')
   if (now !== base) throw refuse(409, 'The file was changed elsewhere')
+  // A talk from elsewhere can name any file.
+  if (!DATA.test(path)) throw refuse(400, 'Only .csv and .tsv files can be changed here')
   // Letters read as � would be lost for good.
   if (now.includes('\uFFFD')) throw refuse(400, 'The file is not saved as UTF-8, so its letters cannot be kept. Save it as “CSV UTF-8” and choose it again.')
   if (text !== now) { beforeWrite(path, now); writeFileSync(path, text) }
