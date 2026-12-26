@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { useDeckDocument } from '../useDeckDocument.js'
 import { installShortcuts } from '../keyboard.js'
 // Formulas, boxes and diagrams are read as on the slides, where a slide is taken apart.
@@ -150,6 +150,13 @@ export function App() {
       }
     }
   }
+  // Undone before the frame has drawn what a form wrote, the slide is as it was
+  // for the frame, which then has nothing to tell.
+  useLayoutEffect(() => {
+    const now = pickedRef.current
+    const fresh = now?.region && !isPicked(state.deck, now) ? pickedNow(state.deck, now) : null
+    if (fresh) setPicked(fresh)
+  }, [state.deck])
   // A form's new text for the selected thing. The next one may come before the
   // frame has drawn this one, so its place is known here at once.
   const writePicked = (text, group) => {

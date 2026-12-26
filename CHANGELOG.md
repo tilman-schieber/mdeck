@@ -36,6 +36,7 @@ If the web editor is open while it changes from beta.3 to this version, close it
 - Fixed: the whole editor on the web could freeze in Safari when you left the **Design** panel while its small pictures were still loading.
 - Fixed: a text on a slide lost the cursor right after a click in Safari.
 - Fixed: a change on the slide could get lost when a form beside it changed the same text at that moment, and a color could go to another step of a diagram than the one you had just clicked.
+- Fixed: right after **Undo**, the settings of a chart or another part could still show what was undone.
 - Fixed: a chart, diagram or video on a **Big statement** slide could be invisible in some themes.
 - Fixed: the frame around a chart fits it right after you add it, and settings of what you add show also when **Ask AI** was open.
 - **Ask AI** names a service of your own by its address, so that two of them can be told apart. A model that turned out to be of no use is not kept as your choice.
