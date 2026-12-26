@@ -46,6 +46,7 @@ If the web editor is open while it changes from beta.2 to this version, close al
 - A numbered list that starts at another number, such as `4.`, now shows that number.
 - Fixed: `mdeck edit` stays at the open slide after one of your own layouts is deleted. Often the whole editor loaded again and went to the first slide.
 - Fixed: a click on a text of the slide opens that text, also when another one was open and its slide had changed in the panel meanwhile, or when the open point was left empty. A text above or below it could open instead.
+- Fixed: a link, formula or footnote that you are writing in the bar over the slide is kept when you click elsewhere on the slide.
 
 ## 4.0.0-beta.2 — 2026-12-25
 
