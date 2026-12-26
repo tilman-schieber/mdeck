@@ -105,6 +105,11 @@ export function splitBlock(content, doc, leaf, before, after) {
     const tail = leaf.tail ?? ''
     const [line, ...under] = lines(content.slice(leaf.end + tail.length, block.end))
     const below = [line, ...(under.length ? [indentBy(under.join('\n'), marker.length - block.marker.length)] : [])].join('\n')
+    // Except in a diagram, where a new step comes after the whole of this one.
+    if (block.diagram && before && !after) {
+      const head = content.slice(0, leaf.start) + before + content.slice(leaf.end, block.end) + lead
+      return { content: head + EMPTY + content.slice(block.end), at: head.length, caret: 0 }
+    }
     const head = content.slice(0, leaf.start) + (before || EMPTY) + tail + lead
     return { content: head + (after || EMPTY) + below + content.slice(block.end), at: before ? head.length : leaf.start, caret: 0 }
   }

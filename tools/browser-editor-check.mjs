@@ -73,9 +73,9 @@ const browser = process.env.MDECK_WEBDRIVER
   : await chrome()
 try {
   const until = async (page, expression, attempts = 200) => {
-    // A page that reloads meanwhile is asked again.
+    // A page that reloads meanwhile, or has not opened yet, is asked again.
     for (let reloads = 0; reloads < 3; reloads++) {
-      try { if (await page.waitFor(expression, { attempts, interval: 50 })) return; break } catch (error) { if (!/context was destroyed|navigation/i.test(error.message)) throw error }
+      try { if (await page.waitFor(expression, { attempts, interval: 50 })) return; break } catch (error) { if (!/context was destroyed|navigation|target navigated|Access is denied for this document/i.test(error.message)) throw error; await delay(200) }
     }
     await picture(page, 'failed.png')
     console.error('The page:', await page.evaluate("JSON.stringify([location.href, document.readyState, document.body?.innerText.slice(0, 300)])").catch(error => error.message))
