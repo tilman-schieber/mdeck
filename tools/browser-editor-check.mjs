@@ -399,7 +399,7 @@ try {
   await page.evaluate(`${button('On the slide')}.click()`)
   await until(page, `${labelled('Paste a table')} && ${labelled('Row 2, column 2')}.value === '77'`)
   await page.evaluate(`${labelled('Undo')}.click()`)
-  await until(page, `${labelled('The file')}?.value === 'data/small-harvest.csv'`)
+  await until(page, `${labelled('The file')}?.querySelector('[aria-checked=true]')?.textContent === 'small-harvest.csv'`)
   await page.evaluate(`${labelled('Undo')}.click()`)
   await until(page, `!${slide}.querySelector('.dataview--bar') && document.querySelector('.editor-status').classList.contains('is-saved')`)
 

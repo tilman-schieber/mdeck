@@ -164,8 +164,10 @@ async function check(name, page, { address, source, files, secrets, inFile }) {
   const drawings = async () => {
     // A picture that was just added can be redrawn in the theme's colours. The AI
     // gets it only when asked; what it draws is cleaned, shown and then a file.
-    // The page may have just loaded another language.
-    await shows(`${slide}?.textContent.includes('Last') || void [...document.querySelectorAll('.outline-item')].at(-1).click()`)
+    // The page may have just loaded another language: a slide chosen before the preview is there shows, too.
+    await shows("document.querySelector('.outline-item')")
+    await page.evaluate("[...document.querySelectorAll('.outline-item')].at(-1).click()")
+    await shows(`${slide}?.textContent.includes('Last')`)
     await page.evaluate("document.querySelector('[aria-label=\"Back to the slide\"]')?.click()")
     const sentBefore = asked[name].length
     await page.evaluate(`(async () => {
