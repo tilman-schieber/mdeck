@@ -2,6 +2,8 @@
 // propose changes. The first part is the same for every request about a deck,
 // so that services can keep it (they charge less for what they have read).
 
+import { citedKeys, scanCitations } from '../core/citations.js'
+
 const WRITING = `You help a person edit their talk in mdeck, a slide editor. A talk is one Markdown file. You never change it yourself: you propose changes, the person looks at each one and accepts or rejects it.
 
 # How a slide is written
@@ -26,7 +28,16 @@ What the speaker says. Not shown to the audience.
 - Never write a line that is only ---: it would start another slide.
 - Pictures: ![what it shows](path){width=60%}. Use only pictures that are already in the talk; never invent a path or an address. Where a picture is needed, write a short line that says which, in italics.
 - Numbers go into a <data show="bar" title="…" unit="%">, with CSV and a header row as its content, closed by </data>. show is table, bar, line, scatter, stat, heatmap or dumbbell. Never invent numbers.
-- Questions the audience answers on their phones: <poll room="lunch" question="…" options="A|B|C" />, <scale room="pace" min="1" max="5" low="Too slow" high="Too fast" />, <wordcloud room="mood" question="…" />, <question room="ask" question="…" />, <numeric room="n" question="…" answer="0.5" tolerance="0.01" />. Each room name is used once in a talk.
+- Code the speaker runs on the slide: a fence with live after js or python (\`\`\`python live), which gets a Run button and shows what it prints under the code; no other language runs. Add editable where they are to change the code while they talk, copy for a copy button. Leave room for the output. Keep it short, complete and quick to run; print the result (console.log in js). Blocks of the same language in python share their names, js blocks do not. Python may import numpy, pandas and the like; js gets no packages, and neither can reach the slide or draw on it. Use live only when running it is the point; other code is a plain fence.
+- Questions the audience answers on their phones, each on a line of its own:
+  - Choose: <poll room="lunch" question="…" options="A|B|C" />. answer="B" is the right one, exactly as in options; multiple allows several; buttons="letters" puts only A, B, C on the phones, for long options or pictures. Long options stand as a list between <poll room="…" question="…"> and </poll>, "- [x]" before the right one and "- [ ]" before the others.
+  - Rate: <scale room="pace" question="…" min="1" max="5" low="Too slow" high="Too fast" />, at most 11 steps.
+  - A number: <numeric room="n" question="…" answer="0.5" tolerance="0.01" />.
+  - One word each, as a cloud: <wordcloud room="mood" question="…" />.
+  - Free text: <question room="ask" question="…" />.
+  - Tap on a picture: <pinpoint room="heart" question="Where is the left atrium?" src="heart.png" alt="…" />, with a picture that is already in the talk. You cannot see pictures: leave out where the right spot is and say in your message that the person can mark it in the settings of the question.
+  Each room name (letters, digits, - and _) is used once in a talk. results="hidden" on poll, numeric and pinpoint keeps the answers back until the speaker shows them. A slide holds one question. <qrcode join /> shows the code that lets phones join, once near the start.
+- Sources: [@key] cites a work, [@key, p. 12] a page of it, [@one; @two] both, and @key in a sentence reads "Smith et al. (2020)". The keys are those listed in <sources>; mdeck writes out author and year, so do not write them beside it. Cite a work only where its title, or the talk itself, shows that it supports the statement; you have not read the works, so give no page and no finding that the talk does not have. Without a fitting work, cite nothing and say in your message what lacks a source. <bibliography /> on a slide lists the works that are cited. If there is no <sources>, add no keys. Citations that are in the talk stay as they are.
 - No <script>, no <style>, no style attributes, no colours of your own: the theme does the look.
 - A text such as data:mdeck-picture-1 stands for a picture in the file. Leave it as it is.
 
@@ -93,13 +104,25 @@ const TASKS = {
 /** The kinds of change a task may come back with. */
 export const kindsFor = task => ({ spelling: ['text'], shorten: ['slide'], new: ['new', 'interactive'], layout: ['layout'], interactive: ['interactive'] })[task]
 
+// A library can have thousands of works: those the talk cites come first, and
+// the rest as far as they are of use in one reading.
+const MOST_WORKS = 1000
+function sourceList(works, slides) {
+  const cited = new Set(slides.flatMap(source => citedKeys(scanCitations(source))))
+  const list = [...works.filter(({ id }) => cited.has(id)), ...works.filter(({ id }) => !cited.has(id))]
+  const people = authors => authors.length > 3 ? `${authors[0]} et al` : authors.join(', ')
+  const lines = list.slice(0, MOST_WORKS).map(({ id, authors = [], year, title, container }) => `@${id}: ${[people(authors), year, title, container].map(oneLine).filter(Boolean).join('. ')}`)
+  return `<sources>\n${lines.join('\n')}\n</sources>${list.length > lines.length ? `\nThe person has ${list.length - lines.length} more works that are not listed here.` : ''}`
+}
+
 /**
  * The talk as the AI reads it: `slides` are the texts of all slides in order,
  * `parts` { name: code } of the interactive parts on them, `others` the names
- * of those that no slide shows.
+ * of those that no slide shows, `works` the works in its reference files.
  */
-export const wholeTalk = ({ slides, parts = {}, others = [] }) => [
+export const wholeTalk = ({ slides, parts = {}, others = [], works = [] }) => [
   `<talk>\n${slides.map((source, i) => `<slide number="${i + 1}">\n${source.trimEnd()}\n</slide>`).join('\n') || 'The talk has no slides yet.'}\n</talk>`,
+  ...(works.length ? [sourceList(works, slides)] : []),
   ...Object.entries(parts).map(([name, code]) => `<interactive_part name="${name}">\n${code.trimEnd()}\n</interactive_part>`),
   ...(others.length ? [`Interactive parts in the talk's folder that no slide shows: ${others.join(', ')}. Use other names for new ones.`] : []),
 ].join('\n\n')

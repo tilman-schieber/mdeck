@@ -22,6 +22,7 @@ const KEY = 'sk-stand-in-7'
 
 const deck = `---
 theme: neue
+bibliography: refs.bib
 meta:
   title: The garden
 ---
@@ -48,6 +49,8 @@ try { found = Object.values(localStorage).join() } catch (error) { found = error
 console.log(6 * 7, found, await fetch('/__mdeck/ai/connections').then(answer => answer.text(), () => 'no answer'))
 \`\`\`
 `
+
+const REFERENCES = '@book{doe2019,\n  author = {Doe, Jane},\n  title = {Beans and soil},\n  year = {2019},\n  publisher = {Garden Press}\n}\n'
 
 // ─── The stand-in ─────────────────────────────────────────────────────────
 
@@ -89,7 +92,7 @@ function answerTo(question) {
       { kind: 'text', name: '', x: 46, y: 12, width: 48, height: 76, align: 'left', valign: 'top', size: 100, background: 'none', text: '' }] }] }
   if (question.includes('interactive part as the person describes')) return { message: 'Try the button.', changes: [{ kind: 'interactive', name: 'BedPlanner', code: COUNTER, slide: 0, after: 3, source: '# How many beds?\n\n<bedplanner start="3" />\n', why: 'To try out' }] }
   // Far too long for one slide at first, then as it should be.
-  if (question.includes('could not be used')) return { message: '', changes: [{ kind: 'new', after: 2, source: '# Beans\n\n- They climb\n- They feed the soil\n', why: 'About beans' }] }
+  if (question.includes('could not be used')) return { message: '', changes: [{ kind: 'new', after: 2, source: '# Beans\n\n- They climb\n- They feed the soil [@doe2019]\n', why: 'About beans' }] }
   return { message: 'A slide about beans.', changes: [{ kind: 'new', after: 2, source: `# Beans\n\n${list(24)}\n`, why: 'About beans' }] }
 }
 // What was asked, by which of the two editors.
@@ -214,6 +217,8 @@ async function check(name, page, { address, source, files, secrets, inFile }) {
   await press('Ask', "document.querySelector('.ai-request')")
   await shows(`${proposed}?.textContent.includes('They feed the soil')`)
   assert.match(asked[name].at(-1).question, /taller than its place|cut off/, 'what does not fit goes back to the AI')
+  assert.match(asked[name].at(-1).question, /<sources>\n@doe2019: Doe\. 2019\. Beans and soil\. Garden Press\n<\/sources>/, 'the AI knows what can be cited')
+  await shows(`/Doe,? 2019/.test(${proposed}?.querySelector('cite')?.textContent)`)
   await shows("document.querySelector('.slide-proposed')?.textContent.includes('Beans')")
   await shows(`${panel}.textContent.includes('Check the facts')`)
   await picture('new')
@@ -336,6 +341,7 @@ async function inEdit(browser) {
   const talk = resolve(folder, 'talk'), home = resolve(folder, 'home')
   mkdirSync(talk); mkdirSync(home)
   writeFileSync(resolve(talk, 'slides.md'), deck)
+  writeFileSync(resolve(talk, 'refs.bib'), REFERENCES)
   const probe = createServer(), port = await portOf(probe)
   await new Promise(done => probe.close(done))
   const editor = spawn(process.execPath, [resolve(root, 'bin/mdeck.js'), 'edit', resolve(talk, 'slides.md'), '--port', String(port), '--no-open'], { cwd: talk, env: { ...process.env, NODE_ENV: 'development', MDECK_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -367,7 +373,7 @@ async function inBrowser(browser) {
     const page = await browser.open(`${address}editor.html`)
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false })
     await page.waitFor("!!document.querySelector('.talk-menu') && !!document.querySelector('input.deck-file')")
-    const zip = Buffer.from(zipOf({ 'talk/slides.md': new TextEncoder().encode(deck) })).toString('base64')
+    const zip = Buffer.from(zipOf({ 'talk/slides.md': new TextEncoder().encode(deck), 'talk/refs.bib': new TextEncoder().encode(REFERENCES) })).toString('base64')
     await page.evaluate(`(() => { window.__before = true; const bytes = Uint8Array.from(atob(${JSON.stringify(zip)}), c => c.charCodeAt(0)); const files = new DataTransfer(); files.items.add(new File([bytes], 'talk.zip')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await page.waitFor("!window.__before && !!document.querySelector('.editor-topbar')")
     const kept = "JSON.stringify(localStorage)"

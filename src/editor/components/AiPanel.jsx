@@ -77,7 +77,7 @@ function RequestBox({ ai, state, picked, wanted, onConnection }) {
       <Said run={run} />
     </div>
     <Said said={run ? null : said} />
-    {!ai.items.length && !run && <p class="hint-text">{connect.current.name} gets the text of your whole talk, so that what it writes fits in. Nothing changes in your talk until you accept it.</p>}
+    {!ai.items.length && !run && <p class="hint-text">{connect.current.name} gets the text of your whole talk and the titles of your sources, so that what it writes fits in. Nothing changes in your talk until you accept it.</p>}
   </form>
 }
 

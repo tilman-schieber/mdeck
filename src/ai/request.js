@@ -27,21 +27,23 @@ export async function tryModel(send, { connection, model, signal }) {
 }
 
 export const partsOf = (deck, parts) => Object.keys(parts).filter(name => new RegExp(`<${name.toLowerCase()}[\\s/>]`, 'i').test(deck.source))
-const talkOf = (review, deck, notes, parts) => {
+const talkOf = (review, deck, notes, parts, works) => {
   const used = partsOf(deck, parts)
-  return wholeTalk({ slides: deck.slides.map((_, index) => review.textFor(deck, index, { notes })), parts: Object.fromEntries(used.map(name => [name, parts[name]])), others: Object.keys(parts).filter(name => !used.includes(name)) })
+  return wholeTalk({ slides: deck.slides.map((_, index) => review.textFor(deck, index, { notes })), parts: Object.fromEntries(used.map(name => [name, parts[name]])), others: Object.keys(parts).filter(name => !used.includes(name)), works: works ?? [] })
 }
 
 /**
  * Asks for changes. The AI reads the whole talk; `scope` lists the slides the
  * request is about, by index; `parts` holds the code of the deck's components
- * by name; `fits(item)` resolves to what does not fit when the change is
+ * by name; `works` the works that can be cited, null when they are not
+ * known; `fits(item)` resolves to what does not fit when the change is
  * drawn. `onItem(item)` hears of each change as it comes and again when it was
  * replaced. Resolves to { message, items, stop, model }.
  */
-export async function requestChanges(send, { review, deck, manifests, connection, model, form = 'schema', task = 'free', text = '', scope, at = null, selected = '', notes = false, parts = {}, signal, onItem = () => {}, onText = () => {}, onStep = () => {}, fits = async () => [] }) {
+export async function requestChanges(send, { review, deck, manifests, connection, model, form = 'schema', task = 'free', text = '', scope, at = null, selected = '', notes = false, parts = {}, works = null, signal, onItem = () => {}, onText = () => {}, onStep = () => {}, fits = async () => [] }) {
   const from = review.begin(deck, { notes })
   from.parts = partsOf(deck, parts)
+  from.works = works
   from.keepWords = task === 'shorten'
   const allowed = kindsFor(task)
   const asked = {
@@ -49,7 +51,7 @@ export async function requestChanges(send, { review, deck, manifests, connection
     connection: connection.id, model, form, system: instructions({ deck, manifests }), schema: answerSchema(),
     effort: task === 'interactive' ? 'high' : 'medium',
   }
-  const ask = [talkOf(review, deck, notes, parts), question({ task, text, scope: scope.map(index => index + 1), at: at === null ? null : at + 1, selected })]
+  const ask = [talkOf(review, deck, notes, parts, works), question({ task, text, scope: scope.map(index => index + 1), at: at === null ? null : at + 1, selected })]
   const items = []
   const reader = answerReader({ onChange: change => {
     const item = review.add(from, change)
@@ -88,7 +90,7 @@ export async function requestChanges(send, { review, deck, manifests, connection
 }
 
 /** Another version of one change, as the person wishes. */
-export async function requestOther(send, { review, deck, manifests, connection, model, form = 'schema', item, wish, parts = {}, signal, onItem = () => {}, fits = async () => [] }) {
+export async function requestOther(send, { review, deck, manifests, connection, model, form = 'schema', item, wish, parts = {}, works = null, signal, onItem = () => {}, fits = async () => [] }) {
   const system = instructions({ deck, manifests })
   const { from } = item
   const index = item.key === null ? null : review.keys.indexOf(item.key)
@@ -97,7 +99,7 @@ export async function requestOther(send, { review, deck, manifests, connection, 
   const reader = answerReader({ onChange: change => got.push(change) })
   // Slides may have moved since: the change is told with the number its slide has now.
   const proposed = here && item.given.slide ? { ...item.given, slide: here } : item.given
-  const content = [talkOf(review, deck, from.notes, parts), question({ scope: here ? [here] : [] }), ...(item.translation ? [inOtherLanguage(item.translation)] : []), askForOther(proposed, wish)]
+  const content = [talkOf(review, deck, from.notes, parts, works), question({ scope: here ? [here] : [] }), ...(item.translation ? [inOtherLanguage(item.translation)] : []), askForOther(proposed, wish)]
   const result = await send({ connection: connection.id, model, form, system, messages: [{ role: 'user', content }], schema: answerSchema(), effort: 'medium' }, { onText: piece => reader.add(piece), signal })
   const { message } = reader.end()
   const other = got.find(({ kind }) => kind === item.kind || (item.kind === 'text' && kind === 'slide'))

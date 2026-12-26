@@ -9,11 +9,17 @@ import { detailLines, printOf, settle, writeRecord } from '../core/translations.
 import { pickModel, workOf } from '../ai/models.js'
 import { loadConnections, loadModels, loadParts, removeConnection, saveConnection, savePart, sendRequest } from '../ai/client.js'
 import { singlePart } from '../runtime/isolated/partBundle.js'
-import { saveExtension } from './api.js'
+import { loadReferences, saveExtension } from './api.js'
 import { createFitCheck } from './fitCheck.js'
 
 const LAST = 'mdeck-editor-ai'
 const lastUsed = () => { try { return localStorage.getItem(LAST) } catch { return null } }
+// What the talk can cite: null when a reference file could not be read, so
+// that nothing is said to be missing.
+async function worksOf(deck) {
+  if (!deck.deckConfig.bibliography) return []
+  try { const files = await loadReferences(); return files.some(({ error }) => error) ? null : files.flatMap(({ works }) => works) } catch { return null }
+}
 const STOPS = {
   cut: 'The answer was longer than the model may write, so it stops in the middle. What came until then is below.',
   broken: 'The answer broke off. What came until then is below.',
@@ -139,12 +145,12 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
         put(await saveConnection({ id: connection.id, learned: { [model.id]: { ...connection.learned?.[model.id], form: form ?? 'none' } } }))
         if (!form) throw new Error(`${model.id} does not give back changes in a form that mdeck can use. Choose another model.`)
       }
-      const parts = await loadParts()
+      const [parts, works] = await Promise.all([loadParts(), worksOf(stateRef.current.deck)])
       const { deck, manifests } = stateRef.current
       const review = own.current.review ??= new Review(deck, { manifests })
       review.follow(deck)
       review.parts = Object.keys(parts)
-      const { message, stop: end, count, model: served } = await work({ review, deck, manifests, connection, model, form, parts, signal, fits, onItem: arrived, onStep: step })
+      const { message, stop: end, count, model: served } = await work({ review, deck, manifests, connection, model, form, parts, works, signal, fits, onItem: arrived, onStep: step })
       const note = STOPS[end]
       setSaid({ text: [message, note].filter(Boolean).join(' ') || (count ? null : 'There is nothing to change.'), error: !!note, model: served ?? model.id })
     } catch (error) {

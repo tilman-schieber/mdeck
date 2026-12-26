@@ -79,6 +79,8 @@ Below the box you choose whether it is about this slide, the slides you selected
 
 **Nothing changes until you accept it.** Each change appears on the slide as it would look, with new words marked; **Before** and **After** switch between the two. **Accept** or **Reject** it there or in the list on the right, or use **Accept all**, which one undo takes back. **Change it…** asks for another version, such as “friendlier”. The list on the left marks the slides with changes and shows where new ones would go. You can go on editing meanwhile: a change to a slide you have since changed yourself can no longer be accepted.
 
+It can also add code that runs on the slide, every kind of question for the audience, and citations of the works under **Sources**. It cannot cite a work you do not have there, and it knows only the titles, so check that a source says what the slide says.
+
 An AI can be wrong, and it does not know your subject as you do. Check facts and numbers on new slides.
 
 ### Connect a service
@@ -91,7 +93,7 @@ The first time, choose the service that does the work:
 
 mdeck picks the model: a quick one for small corrections, a strong one for everything else. The list below the box shows which, and you can choose another. mdeck tries a model it does not know yet with one short question first.
 
-The service gets the text of your whole talk, also when you ask about one slide, so that what it writes fits the rest. It gets your notes only if you tick the box. Your key is never in your talk. The editor on the web keeps it in your browser and asks the service directly; `mdeck edit` keeps it in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read.
+The service gets the text of your whole talk, also when you ask about one slide, so that what it writes fits the rest, and the list of your sources (authors, year and title), so that it can cite them. It gets your notes only if you tick the box. Your key is never in your talk. The editor on the web keeps it in your browser and asks the service directly; `mdeck edit` keeps it in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read.
 
 To reach Ollama from the editor on the web, start it with `OLLAMA_ORIGINS=https://app.mdeck.tilmans.ch`; in LM Studio, turn on CORS in the server settings.
 

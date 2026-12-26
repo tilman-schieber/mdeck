@@ -261,3 +261,32 @@ test('the server of mdeck edit uses keys and never shows one', async t => {
   await ask(`connections/${connection.id}`, { method: 'DELETE' })
   assert.deepEqual(store.read(), [])
 })
+
+test('the AI gets the works of the talk and can cite no others', async () => {
+  const works = [{ id: 'doe2019', authors: ['Doe'], year: 2019, title: 'Beans  and soil', container: 'Garden Press' }, { id: 'smith2020', authors: ['Smith', 'Li', 'Roy', 'Kim'], year: 2020, title: 'Shade', container: '' }]
+  const cited = parseSlides(`${deck.source}\nAs shown [@smith2020; @gone].\n`)
+  const slide = source => ({ kind: 'slide', slide: 2, source, why: '' })
+  const { send, asked } = told([say([slide('# Two\n\nBeans help [@doe2018], says @roe2017.')]), say([slide('# Two\n\nBeans help [@doe2019], see @garden and [@gone].')])])
+  const review = new Review(cited, { manifests })
+  const { items } = await requestChanges(send, { ...options, deck: cited, review, works, text: 'cite' })
+  assert.match(asked[0].messages[0].content[0], /<sources>\n@smith2020: Smith et al\. 2020\. Shade\n@doe2019: Doe\. 2019\. Beans and soil\. Garden Press\n<\/sources>/)
+  assert.match(asked[1].messages[0].content.join('\n'), /"@doe2018" is not one of the talk's sources/)
+  assert.match(asked[1].messages[0].content.join('\n'), /"@roe2017" is not one/)
+  assert.deepEqual(items[0].problems, [])
+  // Unread reference files: nothing is said about them, and nothing refused.
+  const other = told([say([slide('# Two\n\nBeans [@doe2018].')])])
+  const { items: [item] } = await requestChanges(other.send, { ...options, review: new Review(deck, { manifests }), text: 'cite' })
+  assert.deepEqual(item.problems, [])
+  assert.doesNotMatch(other.asked[0].messages[0].content[0], /<sources>/)
+})
+
+test('what the AI is told to write is valid in a talk', async () => {
+  const { instructions } = await import('../src/ai/instructions.js')
+  const told = instructions({ deck, manifests })
+  for (const tag of ['poll', 'scale', 'numeric', 'wordcloud', 'question', 'pinpoint']) assert.match(told, new RegExp(`<${tag} room=`), tag)
+  const examples = [...told.matchAll(/<(?:poll|scale|numeric|wordcloud|question|pinpoint) [^<>]*\/>/g)].map(([tag]) => tag)
+  const review = new Review(deck, { manifests })
+  const from = review.begin(deck)
+  for (const tag of examples.filter(tag => !tag.startsWith('<pinpoint'))) assert.deepEqual(review.add(from, { kind: 'new', after: 2, source: `# Q\n\n${tag}`, why: '' }).problems, [], tag)
+  assert.deepEqual(review.add(from, { kind: 'new', after: 2, source: '# Run\n\n```python live editable\nprint(1)\n```', why: '' }).problems, [])
+})

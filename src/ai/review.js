@@ -3,6 +3,7 @@
 // review keeps a key for each slide, in the deck's order, and follows the
 // deck through every edit: a change finds its slide whatever was accepted,
 // typed or undone in between, or is outdated because its slide changed.
+import { citedKeys, scanCitations } from '../core/citations.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { validateDeck } from '../core/validateDeck.js'
 import { insertSlide, moveSlide, removeSlide, replaceSlideSource, setDeckConfig, setSlideMeta, setSlideNotes } from '../core/editDeck.js'
@@ -253,6 +254,11 @@ export class Review {
     for (const { message } of found(after)) if (known.get(message)) known.set(message, known.get(message) - 1); else item.problems.push(message)
     const text = change.source ?? (change.kind === 'text' ? change.replace : '')
     for (const ref of pictureRefs(text)) if (!this.source.includes(ref) && !item.from.beside?.includes(ref)) item.problems.push(`"${ref}" is not a picture of this talk`)
+    // What is cited has to be among the talk's works, or in the talk already.
+    // In a sentence, @name can be a handle; with a year it is meant as a key.
+    const { works } = item.from
+    const cited = source => citedKeys(scanCitations(source).filter(({ narrative, items: [{ id }] }) => !narrative || /[a-z]\d{4}/i.test(id)))
+    if (works) { const known = new Set([...works.map(({ id }) => id), ...cited(this.source)]); for (const id of cited(text)) if (!known.has(id)) item.problems.push(`"@${id}" is not one of the talk's sources`) }
   }
 
   /**
