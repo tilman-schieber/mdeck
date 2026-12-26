@@ -4,6 +4,8 @@
 import { pictureName, pictureExtension, numberedName, folderFor } from '../src/core/pictureNames.js'
 
 export const DECK_KEY = 'mdeck-browser-deck'
+// Set once someone closed the choice of how to start and stayed with the example.
+const BEGUN = 'mdeck-browser-begun'
 // The decks that are kept but not open, one entry each.
 const SHELF = 'mdeck-browser-deck:'
 // The packages from npm that a deck's code uses (npm.js).
@@ -38,6 +40,9 @@ export function createStore({ example, storage = globalThis.localStorage, newHas
   }
   return {
     read,
+    /** Whether nobody has written, opened or chosen anything in this browser yet. */
+    isNew: () => read() === first && !storage.getItem(BEGUN),
+    begin() { storage.setItem(BEGUN, '1') },
     // Like the file writer of `mdeck edit`: a write based on another version
     // than the saved one is refused and gets the saved one back.
     write(source, base) {

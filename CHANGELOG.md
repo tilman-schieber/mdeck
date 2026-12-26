@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The editor on the web asks how you want to start when you open it for the first time: with a new deck, a file or folder of yours, or one of the examples. The examples now say what they are about in the list, not only when you point at them.
+
 ## 4.0.0-beta.2 — 2026-12-25
 
 The second beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1); this version adds nothing to that list.

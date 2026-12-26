@@ -91,6 +91,8 @@ async function fetchLook({ theme, palette }) {
 // slides (App.jsx): `commands` gets decks, download, files, share, talk and polls.
 export function DeckMenu({ flush, commands }) {
   const [step, setStep] = useState(null)
+  // The first time, the dialog is there by itself and asks how to start.
+  const [welcome, setWelcome] = useState(false)
   const zip = useRef(null), folder = useRef(null)
   const guarded = work => async (...given) => {
     try { await work(...given) } catch (error) { console.warn(error); setStep({ name: 'choose', error: error.message }) }
@@ -154,10 +156,28 @@ export function DeckMenu({ flush, commands }) {
   })
   useEffect(() => {
     const look = askedLook()
-    if (!look) return
+    if (!look) {
+      if (store.isNew()) { setWelcome(true); setStep({ name: 'choose' }) }
+      return
+    }
     history.replaceState(null, '', location.pathname)
     setStep({ name: 'look', look })
   }, [])
+  const close = () => {
+    // What was begun from the first choice leads back to it.
+    if (welcome && step.name !== 'choose') return setStep({ name: 'choose' })
+    if (welcome) { store.begin(); setWelcome(false) }
+    setStep(null)
+  }
+  useEffect(() => {
+    if (step?.name !== 'choose') return
+    const onKey = event => { if (event.key === 'Escape') close() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [step, welcome])
+  // The talk that is open the first time is an example already.
+  const start = item => welcome && store.read().id === `example-${item.id}` ? close() : example(item)
+  const title = step?.name === 'new' ? 'New deck' : welcome && step?.name === 'choose' ? 'How do you want to start?' : 'Decks'
   const picked = event => { const list = [...event.currentTarget.files]; event.currentTarget.value = ''; chosen(list) }
   commands.current.decks = async () => { await flush(); setStep({ name: 'choose' }) }
   commands.current.download = save
@@ -180,20 +200,20 @@ export function DeckMenu({ flush, commands }) {
     <input ref={zip} class="deck-file" type="file" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
     {step && <div class="modal-scrim">
-      <div class="modal" role="dialog" aria-modal="true" aria-label="Decks">
-        <h2>{step.name === 'new' ? 'New deck' : 'Decks'}</h2>
+      <div class="modal" role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
         {step.name === 'busy' && <p class="hint-text">Opening…</p>}
         {step.name === 'choose' && <>
           {step.error && <p class="online-error" role="alert">{step.error}</p>}
           <p class="hint-text">Decks stay in this browser. Nothing is uploaded. Download the ones you want to keep.</p>
           <div class="deck-choices">
-            <button class="btn is-primary" onClick={() => setStep({ name: 'new' })}>New deck…</button>
+            <button class="btn is-primary" autofocus onClick={() => setStep({ name: 'new' })}>New deck…</button>
             <button class="btn" onClick={() => zip.current.click()}>mdeck, PowerPoint or slides file…</button>
             <button class="btn" onClick={() => folder.current.click()}>Folder…</button>
           </div>
           {shelf.length > 0 && <><p class="section-title">Your other decks</p><ul class="deck-list">{shelf.map(row)}</ul></>}
           <p class="section-title">Start from an example</p>
-          <ul class="deck-list">{EXAMPLES.map(item => <li key={item.id}><button class="btn" title={item.description} onClick={() => example(item)}><span>{item.title}</span></button></li>)}</ul>
+          <ul class="deck-list deck-examples">{EXAMPLES.map(item => <li key={item.id}><button class="btn" onClick={() => start(item)}><span>{item.title}</span><span class="muted">{item.description}</span></button></li>)}</ul>
           <p class="hint-text deck-help"><a href="https://mdeck.tilmans.ch/docs/" target="_blank" rel="noopener">Guides</a> · <a href="./_mdeck/write-slides.md" download="SKILL.md" title="Instructions with which an AI assistant writes slides for mdeck">Slide-writing skill for AI assistants</a></p>
         </>}
         {step.name === 'look' && <>
@@ -236,7 +256,7 @@ export function DeckMenu({ flush, commands }) {
             </>
             : <div class="deck-choices"><button class="btn" onClick={() => open(step.next, false)}>Open anyway</button></div>}
         </>}
-        {step.name !== 'busy' && <button class="btn is-small" onClick={() => setStep(null)}>Cancel</button>}
+        {step.name !== 'busy' && <button class="btn is-small" onClick={close}>{!welcome ? 'Cancel' : step.name === 'choose' ? 'Just look around' : 'Back'}</button>}
       </div>
     </div>}
   </>
