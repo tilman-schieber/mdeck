@@ -6,10 +6,11 @@ import { MenuButton } from './Menu.jsx'
 import { markdownItems, newMarkdown } from './insertItems.jsx'
 import { TextArea } from './Field.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
+import { shownKeys } from '../keys.js'
 
 const BUTTONS = [
   ['heading', 'Heading', toggleHeading],
-  ['bold', 'Bold (⌘B)', toggleMark],
+  ['bold', `Bold (${shownKeys('⌘B')})`, toggleMark],
   ['list', 'List', toggleList],
   ['numbered-list', 'Numbered list', (text, start, end) => toggleList(text, start, end, 'numbers')],
   ['link', 'Link', insertLink],

@@ -21,7 +21,7 @@ import { ShortcutsDialog } from './ShortcutsDialog.jsx'
 import { areaStarter } from '../../layouts/areas.js'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
-import { placePictures, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
+import { placePictures, renameTalk, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
 import { savePictureFile, loadDrawings, DeckMenu } from '../api.js'
 import { presentHere } from '../present.js'
 import { Resizer } from './Resizer.jsx'
@@ -38,6 +38,7 @@ import { compactSlides } from '../../core/compact.js'
 import { roomsIn } from '../../live/roomTag.js'
 import { freeSlideId } from '../../core/slideId.js'
 import { designUrl, launchPageUrl } from '../designLink.js'
+import { shownKeys } from '../keys.js'
 
 const GUIDES = 'https://mdeck.tilmans.ch/docs/'
 // Slides that were copied, also for another talk in another tab.
@@ -74,6 +75,8 @@ export function App() {
   const [outline, setOutline] = useState(false)
   const [include, setInclude] = useState(false)
   const [shortcuts, setShortcuts] = useState(false)
+  // On a phone, where the slides are not beside the slide, whether they show.
+  const [listed, setListed] = useState(false)
   // The page for themes and palettes, over the editor: its address.
   const [design, setDesign] = useState(null)
   const panel = usePanel()
@@ -174,7 +177,7 @@ export function App() {
   // For the slide list.
   const act = {
     ...actions,
-    select: next => { dispatch({ type: 'select', ...next }); ai.visit(next.index) },
+    select: next => { dispatch({ type: 'select', ...next }); ai.visit(next.index); setListed(false) },
     moveBy: by => change((d, chosen) => moveSlides(d, chosen, by < 0 ? chosen[0] - 1 : chosen.at(-1) + 2)),
     move: (chosen, gap) => edit(d => moveSlides(d, chosen, gap) ?? d.source),
     hide: hidden => change((d, chosen) => hideSlides(d, chosen, hidden)),
@@ -269,7 +272,7 @@ export function App() {
     web && { icon: 'folder', label: 'Files…', run: open('files') },
     home && { icon: 'home', label: 'Launch page', href: home, target: '_self' },
     '-',
-    { icon: 'code', label: panel.view === 'markdown' && panel.open ? 'Hide the slide’s Markdown' : 'Show the slide as Markdown', keys: '⌘/', run: actions.markdown },
+    { icon: 'code', label: panel.view === 'markdown' && panel.open ? 'Hide the slide’s Markdown' : 'Show the slide as Markdown', keys: shownKeys('⌘/'), run: actions.markdown },
     '-',
     { icon: 'menu', label: 'Keyboard shortcuts', run: () => setShortcuts(true) },
     { icon: 'guides', label: 'Guides', href: GUIDES },
@@ -290,7 +293,7 @@ export function App() {
 
   if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} onAsk={() => { setStudio(null); askAi('layout') }} />
   return <div class="editor">
-    <TopBar state={state} parts={parts} onPolls={() => panel.show('audience')} menu={menu} presentMenu={presentMenu} present={() => present(slide)}
+    <TopBar state={state} onRename={title => edit(d => renameTalk(d, title))} parts={parts} onPolls={() => panel.show('audience')} menu={menu} presentMenu={presentMenu} present={() => present(slide)}
       languages={languages.ready && <LanguageMenu languages={languages} go={(lang, query) => leaveFor(() => languages.open(lang, query))} update={updateFrom} onAdd={() => leaveFor(() => setAdding(true))} />}
       onUndo={actions.undo} onRedo={actions.redo} onRetry={retry} onInsert={insert} onShare={web ? open('share') : null}
       onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }} />
@@ -299,7 +302,7 @@ export function App() {
     {(languageError ?? languages.error) && <div class="banner" role="alert"><span>The languages of the talk: {languageError ?? languages.error}</span><span class="spacer" /><button class="btn is-small" onClick={() => { setLanguageError(null); languages.refresh() }}>Close</button></div>}
     {importNote && <ImportNote compact={deck.slides.flatMap(({ meta }, index) => meta.compact ? [index] : [])} full={Object.keys(full).map(Number).filter(index => !full[index].size)} onSelect={select} onClose={() => setImportNote(null)} />}
     {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
-    <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}${reviewing && ai.items.length ? ' is-reviewing' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
+    <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}${reviewing && ai.items.length ? ' is-reviewing' : ''}${listed ? ' is-listing' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
       <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} full={full} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, onNew: ai.onNew, show: item => { panel.show('ai'); ai.show(item) } } : null} />
       <Preview source={state.source} overrides={overrides} selection={{ index: selectedIndex, slideId: slide?.id ?? null }} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
         cover={<>
@@ -308,7 +311,7 @@ export function App() {
             <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
           </ProposalStage>}
           <PictureDrop onFiles={addPictures} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
-        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={spread} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
+        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={spread} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} full={full} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />
       {panel.open && <aside class="editor-panel" aria-label="Settings">
@@ -318,7 +321,7 @@ export function App() {
           command={value => canvas.current?.(value)} onSelect={select} onInsert={insert} present={present} home={home} reloadPreview={reloadPreview} onDraw={draw} drawn={inked}
           onListed={() => edit(d => insertSlide(d, d.slides.length, '# References\n\n<bibliography />'))} />
       </aside>}
-      <Rail view={panel.view} open={panel.open} onPress={id => { if (id === 'ai' && panel.view !== 'ai' && !ai.run && !ai.open.length) setTranslating(null); panel.press(id) }} counts={{ ai: ai.open.length ? { count: ai.open.length, text: `${ai.open.length} changes to decide on` } : null }} />
+      <Rail view={panel.view} open={panel.open} listed={listed} onList={() => setListed(!listed)} onPress={id => { setListed(false); if (id === 'ai' && panel.view !== 'ai' && !ai.run && !ai.open.length) setTranslating(null); panel.press(id) }} counts={{ ai: ai.open.length ? { count: ai.open.length, text: `${ai.open.length} changes to decide on` } : null }} />
     </div>
     {drawingOn !== null && <DrawingLayer deck={deck} start={drawingOn} onClose={() => { setDrawingOn(null); setInked(count => count + 1); reloadPreview() }} />}
     {DeckMenu && <DeckMenu flush={flush} commands={more} />}

@@ -39,7 +39,7 @@ For an important talk, take a second copy that does not need the editor: **Share
 
 ## Present
 
-**Present** at the top right shows the slides in full screen. The arrow beside it has the **Presenter view**, with your notes, the next slide and the time. Open the audience window from there and move it to the projector. [Add notes and present](notes-and-presenting.html) describes both; the keys are the same everywhere.
+**Present** at the top right shows the slides in full screen. **End** in the controls at the bottom of the slide, or Esc, comes back to the editor. The arrow beside it has the **Presenter view**, with your notes, the next slide and the time. Open the audience window from there and move it to the projector. [Add notes and present](notes-and-presenting.html) describes both; the keys are the same everywhere.
 
 ## Polls and an iPad
 
@@ -47,7 +47,7 @@ Phones and iPads reach your talk through an **mdeck server**, a small program th
 
 ## Share
 
-**Share** makes one file to send with a PDF inside, a PDF, pictures of the slides, or a folder for a website. With a server that stores talks it also makes a link. Your notes stay out unless you say otherwise.
+**Share** asks what you need: **Send a file** makes one file with a PDF inside, **Save a PDF** a PDF, and **Publish a link** a link, with a server that stores talks. **Pictures, or a folder for a website…** has the rest. Your notes stay out unless you say otherwise.
 
 ## Take a theme from the gallery
 

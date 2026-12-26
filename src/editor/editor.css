@@ -5,7 +5,7 @@ html, body { margin: 0; height: 100%; background: #111; color: #e6e6e6; font: 13
 button, select, input, textarea { font: inherit; }
 a { color: #8ab4f8; }
 [hidden] { display: none !important; }
-.editor { display: flex; flex-direction: column; height: 100vh; }
+.editor { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .editor-topbar { flex: 0 0 48px; box-sizing: border-box; }
 .editor-main { flex: 1; }
 .editor-topbar { display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid #222; background: #161616; }
@@ -15,6 +15,11 @@ a { color: #8ab4f8; }
 .bar-part.is-end { justify-content: flex-end; }
 .bar-part.insert-tools { flex: none; }
 .bar-part h1 { margin: 0 8px 0 4px; min-width: 40px; flex: 0 1 auto; }
+.talk-title { appearance: none; display: block; box-sizing: border-box; max-width: 100%; margin: 0; padding: 3px 5px; border: 1px solid transparent; border-radius: 5px; background: none; color: inherit; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.talk-title { cursor: text; }
+button.talk-title:hover { border-color: #444; }
+.talk-title:focus-visible { outline: 2px solid #60a5fa; outline-offset: -1px; }
+input.talk-title { width: 280px; border-color: #444; background: #0f0f0f; }
 .bar-part .editor-status { margin: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .bar-part .btn { flex: none; }
 .talk-menu { gap: 2px !important; padding: 5px 4px !important; }
@@ -25,7 +30,6 @@ a { color: #8ab4f8; }
 @media (max-width: 1330px) { .bar-part .btn.is-quiet > span { display: none; } .bar-part .btn.is-quiet { padding: 6px; } }
 @media (max-width: 900px) { .bar-part .editor-status:not(.is-error, .is-conflict) { display: none; } }
 @media (max-width: 700px) { .bar-part h1 { display: none; } }
-@media (max-width: 560px) { .bar-part:first-child > :is([aria-label="Undo"], [aria-label="Redo"]) { display: none; } .insert-tools { overflow-x: auto; scrollbar-width: none; } }
 .editor-topbar h1 { font-size: 14px; font-weight: 600; margin: 0; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .editor-topbar .spacer { flex: 1; }
 .editor-topbar .tabs button { padding: 10px 12px; }
@@ -418,11 +422,34 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
 .rail button:focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
 .rail .ai-count { position: absolute; top: 3px; right: 9px; }
 @media (max-width: 1060px) { .editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 150px minmax(0, 1fr) 68px; } }
+/* On a tablet held upright, the settings stand below the slide, so that it stays in view. */
+@media (max-width: 1060px) and (orientation: portrait) {
+  .editor-main.is-narrow:not(.is-closed) { grid-template: minmax(0, 1fr) minmax(0, 44%) / 150px minmax(0, 1fr) 68px; }
+  .editor-main.is-narrow > :is(.slide-list, .rail) { grid-row: 1 / -1; }
+  .editor-main.is-narrow > .slide-list { display: flex; grid-column: 1; }
+  .editor-main.is-narrow > .preview { grid-area: 1 / 2; }
+  .editor-main.is-narrow > .rail { grid-column: 3; }
+  .editor-main.is-narrow > .editor-panel { position: relative; z-index: auto; grid-area: 2 / 2; right: auto; width: auto; border-left: 0; border-top: 1px solid #333; box-shadow: none; }
+  .editor-main.is-narrow > .editor-panel > .resizer { display: none; }
+}
+/* On a phone, the slide has the whole width: what can be added and the panels
+   are rows at the bottom, and the list of slides comes when asked for. */
+.rail .rail-slides { display: none; }
 @media (max-width: 700px) {
-  .editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 110px minmax(0, 1fr) 44px; }
-  .editor-main.is-narrow > .editor-panel { right: 44px; width: min(var(--panel-width, 288px), calc(100vw - 52px)); }
-  .rail button > span { display: none; }
-  .rail button { padding: 10px 0; }
+  .editor { box-sizing: border-box; padding-bottom: calc(46px + env(safe-area-inset-bottom)); }
+  .insert-tools { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; justify-content: space-around; height: 46px; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #222; background: #161616; }
+  .bar-part.insert-tools .btn.is-quiet { min-width: 40px; min-height: 38px; }
+  .editor-main.is-closed, .editor-main.is-narrow, .editor-main.is-narrow.is-reviewing { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .editor-main.is-narrow:not(.is-closed), .editor-main.is-narrow.is-reviewing:not(.is-closed) { grid-template: minmax(0, 1fr) minmax(0, 52%) auto / minmax(0, 1fr); }
+  .editor-main.is-narrow > .preview { grid-area: 1 / 1; }
+  .editor-main.is-narrow > .editor-panel { position: relative; z-index: auto; grid-area: 2 / 1; right: auto; width: auto; border-left: 0; border-top: 1px solid #333; box-shadow: none; }
+  .editor-main.is-narrow > .editor-panel > .resizer { display: none; }
+  .editor-main.is-narrow:not(.is-closed) .notes-bar { display: none; }
+  .editor-main.is-narrow > .rail { grid-area: auto / 1; grid-row: -2; flex-direction: row; justify-content: space-between; gap: 0; padding: 3px 2px; border-left: 0; border-top: 1px solid #222; overflow: hidden; }
+  .rail button { flex: 1 1 0; min-width: 0; padding: 5px 0 4px; font-size: 10px; }
+  .rail .rail-slides { display: grid; }
+  .editor-main.is-narrow > .slide-list { position: absolute; z-index: 25; inset: 0 auto 52px 0; display: flex; width: min(240px, 70vw); border-right: 1px solid #333; background: #111; visibility: hidden; }
+  .editor-main.is-narrow.is-listing > .slide-list { visibility: visible; box-shadow: 12px 0 40px rgb(0 0 0 / 0.5); }
 }
 /* One of a few things, each with a drawing (Choices.jsx). */
 .choices { display: grid; grid-template-columns: repeat(var(--choice-columns, 3), minmax(0, 1fr)); gap: 6px; }

@@ -183,8 +183,21 @@ try {
   await picture(page, 'present.png')
   await page.pressRight()
   await until(page, `${talk}.querySelector('[data-deck-active]').textContent.includes('The harvest peaked')`)
-  await page.evaluate('document.exitFullscreen()')
+  await page.evaluate(`${talk}.querySelector('deck-stage').shadowRoot.querySelector('.btn.end').click()`)
   await until(page, "!document.querySelector('.present-layer') && !!document.querySelector('.editor-topbar')")
+
+  // On a phone every button can be pressed, and settings leave the slide in view.
+  if (page.resize) {
+    await page.resize(390, 844)
+    await until(page, "document.querySelector('.rail-slides').offsetParent !== null")
+    const covered = await page.evaluate("[...document.querySelectorAll('.editor-topbar button, .rail button')].filter(b => b.offsetParent).filter(b => { const { left, top, width, height } = b.getBoundingClientRect(); return left < 0 || left + width > innerWidth || document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') !== b }).map(b => b.title)")
+    assert.deepEqual(covered, [], 'no button is covered on a phone')
+    await page.evaluate("[...document.querySelectorAll('.rail button')].find(b => b.textContent.includes('Talk')).click()")
+    await until(page, "document.querySelector('.editor-panel')?.getBoundingClientRect().top >= document.querySelector('.preview').getBoundingClientRect().bottom - 1")
+    await page.evaluate(`document.querySelector('[aria-label="Close the settings"]').click()`)
+    await page.resize(1440, 860)
+    await until(page, "document.querySelector('.rail-slides').offsetParent === null")
+  }
 
   // The presenter view, in a tab of its own, reads the same deck.
   const presenter = await browser.open(`${address}?view=presenter`)
@@ -306,14 +319,23 @@ try {
     await until(page, "!document.querySelector('.share-form fieldset').disabled")
     return { name, bytes: new Uint8Array(Buffer.from(data, 'base64')) }
   }
+  // One of the ways to share, from the first page of the dialog.
+  const shareAs = async way => {
+    if (await page.evaluate(`!!${button('Back')}`)) await page.evaluate(`${button('Back')}.click()`)
+    await until(page, "!!document.querySelector('.share-form .start-cards')")
+    await page.evaluate(`[...document.querySelectorAll('.share-form button')].find(b => b.textContent.includes(${JSON.stringify(way)})).click()`)
+    await until(page, "!document.querySelector('.share-form .start-cards')")
+  }
   await openMenu('Share', "!!document.querySelector('.share-form')")
   await picture(page, 'share-files.png')
+  await shareAs('Save a PDF')
   const pdf = await made('Make the PDF')
   assert.equal(pdf.name, 'ubung.pdf')
   const pdfText = Buffer.from(pdf.bytes).toString('latin1')
   assert.match(pdfText, /^%PDF-1\.7[^]*\/Count 7 [^]*%%EOF\n$/)
   assert.ok(pdf.bytes.length > 100000, 'the pages have their pictures')
   if (pictures) writeFileSync(resolve(pictures, 'made.pdf'), pdf.bytes)
+  await shareAs('Pictures')
   const pngs = await made('A PNG of each slide')
   assert.deepEqual(Object.keys(readZip(pngs.bytes)), [1, 2, 3, 4, 5, 6, 7].map(n => `ubung-0${n}.png`))
   const sheet = await made('All slides in one PNG')
@@ -321,8 +343,10 @@ try {
   // The themed drawing is a square of the theme's accent colour: neither white nor missing.
   assert.ok(sheet.bytes.length > 20000)
   if (pictures) writeFileSync(resolve(pictures, 'made-sheet.png'), sheet.bytes)
+  await shareAs('Send a file')
   const sent = await made('Make the file')
   assert.match(Buffer.from(sent.bytes).toString('utf8'), /<link rel="alternate" type="application\/pdf" href="data:application\/pdf;base64,JVBERi/)
+  await shareAs('a folder for a website')
   const site = readZip((await made('Folder as a zip')).bytes)
   assert.deepEqual(Object.keys(site).sort(), ['bilder/schön.png', 'index.html', 'part/dot.png'].sort())
   for (const [path, data] of Object.entries(site)) { mkdirSync(dirname(resolve(dist, 'site', path)), { recursive: true }); writeFileSync(resolve(dist, 'site', path), data) }
@@ -353,6 +377,7 @@ try {
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
   assert.ok(Object.keys((await downloaded()).files).some(path => /^Übung\/extensions\/my-[a-z-]+\/extension\.toml$/.test(path)), 'the layout is among the deck\'s files')
   await openMenu('Share', "!!document.querySelector('.share-form')")
+  await shareAs('Send a file')
   writeFileSync(resolve(dist, 'site/own-layout.html'), (await made('Make the file')).bytes)
   await page.evaluate(`${button('Close')}.click()`)
   const withLayout = await browser.open(`${address}site/own-layout.html`)
@@ -422,7 +447,7 @@ try {
   await page.evaluate(`(() => { const files = new DataTransfer(); files.items.add(new File([Uint8Array.from(atob(${JSON.stringify(pptx.toString('base64'))}), c => c.charCodeAt(0))], 'Our Plan.pptx')); const input = document.querySelector('input.deck-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })()`)
   await until(page, `!!${button('Open the deck')} || !window.__before`)
   if (await page.evaluate(`!!${button('Open the deck')}`)) { await picture(page, 'powerpoint.png'); await page.evaluate(`${button('Open the deck')}.click()`) }
-  await until(page, `!window.__before && document.querySelector('.editor-topbar h1')?.textContent === 'our-plan' && ${slide}?.textContent.includes('Our Plan')`)
+  await until(page, `!window.__before && document.querySelector('.editor-topbar h1')?.textContent === 'Our Plan' && ${slide}?.textContent.includes('Our Plan')`)
   // Full slides are made compact where that is enough; the others say so and can be split.
   const planned = "JSON.parse(localStorage['mdeck-browser-deck']).source"
   await until(page, `/^1 full slide got smaller text to fit: slide 2\\. 1 slide is still too full: slide 3\\./.test(document.querySelector('.banner.is-note')?.textContent) && /compact: \\d+\\n:::\\n# Beans/.test(${planned})`)
@@ -577,7 +602,8 @@ try {
 
     // Published from another address: the opened deck with its code, pictures and references, without its notes.
     // The server and its code are asked for right there.
-    await page.evaluate(`${button('Share')}.click()`)
+    await openMenu('Share', "!!document.querySelector('.share-form')")
+    await shareAs('Publish a link')
     await until(page, "!!document.querySelector('.share-form .server-form [name=address]')")
     await page.evaluate(`(() => { const input = document.querySelector('.server-form [name=address]'); input.value = ${JSON.stringify(live.url)}; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     await connect('right code', page)
@@ -618,6 +644,7 @@ try {
 
     // The print page: every slide, for the browser's own dialog.
     await page.evaluate(`(() => { window.__open = window.open; window.open = (...given) => (window.__tab = window.__open(...given)); })()`)
+    await shareAs('Save a PDF')
     // A real click: only that lets a page open a tab.
     await page.click(button('Print…'))
     await until(page, "(() => { const page = window.__tab?.document; if (page && !window.__tab.__print) { window.__tab.__print = true; window.__tab.print = () => { window.__printed = true } } return window.__printed || document.querySelector('.share-form [role=alert]') })() && true")

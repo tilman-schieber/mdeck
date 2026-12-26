@@ -1,7 +1,7 @@
 // Read-only helpers that derive editor views from the parsed deck and the
 // extension manifests.
 import { marked } from 'marked'
-import { findSlide, removeRegion, setRegion, setSlideMeta, setDeckConfig } from '../core/editDeck.js'
+import { findSlide, removeRegion, replaceSlideSource, slideSourceText, setRegion, setSlideMeta, setDeckConfig } from '../core/editDeck.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { insertPictures } from './markdownText.js'
 import { readBlocks } from './canvas/source.js'
@@ -26,6 +26,19 @@ export function setSlideProp(deck, id, key, value) {
   if (value === undefined) delete props[key]
   else props[key] = value
   return setSlideMeta(deck, id, { props: Object.keys(props).length ? props : undefined })
+}
+
+// Gives the talk another title, also on its first slide where that says the old one.
+export function renameTalk(deck, title) {
+  const old = deck.deckConfig.meta?.title
+  const next = parseSlides(setDeckConfig(deck, { meta: { ...deck.deckConfig.meta, title } }))
+  const first = next.slides[0]
+  if (!old || !first || first.include) return next.source
+  const lines = slideSourceText(next, first.id).split('\n')
+  const at = lines.findIndex(line => /^# /.test(line))
+  if (at < 0 || lines[at].slice(2).trim() !== String(old).trim()) return next.source
+  lines[at] = `# ${title}`
+  return replaceSlideSource(next, first.id, lines.join('\n'))
 }
 
 // The areas a layout has besides the slide's own text.

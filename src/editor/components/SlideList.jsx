@@ -6,10 +6,9 @@ import { pickSlides } from '../slides.js'
 import { Menu } from './Menu.jsx'
 import { SlidePictures } from './SlidePictures.jsx'
 import { nameOf } from './ChangeCard.jsx'
+import { shownKeys } from '../keys.js'
 
 const VIEW = 'mdeck-editor-slides'
-const isMac = /Mac|iP(?:hone|ad)/.test(navigator.platform)
-const key = (mac, other) => isMac ? mac : other
 
 // The deck's slides, as pictures or as a list of titles: selected, moved and
 // changed here. `act` has what can be done to the selected ones (App.jsx).
@@ -73,17 +72,17 @@ export function SlideList({ deck, manifests, diagnostics, full = {}, selectedInd
     const several = chosen.length > 1, what = several ? `${chosen.length} slides` : 'slide'
     const hidden = chosen.every(index => deck.slides[index]?.meta.hidden === true)
     return [
-      { icon: 'add', label: 'New slide after it', keys: key('⌘↩', 'Ctrl+Enter'), run: act.add }, '-',
-      { icon: 'copy', label: `Duplicate ${what}`, keys: key('⌘D', 'Ctrl+D'), run: act.duplicate },
-      { icon: 'page', label: `Copy ${what}`, keys: key('⌘C', 'Ctrl+C'), run: act.copyOut },
-      { icon: 'download', label: 'Paste after it', keys: key('⌘V', 'Ctrl+V'), run: act.pasteHere, disabled: !act.hasCopy() }, '-',
-      { icon: 'up', label: 'Move up', keys: key('⌥↑', 'Alt+↑'), run: () => act.moveBy(-1), disabled: chosen[0] === 0 },
-      { icon: 'down', label: 'Move down', keys: key('⌥↓', 'Alt+↓'), run: () => act.moveBy(1), disabled: chosen.at(-1) === count - 1 }, '-',
+      { icon: 'add', label: 'New slide after it', keys: shownKeys('⌘↩'), run: act.add }, '-',
+      { icon: 'copy', label: `Duplicate ${what}`, keys: shownKeys('⌘D'), run: act.duplicate },
+      { icon: 'page', label: `Copy ${what}`, keys: shownKeys('⌘C'), run: act.copyOut },
+      { icon: 'download', label: 'Paste after it', keys: shownKeys('⌘V'), run: act.pasteHere, disabled: !act.hasCopy() }, '-',
+      { icon: 'up', label: 'Move up', keys: shownKeys('⌥↑'), run: () => act.moveBy(-1), disabled: chosen[0] === 0 },
+      { icon: 'down', label: 'Move down', keys: shownKeys('⌥↓'), run: () => act.moveBy(1), disabled: chosen.at(-1) === count - 1 }, '-',
       { icon: hidden ? 'eye' : 'eye-off', label: hidden ? 'Show in the talk' : 'Hide in the talk', run: () => act.hide(!hidden) },
       !several && (sectionOf(deck.slides[menu.index]) == null
         ? { icon: 'fold', label: 'Start a section here', run: () => act.section(menu.index, 'New section') }
         : { icon: 'fold', label: 'Remove the name of the section', run: () => act.section(menu.index, null) }), '-',
-      { icon: 'trash', label: `Delete ${what}`, keys: key('⌫', 'Del'), run: act.remove },
+      { icon: 'trash', label: `Delete ${what}`, keys: shownKeys('⌫'), run: act.remove },
     ]
   }
 
@@ -104,7 +103,7 @@ export function SlideList({ deck, manifests, diagnostics, full = {}, selectedInd
 
   return <nav class="slide-list" aria-label="Slides">
     <div class="slide-list-head">
-      <button type="button" class="btn is-small" onClick={act.add} title={`New slide after the selected one (${key('⌘↩', 'Ctrl+Enter')})`}><Icon name="add" size={14} />New slide</button>
+      <button type="button" class="btn is-small" onClick={act.add} title={`New slide after the selected one (${shownKeys('⌘↩')})`}><Icon name="add" size={14} />New slide</button>
       <span class="spacer" />
       <button type="button" class="btn is-small is-icon is-quiet" aria-pressed={titles} title={titles ? 'Show pictures' : 'Show titles'} aria-label={titles ? 'Show pictures' : 'Show titles'} onClick={() => show(!titles)}><Icon name={titles ? 'grid' : 'list'} size={15} /></button>
     </div>

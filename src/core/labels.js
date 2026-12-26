@@ -36,6 +36,8 @@ export const LABELS = {
     'deck.draw': 'Draw',
     'deck.fullscreen': 'Full screen',
     'deck.exitFullscreen': 'Leave full screen',
+    'deck.end': 'End',
+    'deck.endHint': 'End the presentation',
     'poll.scan': 'Scan to vote',
     'video.sound': 'Click for sound',
     'poll.answer': '1 answer',
@@ -123,6 +125,8 @@ export const LABELS = {
     'deck.draw': 'Zeichnen',
     'deck.fullscreen': 'Vollbild',
     'deck.exitFullscreen': 'Vollbild verlassen',
+    'deck.end': 'Beenden',
+    'deck.endHint': 'Präsentation beenden',
     'poll.scan': 'Scannen und abstimmen',
     'video.sound': 'Klicken für Ton',
     'poll.answer': '1 Antwort',
@@ -210,6 +214,8 @@ export const LABELS = {
     'deck.draw': 'رسم',
     'deck.fullscreen': 'ملء الشاشة',
     'deck.exitFullscreen': 'الخروج من ملء الشاشة',
+    'deck.end': 'إنهاء',
+    'deck.endHint': 'إنهاء العرض',
     'poll.scan': 'امسح الرمز للتصويت',
     'video.sound': 'انقر لتشغيل الصوت',
     'poll.answer': 'إجابة واحدة',
@@ -299,7 +305,7 @@ export function setDeckLanguage({ lang, labels } = {}) {
 
 /** Words for the <deck-stage> control bar. */
 export function stageLabels() {
-  return { controls: t('deck.controls'), previous: t('deck.previous'), next: t('deck.next'), reset: t('deck.reset'), resetHint: t('deck.resetHint'), overview: t('deck.overview'), draw: t('deck.draw'), fullscreen: t('deck.fullscreen'), exitFullscreen: t('deck.exitFullscreen') }
+  return { controls: t('deck.controls'), previous: t('deck.previous'), next: t('deck.next'), reset: t('deck.reset'), resetHint: t('deck.resetHint'), overview: t('deck.overview'), draw: t('deck.draw'), fullscreen: t('deck.fullscreen'), exitFullscreen: t('deck.exitFullscreen'), end: t('deck.end'), endHint: t('deck.endHint') }
 }
 
 /** The deck's `lang`, for the page's language attribute. */

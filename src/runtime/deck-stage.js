@@ -287,6 +287,7 @@ class DeckStage extends features.reduce((base, feature) => feature(base), HTMLEl
       <button class="btn fullscreen" type="button" aria-label="Full screen" title="Full screen (F)">
         ${iconSvg('fullscreen')}
       </button>
+      <button class="btn end" type="button" aria-label="End the presentation" title="End the presentation">End</button>
     `;
 
     overlay.querySelector('.prev').addEventListener('click', () => this.prev('click'));
@@ -304,6 +305,9 @@ class DeckStage extends features.reduce((base, feature) => feature(base), HTMLEl
       fullscreenButton.title = `${label} (F)`;
       fullscreenButton.setAttribute('aria-label', label);
     });
+    // Over the editor (src/editor/present.js), which takes the talk away again.
+    if (window.name === 'mdeck-present' && window.parent !== window) this.setAttribute('data-can-end', '');
+    overlay.querySelector('.end').addEventListener('click', () => window.parent.postMessage({ presentEnd: true }, location.origin));
     // Only a top-level window can go full screen (an iPhone cannot at all).
     if (window.top === window && fullscreenAvailable()) this.setAttribute('data-fullscreen-available', '');
 
@@ -824,6 +828,8 @@ class DeckStage extends features.reduce((base, feature) => feature(base), HTMLEl
     name('.next', labels.next, '→');
     name('.reset', labels.resetHint, 'R');
     if (labels.reset) overlay.querySelector('.reset').firstChild.textContent = labels.reset;
+    if (labels.end) overlay.querySelector('.end').textContent = labels.end;
+    if (labels.endHint) for (const attribute of ['title', 'aria-label']) overlay.querySelector('.end').setAttribute(attribute, labels.endHint);
     name('.overview', labels.overview, 'O');
     name('.draw', labels.draw, 'D');
     name('.fullscreen', this._fullscreenOn ? labels.exitFullscreen : labels.fullscreen, 'F');

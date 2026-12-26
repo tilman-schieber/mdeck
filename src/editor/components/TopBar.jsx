@@ -1,28 +1,39 @@
 import { h } from 'preact'
-import { useRef } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
 import { STATUS } from '../state.js'
 import { MenuButton } from './Menu.jsx'
 import { ChooseFiles } from './Pictures.jsx'
 import { askItems, insertItems } from './insertItems.jsx'
+import { shownKeys } from '../keys.js'
 import markUrl from '../../../assets/logo/mark.svg'
+
+// The talk's title, or its file's name while it has none; a press on it changes it.
+function TalkTitle({ title, path, onRename }) {
+  const [draft, setDraft] = useState(null)
+  const done = () => { const next = draft?.trim(); if (next && next !== title) onRename(next); setDraft(null) }
+  const keys = event => { if (event.key === 'Enter') done(); else if (event.key === 'Escape') setDraft(null) }
+  return <h1 title={path}>{draft === null
+    ? <button type="button" class="talk-title" title={`Change the title · ${path}`} onClick={() => setDraft(title)}>{title}</button>
+    : <input type="text" class="talk-title" aria-label="Title of the talk" maxlength="200" value={draft} ref={field => { if (field && document.activeElement !== field) { field.focus(); field.select() } }} onInput={event => setDraft(event.currentTarget.value)} onBlur={done} onKeyDown={keys} />}</h1>
+}
 
 // The whole width of the window: the talk on the left, what can be put on the
 // slide in the middle, and what is done with the finished talk on the right.
 // `parts` are the names of the deck's own components.
-export function TopBar({ state, onInsert, onPictures, onUndo, onRedo, onRetry, menu, languages, present, presentMenu, onShare, parts, onPolls }) {
+export function TopBar({ state, onRename, onInsert, onPictures, onUndo, onRedo, onRetry, menu, languages, present, presentMenu, onShare, parts, onPolls }) {
   const chooser = useRef(null)
   const insert = what => { if (what === 'picture') chooser.current.click(); else onInsert(what) }
   const tool = (what, icon, label, title) => <button type="button" class="btn is-quiet" title={title} onClick={() => insert(what)}><Icon name={icon} size={16} /><span>{label}</span></button>
   return <header class="editor-topbar">
     <div class="bar-part">
       <MenuButton items={menu} label="Menu: open, download, details of the talk" title="Open, download, details of the talk" class="btn is-quiet talk-menu"><img src={markUrl} alt="" width="20" height="20" /><Icon name="dropdown" size={13} /></MenuButton>
-      <h1 title={state.path}>{state.name}</h1>
+      <TalkTitle title={String(state.deck.deckConfig.meta?.title || state.name)} path={state.path} onRename={onRename} />
       {languages}
       <span class={`editor-status is-${state.status}`} role="status">{STATUS[state.status]}{state.error ? `: ${state.error}` : ''}</span>
       {state.status === 'error' && <button class="btn is-small" onClick={onRetry}>Try again</button>}
-      <button type="button" class="btn is-quiet is-icon" onClick={onUndo} disabled={!state.history.past.length} title="Undo (⌘Z)" aria-label="Undo"><Icon name="undo" size={16} /></button>
-      <button type="button" class="btn is-quiet is-icon" onClick={onRedo} disabled={!state.history.future.length} title="Redo (⇧⌘Z or ⌘Y)" aria-label="Redo"><Icon name="redo" size={16} /></button>
+      <button type="button" class="btn is-quiet is-icon" onClick={onUndo} disabled={!state.history.past.length} title={`Undo (${shownKeys('⌘Z')})`} aria-label="Undo"><Icon name="undo" size={16} /></button>
+      <button type="button" class="btn is-quiet is-icon" onClick={onRedo} disabled={!state.history.future.length} title={`Redo (${shownKeys('⇧⌘Z')} or ${shownKeys('⌘Y')})`} aria-label="Redo"><Icon name="redo" size={16} /></button>
     </div>
     <div class="bar-part insert-tools" role="toolbar" aria-label="Add to the slide">
       {tool('text', 'text', 'Text', 'Add a text')}

@@ -6,6 +6,7 @@ import { AREA_COLORS, isFixed, isNamed, settingFits } from '../../layouts/areas.
 import { keepOn, labelOf } from '../layouts.js'
 import { Field, NumberInput, TextArea } from './Field.jsx'
 import { PictureButton } from './Pictures.jsx'
+import { shownKeys } from '../keys.js'
 
 const COLOR_NAMES = { bg: 'Background', surface: 'Surface', ink: 'Text', 'ink-soft': 'Softer text', muted: 'Quiet text', rule: 'Lines', accent: 'Accent', 'accent-2': 'Second accent', 'accent-3': 'Third accent', 'on-accent': 'Text on the accent' }
 const ABOUT = {
@@ -58,7 +59,7 @@ export function AreaForm({ area, index, count, colors, onChange, onCopy, onRemov
   const choose = async ([file]) => { setError(null); try { onChange({ src: await pictureDataUrl(file), ...(area.alt ? {} : { alt: file.name.replace(/\.[^.]*$/, '') }) }) } catch (caught) { setError(caught.message) } }
   return <div class="form" key={index}>
     <div class="panel-section-head" style={{ padding: 0 }}><h2 class="section-title">{labelOf(area)}</h2><span class="row">
-      <button class="btn is-small is-icon" title="Duplicate (⌘D)" aria-label="Duplicate" onClick={onCopy}><Icon name="copy" size={14} /></button>
+      <button class="btn is-small is-icon" title={`Duplicate (${shownKeys('⌘D')})`} aria-label="Duplicate" onClick={onCopy}><Icon name="copy" size={14} /></button>
       <button class="btn is-small is-icon" title="Remove (Delete)" aria-label="Remove" onClick={onRemove}><Icon name="trash" size={14} /></button></span></div>
     <p class="hint-text">{ABOUT[area.kind]}</p>
     {!isFixed(area) && <Field label="Name" hint="shown while the area is empty"><input type="text" aria-label="Name" value={area.label ?? ''} placeholder={labelOf({ ...area, label: '' })} onInput={event => onChange({ label: event.currentTarget.value || undefined }, 'label')} /></Field>}

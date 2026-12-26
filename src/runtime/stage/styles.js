@@ -250,11 +250,12 @@ export const stylesheet = `
   .ink-live path[data-tool="highlighter"] { mix-blend-mode: var(--highlighter-blend, multiply); }
   /* The ink toolbar replaces the overlay while drawing. */
   :host([data-inking]) .overlay { display: none; }
-  .btn.draw, .btn.fullscreen, .btn.overview { display: none; }
+  .btn.draw, .btn.fullscreen, .btn.overview, .btn.end { display: none; }
   /* The overview is for a stage that is the page (data-zoomable). */
   :host([data-zoomable]) .btn.overview { display: inline-flex; }
   :host([data-ink-enabled]) .btn.draw { display: inline-flex; }
   :host([data-fullscreen-available]) .btn.fullscreen { display: inline-flex; }
+  :host([data-can-end]) .btn.end { display: inline-flex; padding: 0 12px; background: rgba(255,255,255,0.16); color: #fff; font-size: 11px; font-weight: 600; }
   @media (pointer: coarse) { .overlay .btn { height: 40px; min-width: 40px; } }
 
   .overlay {

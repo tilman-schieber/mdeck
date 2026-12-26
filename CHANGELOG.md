@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Share** in the editor on the web starts with three choices: **Send a file**, **Save a PDF** or **Publish a link**. Pictures and a folder for a website are one step further. What was made is said right below the button, and Esc closes the dialog.
+- The editor shows the talk's title at the top instead of its file name. Click it to change it; a title slide that says the same title changes with it.
+- When you present from the editor, the controls at the bottom of the slide have an **End** button.
+- On a phone, the editor gives the slide the whole width. What you can add and the panels are two rows at the bottom, and **Slides** opens the list of slides. Undo is there too, and buttons no longer cover each other.
+- On a tablet held upright and on a phone, settings open below the slide instead of over it.
+- Below the slide, the editor says how many slides are too full, instead of “No problems”.
+- Keyboard shortcuts in the editor's buttons and menus are written with Ctrl on Windows and Linux.
+
 ## 4.0.0-beta.3 — 2026-12-26
 
 The third beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1). This version adds two things to that list: a numbered list that starts at another number, such as `4.`, shows that number, and `talk.md` beside `talk.de.md` now counts as the same talk in two languages, with the language switch.

@@ -14,6 +14,7 @@ import { saveExtension, deleteExtension } from '../api.js'
 import { AreaOverlay, AreaSketch } from './AreaOverlay.jsx'
 import { AreaForm, LayoutForm } from './AreaForm.jsx'
 import { SlidePicture } from './SlidePicture.jsx'
+import { shownKeys } from '../keys.js'
 
 const ADD = [['title', 'heading', 'Title'], ['text', 'text', 'Text'], ['slot', 'columns', 'Another text'], ['picture', 'picture', 'Picture']]
 const ADD_FIXED = [['words', 'text', 'Words'], ['image', 'picture', 'Picture'], ['box', 'box', 'Box']]
@@ -192,8 +193,8 @@ export function LayoutStudio({ open, deck, manifests, selectedIndex, onDone, onC
       <span class="muted">Slides that use a layout follow it</span>
       {error && <span class="editor-status is-error" role="alert">{error}</span>}
       <span class="spacer" />
-      <button class="btn is-small" onClick={undo} disabled={!history.current.past.length} title="Undo (⌘Z)">Undo</button>
-      <button class="btn is-small" onClick={redo} disabled={!history.current.future.length} title="Redo (⇧⌘Z or ⌘Y)">Redo</button>
+      <button class="btn is-small" onClick={undo} disabled={!history.current.past.length} title={`Undo (${shownKeys('⌘Z')})`}>Undo</button>
+      <button class="btn is-small" onClick={redo} disabled={!history.current.future.length} title={`Redo (${shownKeys('⇧⌘Z')} or ${shownKeys('⌘Y')})`}>Redo</button>
       <button class="btn is-small" onClick={onClose} disabled={busy}>{dirty ? 'Cancel' : 'Close'}</button>
       <button class="btn is-small is-primary" onClick={done} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Done'}</button>
     </header>

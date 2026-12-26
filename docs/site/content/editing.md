@@ -8,9 +8,9 @@ In the visual editor you click and type, and never see Markdown. There are two w
 This is what you see:
 
 - **The slide** takes most of the window and looks as your audience will see it. Click a text and type; click anything else to change it. Your **notes** are below it.
-- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a question for your audience under **Poll**, and everything else under **More**, each with a small drawing of what you get. **Present** is on the right. The menu on the left has the keyboard shortcuts and these guides.
+- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a question for your audience under **Poll**, and everything else under **More**, each with a small drawing of what you get. **Present** is on the right. The title of the talk is on the left; click it to change it. The menu on the left has the keyboard shortcuts and these guides.
 - **Your slides** are on the left, each as a picture.
-- **On the right edge** is a row of buttons, one for each part of the work:
+- **On the right edge** is a row of buttons, one for each part of the work. On a phone it is at the bottom, with **Slides** for the list of your slides and, below it, the things to put on the slide:
 
 | Button | What is there |
 |---|---|

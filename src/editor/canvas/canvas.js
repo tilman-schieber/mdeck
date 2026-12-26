@@ -19,6 +19,7 @@ import { createRichText } from './richText.js'
 import { createTools } from './tools.js'
 import { betweenColumns, componentEdges, pictureEdges } from './resize.js'
 import * as objects from '../objects.js'
+import { shownKeys } from '../keys.js'
 import { hl } from '../../components/CodeBlock.jsx'
 import './canvas.css'
 
@@ -741,7 +742,7 @@ export function createCanvas({ post, mount }) {
   const tools = createTools({ onGrip: event => startDrag(event), onEdge: (edge, event) => startResize(edge, event) })
 
   function barItems() {
-    const both = [{ icon: 'copy', title: 'Duplicate (⌘D)', run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
+    const both = [{ icon: 'copy', title: `Duplicate (${shownKeys('⌘D')})`, run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
     if (selected.kind === 'part') return ['On every slide with this layout', { text: 'Edit layout', title: 'Change the layout of this slide', run: () => post({ canvasKey: 'editLayout' }) }]
     if (selected.kind === 'detail') {
       return [selected.key === 'section' ? 'Section, up to the next one' : `${DETAILS[selected.key]}, for the whole talk`, { icon: 'settings', text: 'Where it is shown', title: 'Where it is shown', run: () => post({ canvasKey: 'talk' }) },
@@ -765,8 +766,8 @@ export function createCanvas({ post, mount }) {
       const range = rich.selection(session.host) ?? { from: 0, to: 0 }
       const cells = cellsNow()
       const on = type => isMarked(cells, range.from === range.to ? Math.max(0, range.from - 1) : range.from, Math.max(range.to, range.from), type)
-      items.push('-', { icon: 'bold', title: 'Bold (⌘B)', run: () => act.mark('strong', '**'), pressed: on('strong') }, { icon: 'italic', title: 'Emphasis (⌘I)', run: () => act.mark('em', '*'), pressed: on('em') },
-        { icon: 'code', title: 'Code (⌘E)', run: () => act.mark('code'), pressed: on('code') }, { icon: 'link', title: 'Link (⌘K)', run: act.link, pressed: on('link') },
+      items.push('-', { icon: 'bold', title: `Bold (${shownKeys('⌘B')})`, run: () => act.mark('strong', '**'), pressed: on('strong') }, { icon: 'italic', title: `Emphasis (${shownKeys('⌘I')})`, run: () => act.mark('em', '*'), pressed: on('em') },
+        { icon: 'code', title: `Code (${shownKeys('⌘E')})`, run: () => act.mark('code'), pressed: on('code') }, { icon: 'link', title: `Link (${shownKeys('⌘K')})`, run: act.link, pressed: on('link') },
         '-', { icon: 'formula', title: 'Formula in the text', run: () => act.thing('formula') }, { icon: 'reader', title: 'Citation: cite one of your sources here', run: () => post({ canvasKey: 'sources' }) }, { icon: 'footnote', title: 'Footnote', run: () => act.thing('footnote') })
     }
     if (block.kind === 'item') items.push('-', { icon: 'outdent', title: 'One level up (⇧Tab)', run: act.outdent, disabled: block.parent == null }, { icon: 'indent', title: 'One level down (Tab)', run: act.indent, disabled: at === 0 })

@@ -24,6 +24,10 @@
 .start-words { display: grid; gap: 2px; padding: 10px 14px; }
 .start-title { font-size: 14px; font-weight: 600; }
 .start-words .muted { font-size: 12px; line-height: 1.4; color: #a8a8a8; }
+.start-cards.is-single { grid-template-columns: 1fr; margin-top: 4px; }
+.modal.share-form fieldset { margin-top: 12px; }
+.share-form .section-title { margin: 14px 0 6px; padding: 0; }
+.share-leave { padding-top: 12px; border-top: 1px solid #262626; }
 @media (max-width: 640px) {
   .modal.is-start { padding: 18px 16px; }
   .start-cards { grid-template-columns: 1fr; gap: 8px; }

@@ -9,7 +9,7 @@ import { readZip, slideFiles, deckFrom, deckZip, cleanPath, isDeckFile } from '.
 import { drawnInk } from './ink.js'
 import { leave } from './leave.js'
 import { FilesMenu } from './FilesMenu.jsx'
-import { NewPicture, PowerPointPicture, FilePicture, FolderPicture } from './StartPictures.jsx'
+import { Card, NewPicture, PowerPointPicture, FilePicture, FolderPicture } from './StartPictures.jsx'
 import { ShareMenu } from './ShareMenu.jsx'
 import { TalkMenu } from './TalkMenu.jsx'
 import { forgetTalk } from './live.js'
@@ -88,10 +88,6 @@ async function fetchLook({ theme, palette }) {
   if (!registry().themes[theme]) await installPackage('theme', theme)
   if (palette && !registry().palettes[palette]) await installPackage('palette', palette)
 }
-
-const Card = ({ picture, title, text, run }) => <button class="start-card" onClick={run}>
-  {picture}<span class="start-words"><span class="start-title">{title}</span><span class="muted">{text}</span></span>
-</button>
 
 // The dialogs of the browser editor. What opens them stands in the bar above the
 // slides (App.jsx): `commands` gets decks, download, files, share, talk and polls.
@@ -198,6 +194,8 @@ export function DeckMenu({ flush, commands }) {
     </li>
   }
 
+  const leaveButton = step && <button type="button" class={`btn${step.name === 'new' ? '' : ' is-small'}`} onClick={close}>{!welcome ? 'Cancel' : step.name === 'choose' ? 'Just look around first' : 'Back'}</button>
+
   return <>
     <FilesMenu flush={flush} commands={commands} />
     <ShareMenu flush={flush} commands={commands} />
@@ -237,7 +235,7 @@ export function DeckMenu({ flush, commands }) {
           <label class="hint-text">Title<input type="text" name="title" maxlength="200" autofocus placeholder="Our spring garden" /></label>
           <label class="hint-text">Your name<input type="text" name="author" maxlength="200" autocomplete="name" placeholder="Optional" /></label>
           <label class="hint-text">Outline, if you have one<textarea name="outline" rows="5" placeholder="A line for each slide, with its points indented or as a list below it" /></label>
-          <button class="btn is-primary">Create</button>
+          <div class="polls-actions"><button class="btn is-primary">Create</button>{leaveButton}</div>
         </form>}
         {step.name === 'delete' && <>
           <p class="hint-text">{step.title} is deleted from this browser for good.{step.deck.hash !== step.deck.kept && ' Its last changes were not downloaded.'}</p>
@@ -266,7 +264,7 @@ export function DeckMenu({ flush, commands }) {
             </>
             : <div class="deck-choices"><button class="btn" onClick={() => open(step.next, false)}>Open anyway</button></div>}
         </>}
-        {step.name !== 'busy' && <button class="btn is-small" onClick={close}>{!welcome ? 'Cancel' : step.name === 'choose' ? 'Just look around first' : 'Back'}</button>}
+        {!['busy', 'new'].includes(step.name) && leaveButton}
       </div>
     </div>}
   </>

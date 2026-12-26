@@ -418,7 +418,7 @@ function PresenterView({ deckConfig: firstConfig, slides: firstSlides }) {
   const pill = { ...S.btn, minWidth: '40px', height: '40px', padding: '0 10px', fontSize: '15px' }
   const notesHtml = note
     ? marked.parse(renderCitations(note).markdown)
-    : '<p>No notes — add a <code>:::notes</code> block to the slide.</p>'
+    : '<p>No notes for this slide.</p>'
   const notesDir = textDirection(deckConfig.lang) === 'rtl' ? 'rtl' : undefined
 
   // Reactions from the phones float up here, never on the projector.
