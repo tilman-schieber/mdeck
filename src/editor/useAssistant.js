@@ -4,12 +4,14 @@
 import { useEffect, useReducer, useRef, useState } from 'preact/hooks'
 import { Review } from '../ai/review.js'
 import { requestChanges, requestOther, tryModel } from '../ai/request.js'
+import { requestDrawing } from '../ai/drawing.js'
 import { requestTranslation } from '../ai/translate.js'
 import { detailLines, printOf, settle, writeRecord } from '../core/translations.js'
-import { pickModel, workOf } from '../ai/models.js'
+import { pickModel, pickSeeing, workOf } from '../ai/models.js'
 import { loadConnections, loadModels, loadParts, removeConnection, saveConnection, savePart, sendRequest } from '../ai/client.js'
 import { singlePart } from '../runtime/isolated/partBundle.js'
 import { loadReferences, saveExtension } from './api.js'
+import { pictureForAi } from './pictureForAi.js'
 import { createFitCheck } from './fitCheck.js'
 
 const LAST = 'mdeck-editor-ai'
@@ -28,9 +30,9 @@ const STOPS = {
 
 /**
  * `select(index)` shows a slide, `addLayouts(registry, ids)` takes in layouts
- * that were saved. `active`: whether the person sees the changes just now.
+ * that were saved, `savePicture(file)` keeps a picture. `active`: whether the person sees the changes just now.
  */
-export function useAssistant({ state, stateRef, edit, select, addLayouts, overrides, active }) {
+export function useAssistant({ state, stateRef, edit, select, addLayouts, savePicture, overrides, active }) {
   const [, redraw] = useReducer(count => count + 1, 0)
   const [connections, setConnections] = useState(null)
   const [used, setUsed] = useState(lastUsed)
@@ -77,12 +79,12 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
     const { review, fit } = own.current
     if (item.kind === 'interactive') try { bundles.set(item.id, await singlePart(item.change.name, item.change.code)) } catch (error) { item.problems.push(error.message); return [] }
     redraw()
-    if (!['slide', 'new', 'layout', 'interactive'].includes(item.kind) || review.state(item) !== 'open') return []
+    if (!['slide', 'new', 'layout', 'interactive', 'drawing'].includes(item.kind) || review.state(item) !== 'open') return []
     const { deck } = stateRef.current
     const { width = 1920, height = 1080 } = deck.deckConfig
     if (fit?.size !== `${width}x${height}`) { fit?.stop(); own.current.fit = Object.assign(createFitCheck({ width, height }), { size: `${width}x${height}` }) }
     const { source, index } = review.preview(deck, [item])
-    const { problems, failure } = await own.current.fit.check({ source, index, overrides: withItem(item), tag: item.kind === 'interactive' ? tagOf(item) : null })
+    const { problems, failure } = await own.current.fit.check({ source, index, overrides: withItem(item), tag: item.kind === 'interactive' ? tagOf(item) : null, drawing: item.kind === 'drawing' })
     if (failure) { item.problems.push(`It cannot be drawn: ${failure}`); redraw(); return [] }
     const before = review.slideOf(item)
     if (!problems.length || item.key === null || before < 0) return problems
@@ -125,11 +127,12 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
   }
 
   // ─── Requests ───────────────────────────────────────────────────────────
-  const picked = (task, text) => { const role = workOf(task, text); return { role, ...(connection && known?.list ? pickModel(connection, known.list, role) : {}) } }
+  // `sees`: the request has a picture that the model must be able to read.
+  const picked = (task, text, { sees = false } = {}) => { const role = workOf(task, text); return { role, ...(connection && known?.list ? (sees ? pickSeeing : pickModel)(connection, known.list, role) : {}) } }
 
   // Runs `work` with what every request needs, and says how it ended.
-  async function request(task, text, work) {
-    const { model } = picked(task, text)
+  async function request(task, text, work, options) {
+    const { model } = picked(task, text, options)
     if (!model || own.current.stop) return
     const stop = own.current.stop = new AbortController()
     const { signal } = stop
@@ -154,6 +157,8 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
       const note = STOPS[end]
       setSaid({ text: [message, note].filter(Boolean).join(' ') || (count ? null : 'There is nothing to change.'), error: !!note, model: served ?? model.id })
     } catch (error) {
+      // Remembered, so that the next picture goes to another model.
+      if (error.code === 'blind') await saveConnection({ id: connection.id, learned: { [model.id]: { ...connection.learned?.[model.id], sees: false } } }).then(put, () => {})
       setSaid(signal.aborted || error.code === 'stopped' ? { text: 'Stopped. What had come until then is below.' } : { text: error.message, error: true })
     }
     own.current.stop = null
@@ -164,6 +169,12 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
     const result = await requestChanges(sendRequest, { ...given, task, text, scope, notes, selected, at: given.deck.slides.length ? stateRef.current.selectedIndex : null })
     return { ...result, count: result.items.length }
   })
+  // A drawing: of the picture at `src`, or as `wish` describes it.
+  const draw = ({ spot, src = null, alt = '', wish = '' }) => request('drawing', wish, async given => {
+    const picture = src ? { ...await pictureForAi(src), alt } : null
+    const result = await requestDrawing(sendRequest, { ...given, spot, picture, wish })
+    return { ...result, count: result.items.length }
+  }, { sees: !!src })
   // Brings the open language up to date with another one: `from` a version of
   // useLanguages.js, `work` what there is to do. `keep(record)` saves what has
   // been settled.
@@ -197,9 +208,10 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
   })
   const other = (item, wish) => request(item.kind === 'text' ? 'spelling' : item.kind, wish, async given => {
     given.onStep({ step: 'other' })
+    if (item.kind === 'drawing') { const drawn = await requestDrawing(sendRequest, { ...given, spot: item.spot, picture: item.picture, instead: item, wish }); return { ...drawn, count: drawn.items.length } }
     const result = await requestOther(sendRequest, { ...given, item, wish })
     return { ...result, count: result.item ? 1 : 0 }
-  })
+  }, { sees: !!item.picture })
 
   // ─── Deciding ───────────────────────────────────────────────────────────
   const goOn = from => {
@@ -216,8 +228,9 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
       let registry = null
       const layouts = []
       for (const item of wanted) if (!saved.has(item.id)) {
-        for (const { component, layout, text } of review.filesOf(item)) {
+        for (const { component, layout, picture, text } of review.filesOf(item)) {
           if (component) { await savePart(component, text, { replaces: !!item.updates }); review.parts = [...new Set([...review.parts, component])] }
+          if (picture) item.path = (await savePicture(new File([text], picture, { type: 'image/svg+xml' }))).path
           if (layout) { registry = await saveExtension('layout', layout, { 'extension.toml': text }); layouts.push(layout) }
         }
         saved.add(item.id)
@@ -241,7 +254,7 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
 
   const proposal = shown && active ? { ...review.preview(state.deck, [shown]), overrides: withItem(shown) } : null
   return {
-    connect, run, said, ask, translate, other, picked, stop: () => own.current.stop?.abort(),
+    connect, run, said, ask, draw, translate, other, picked, stop: () => own.current.stop?.abort(),
     items, open, atOnce, alternatives, stateOf: item => review.state(item), slideOf: item => review.slideOf(item), afterOf: item => review.afterOf(item), visit,
     // Whether what shows over the slide is a slide that the talk does not have yet.
     onNew: active && shown?.key === null && look === 'after',

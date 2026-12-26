@@ -58,6 +58,7 @@ export const pictures = {
   footnote: slide(<><Bar x={13} y={13} w={26} /><Words x={43} y={14} size={8} fill={TEAL}>1</Words><path d="M13 24.5h14" stroke={INK} opacity="0.4" /><Words x={14.5} y={32} size={6} fill={TEAL}>1</Words><Bar x={18} y={28} w={24} h={2} opacity={0.4} /></>),
   bibliography: slide([9, 16, 23].map(y => <g key={y}><Bar x={12} y={y} w={38} h={2.4} /><Bar x={17} y={y + 3.6} w={26} h={2.4} opacity={0.3} /></g>)),
   picture: slide(<Hills x={13} y={9} w={38} h={22} />),
+  drawing: slide(<><circle cx="21" cy="17" r="6" fill={TEAL} /><path d="M29 19c5-6 9 6 15 0" fill="none" stroke={INK} stroke-width="2" stroke-linecap="round" /><Pen x={41} y={30} /></>),
   video: dark(<Play r={9} />),
   qrcode: slide(<Qr x={22} y={10} size={20} />),
   poll: slide(<>{[[10, 28], [17, 16], [24, 22]].map(([y, w], i) => <g key={y}><rect x="13" y={y} width="38" height="5" rx="1.5" fill={INK} opacity="0.12" /><rect x="13" y={y} width={w} height="5" rx="1.5" fill={i ? GREY : TEAL} /></g>)}</>),

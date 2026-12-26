@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon.jsx'
 import { parseSlides } from '../../core/parseSlides.js'
 import { slideTitle } from '../../core/outline.js'
 import { wordChanges } from '../../ai/review.js'
+import { DrawingCheck } from './RedrawPicture.jsx'
 
 const slideOf = text => text ? parseSlides(`---\ntheme: neue\n---\n\n---\n${text}`).slides[0] : null
 const DONE = { accepted: 'Accepted', rejected: 'Rejected', outdated: 'The slide has changed since', broken: 'Cannot be used' }
@@ -14,6 +15,7 @@ export function nameOf(item, at, after = 0) {
   const place = at >= 0 ? `Slide ${at + 1}` : 'A slide that is gone'
   if (!change) return 'A change that does not work'
   if (kind === 'details') return 'Title and settings of the talk'
+  if (kind === 'drawing') return `${place}: ${item.picture ? 'picture redrawn' : item.drawing?.diagram ? 'new diagram' : 'new drawing'}`
   const title = change.source ? slideTitle(slideOf(change.source), 0) : ''
   return {
     text: `${place}: wording`, slide: `${place}: ${!item.translation ? 'rewritten' : item.translation.first ? 'translated' : 'brought up to date'}`, new: `New slide: ${title}`, layout: `${place}: ${change.title || 'other layout'}`,
@@ -31,7 +33,7 @@ export function ChangeCard({ ai, item }) {
   const { change, problems, misfits = [], kind } = item
   useEffect(() => { if (shown) card.current?.scrollIntoView?.({ block: 'nearest' }) }, [shown])
   const undecided = state === 'open' || state === 'broken'
-  const notes = undecided && change?.source ? slideOf(change.source)?.meta.notes ?? '' : '', notesBefore = undecided ? slideOf(item.was)?.meta.notes ?? '' : ''
+  const notes = undecided && kind !== 'drawing' && change?.source ? slideOf(change.source)?.meta.notes ?? '' : '', notesBefore = undecided && kind !== 'drawing' ? slideOf(item.was)?.meta.notes ?? '' : ''
   const send = event => { event.preventDefault(); if (wish.trim()) { ai.other(item, wish); setWish(null) } }
   return <li ref={card} class={`ai-change is-${state}${shown ? ' is-shown' : ''}`}>
     <button type="button" class="ai-change-name" aria-pressed={shown} disabled={state !== 'open'} onClick={() => ai.show(item)}>{nameOf(item, at, ai.afterOf(item))}</button>
@@ -41,7 +43,8 @@ export function ChangeCard({ ai, item }) {
     {undecided && change?.why && <p>{change.why}</p>}
     {state === 'open' && item.translation?.both && <p class="ai-facts"><Icon name="alert" size={13} />This slide was changed here, too. Check that nothing is lost.</p>}
     {state === 'open' && item.key === null && !item.translation && <p class="ai-facts"><Icon name="alert" size={13} />Check the facts: an AI can be wrong.</p>}
-    {misfits.length > 0 && state === 'open' && <p class="ai-facts"><Icon name="alert" size={13} />Something does not fit on the slide.</p>}
+    {misfits.length > 0 && state === 'open' && <p class="ai-facts"><Icon name="alert" size={13} />{kind === 'drawing' ? 'Something in it does not fit or is too small to read.' : 'Something does not fit on the slide.'}</p>}
+    {state === 'open' && kind === 'drawing' && <DrawingCheck item={item} />}
     {state === 'broken' && <p class="ai-facts">{problems.join('; ')}</p>}
     {undecided && notes !== notesBefore && <details><summary>Notes for you</summary><Words before={notesBefore} after={notes} /></details>}
     {undecided && item.translation?.original && <details><summary>The slide in {item.translation.name}</summary><pre>{item.translation.original.trim()}</pre></details>}

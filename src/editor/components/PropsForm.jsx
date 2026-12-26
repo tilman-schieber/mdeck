@@ -9,8 +9,9 @@ import { Field, TextArea } from './Field.jsx'
 import { Check, Choices } from './Choices.jsx'
 import { pictures } from './choicePictures.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
+import { RedrawOffer } from './RedrawPicture.jsx'
 
-function PropControl({ name, schema, value, authored, onChange, onPictures, picture }) {
+function PropControl({ name, schema, value, authored, onChange, onPictures, picture, onRedraw, onDraw }) {
   const kind = fieldKind(schema)
   const [error, setError] = useState(null)
   const commit = raw => {
@@ -32,6 +33,7 @@ function PropControl({ name, schema, value, authored, onChange, onPictures, pict
     onPaste={event => { const files = pictureFiles(event.clipboardData); if (files.length) { event.preventDefault(); onPictures(files) } }}>
     <PictureButton onFiles={onPictures}><Icon name="picture" size={15} />{value ? 'Replace picture' : 'Choose a picture'}</PictureButton>
     {value && <span class="muted">{String(value).split('/').at(-1)}</span>}
+    {value ? <RedrawOffer src={String(value)} onRedraw={onRedraw} /> : onDraw && <button type="button" class="btn is-small" title="Describe it; an AI draws it in the colors of your theme" onClick={onDraw}><Icon name="ai" size={13} />Draw one with AI</button>}
   </div>
   else if (name === 'position' && picture) control = <FocalPoint picture={picture} value={value} onChange={onChange} />
   else control = <input type="text" value={value ?? ''} onInput={e => commit(e.currentTarget.value)} />
@@ -76,7 +78,7 @@ const TITLES = { image: 'Picture', alt: 'Description of the picture', fit: 'Size
 const HINTS = { image: '', alt: 'For people who cannot see it.', fit: '', position: 'Press on the part that must stay in view.', overlay: '', ratio: '' }
 const FITS = { cover: ['Fills its place', pictures.fitCover], contain: ['Shown whole', pictures.fitContain] }
 
-export function PropsForm({ slide, manifest, slideEdit, addPictures }) {
+export function PropsForm({ slide, manifest, slideEdit, addPictures, onAskAi, onRedraw }) {
   const properties = manifest?.properties ?? {}
   if (!Object.keys(properties).length) return null
   const values = resolveLayoutProps(manifest, slide.meta)
@@ -84,6 +86,7 @@ export function PropsForm({ slide, manifest, slideEdit, addPictures }) {
   // How a picture is shown matters once there is one.
   const unused = name => 'image' in properties && !propSource(slide.authoredMeta, name) && (name === 'position' ? !values.image || values.fit === 'contain' : ['alt', 'fit', 'overlay'].includes(name) && !values.image)
   return <>
-    {Object.entries(properties).filter(([name]) => !unused(name)).map(([name, schema]) => <PropControl key={name} name={name} schema={schema} value={values[name]} authored={Boolean(propSource(slide.authoredMeta, name))} onChange={value => write(name, value)} picture={name === 'position' && values.fit !== 'contain' ? pictureOf(properties, values) : null} onPictures={files => addPictures(files, { prop: name })} />)}
+    {Object.entries(properties).filter(([name]) => !unused(name)).map(([name, schema]) => <PropControl key={name} name={name} schema={schema} value={values[name]} authored={Boolean(propSource(slide.authoredMeta, name))} onChange={value => write(name, value)} picture={name === 'position' && values.fit !== 'contain' ? pictureOf(properties, values) : null} onPictures={files => addPictures(files, { prop: name })}
+      onRedraw={onRedraw && (() => onRedraw(name, String(values[name]), values.alt ?? ''))} onDraw={onAskAi && (() => onAskAi('drawing'))} />)}
   </>
 }

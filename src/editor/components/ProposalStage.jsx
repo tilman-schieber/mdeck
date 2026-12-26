@@ -6,7 +6,7 @@ const SLIDES = 'deck-stage > section:not([data-extra-page])'
 const slideIn = (page, index) => page?.querySelectorAll(SLIDES)[index] ?? null
 function wordsOn(slide) {
   const walker = slide.ownerDocument.createTreeWalker(slide, NodeFilter.SHOW_TEXT), nodes = []
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.data.trim() && !node.parentElement.closest('style, script, .katex-mathml, .isolated-part')) nodes.push(node)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.data.trim() && !node.parentElement.closest('style, script, .katex-mathml, .isolated-part, .themed-picture')) nodes.push(node)
   return nodes
 }
 // Marks the words that are new on the slide, without touching it.

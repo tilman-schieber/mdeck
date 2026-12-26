@@ -295,6 +295,12 @@ details.more > .form { padding: 10px 0 0; }
 .online-meta { font-size: 11px; color: #9a9a9a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .online-error { color: #f28b82; margin: 6px 0 0; }
 .hint-text { margin: 0; color: #9a9a9a; font-size: 12px; }
+.hint-text .link { appearance: none; padding: 0; border: 0; background: none; color: #8ab4f8; font: inherit; text-decoration: underline; cursor: pointer; }
+.redraw-offer { display: grid; gap: 4px; justify-items: start; }
+.redraw-head { display: flex; align-items: center; gap: 10px; }
+.redraw-head img { flex: none; width: 96px; height: 64px; object-fit: contain; background: #fff; border-radius: 4px; }
+.redraw-head strong { font-size: 13px; }
+.redraw-original { width: 100%; max-height: 180px; object-fit: contain; background: #fff; border-radius: 4px; }
 .panel-hint { margin: 6px 14px 4px; color: #9a9a9a; font-size: 12px; }
 .design-usage { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid #222; background: #161b22; font-size: 12px; }
 .design-usage > span { flex: 1; display: inline-flex; align-items: center; gap: 6px; }

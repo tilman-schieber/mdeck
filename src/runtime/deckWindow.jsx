@@ -16,6 +16,7 @@ import { roomTransport, followStageRoom, announceStagePosition, onStagePosition 
 import { startFollowing } from './follow.js'
 import { inkFileName } from 'virtual:deck-ink'
 import { currentManifests, setLayoutOverrides } from '../layouts/renderSlide'
+import { setAddedDrawings } from '../layouts/layoutApi.jsx'
 import { setCalloutLabels } from './markedSetup'
 import { setDeckLanguage, deckLanguage, t } from '../core/labels.js'
 import { watchSlideControls, pressSlideControl } from './slideControls.js'
@@ -80,7 +81,7 @@ async function startEditorPreview(control, { canvas: wanted }) {
   const { partOverrides } = await import('./isolated/proposed.jsx')
   const bridge = createEditorBridge({
     setProposedParts: partOverrides(toParent),
-    parse: parseSlides, validate: deck => validateDeck(deck, { layouts: currentManifests() }), loadTheme, setExtensionOverrides, setLayoutOverrides,
+    parse: parseSlides, validate: deck => validateDeck(deck, { layouts: currentManifests() }), loadTheme, setExtensionOverrides, setLayoutOverrides, setAddedDrawings,
     setCalloutLabels: config => { setCalloutLabels(config); setDeckLanguage(config); document.documentElement.lang = deckLanguage() },
     applyOverrides: withConfigOverrides, mount: context => canvas ? canvas.mount(context) : mountDeck({ ...context, editor: true }), post: toParent,
   })

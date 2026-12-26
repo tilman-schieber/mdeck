@@ -1,6 +1,7 @@
 // The local files a deck names: pictures, media, data and linked files, found
 // and rewritten in its text. Also used in the browser (browser/), where
 // node:fs reads the deck opened there.
+import { svgMarkup } from '../core/svgMarkup.js'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { marked } from 'marked'
@@ -66,8 +67,7 @@ export function withMappedRefs(tag, map, names = REF_ATTRS) {
 // Inside an <img> it could not see them.
 export const themedSvg = file => /\.svg$/i.test(file) && existsSync(file) && /var\(--/.test(readFileSync(file, 'utf8'))
 
-// The file's <svg> element, without the lines in front of it.
-export const svgMarkup = text => text.replace(/^\s*<\?xml[^>]*>\s*/, '').replace(/<!DOCTYPE[^>]*>\s*/i, '')
+export { svgMarkup }
 
 export function themedSvgs(deckFile, source = readFileSync(deckFile, 'utf8')) {
   const svgs = {}

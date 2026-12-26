@@ -70,6 +70,8 @@ Draw an SVG title picture for this talk that uses the palette's
 colours, with a transparent background, and put it on the title slide.
 ```
 
+In the editor, **Ask AI** makes such drawings from a description or [from a picture you have](editing.html#redraw-a-picture).
+
 ### A drawing that builds up
 
 Such a drawing is part of the slide, so its parts can appear one at a time, like the points of a list. Put each part in a group and number it with `data-step`: the parts appear in the order of their numbers, and parts with the same number appear together.

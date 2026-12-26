@@ -67,12 +67,13 @@ An outline or a list copied from Word works too, and so does Markdown, where hea
 
 ## Ask an AI
 
-Press **Ask AI** at the top right and say what you want: “two slides on how a vaccine works, for pupils of 14”, “make this shorter”, “explain the second point with a chart”. Five buttons do the most common things:
+Press **Ask AI** at the top right and say what you want: “two slides on how a vaccine works, for pupils of 14”, “make this shorter”, “explain the second point with a chart”. Six buttons do the most common things:
 
 - **Fix spelling** corrects spelling, grammar and punctuation, one word at a time, and leaves your wording alone.
 - **Shorten** says the same in fewer words, for a slide that is too full, and puts your words into the notes.
 - **Other layouts** shows the slide in up to three other arrangements. One of them may be a new layout, which is then yours to use and change.
 - **New slides** writes slides from your description, with notes on what to say.
+- **Drawing** draws what you describe onto the slide, in the colors of your theme.
 - **Interactive part** makes something to try out, such as a curve with a slider. It moves on the audience's screen when you move it.
 
 Below the box you choose whether it is about this slide, the slides you selected, or the whole talk.
@@ -82,6 +83,14 @@ Below the box you choose whether it is about this slide, the slides you selected
 It can also add code that runs on the slide, every kind of question for the audience, and citations of the works under **Sources**. It cannot cite a work you do not have there, and it knows only the titles, so check that a source says what the slide says.
 
 An AI can be wrong, and it does not know your subject as you do. Check facts and numbers on new slides.
+
+### Redraw a picture
+
+A diagram, sketch or simple chart that came as a picture can become a drawing in the colors of your theme. Click the picture and press **Redraw with AI** in its settings, which also open when you add a picture. Say what should be different, or leave the box empty, and press **Redraw**. A plain order, cycle or tree may come back as a [diagram](more-content.html) whose words you can edit.
+
+Your picture is shown beside the proposal. Compare the two before you accept: an AI can misread numbers and labels. The picture itself stays in your files. Photos rarely work, so mdeck does not suggest it for them; for a photographed sketch, press **It is a sketch or a chart**. A drawing that follows your theme already has no such button.
+
+The service gets the picture and the text of its slide, only when you press **Redraw**. It needs a model that can read pictures. mdeck passes over those that it knows cannot, and says so if none can.
 
 ### Connect a service
 
@@ -93,7 +102,7 @@ The first time, choose the service that does the work:
 
 mdeck picks the model: a quick one for small corrections, a strong one for everything else. The list below the box shows which, and you can choose another. mdeck tries a model it does not know yet with one short question first.
 
-The service gets the text of your whole talk, also when you ask about one slide, so that what it writes fits the rest, and the list of your sources (authors, year and title), so that it can cite them. It gets your notes only if you tick the box. Your key is never in your talk. The editor on the web keeps it in your browser and asks the service directly; `mdeck edit` keeps it in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read.
+The service gets the text of your whole talk, also when you ask about one slide, so that what it writes fits the rest, and the list of your sources (authors, year and title), so that it can cite them. For a drawing it gets only the slide, and the picture if you have one redrawn. It gets your notes only if you tick the box. Your key is never in your talk. The editor on the web keeps it in your browser and asks the service directly; `mdeck edit` keeps it in a file in your home folder (`.mdeck/ai-connections.json`) that only you can read.
 
 To reach Ollama from the editor on the web, start it with `OLLAMA_ORIGINS=https://app.mdeck.tilmans.ch`; in LM Studio, turn on CORS in the server settings.
 

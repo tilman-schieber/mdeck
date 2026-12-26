@@ -86,7 +86,11 @@ export function extractContent(markdown, { headingLevels = [], paragraph = false
 // An SVG picture that uses the theme's colour variables is drawn inline, so it
 // follows the theme, palette and light or dark. The build lists them by the
 // path the deck uses; an SVG data URL carries its drawing itself.
-export const themedSvg = src => themedSvgs[src] ?? themedSvgs[String(src ?? '').split(/[?#]/)[0]] ?? themedDataSvg(src)
+// Those the editor has just added, by path: the page knows only the ones it was loaded with.
+let added = {}
+export const setAddedDrawings = next => { added = next ?? {} }
+
+export const themedSvg = src => added[src] ?? themedSvgs[src] ?? themedSvgs[String(src ?? '').split(/[?#]/)[0]] ?? themedDataSvg(src)
 
 function themedDataSvg(src) {
   const match = /^data:image\/svg\+xml(;base64)?,(.*)$/s.exec(String(src ?? ''))

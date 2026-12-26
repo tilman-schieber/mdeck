@@ -3,7 +3,7 @@
 // parses, reloads the theme only when deck settings changed, mounts, and
 // reports diagnostics back. Nothing here throws on a broken deck.
 
-export function createEditorBridge({ parse, validate = () => [], loadTheme, setExtensionOverrides = () => {}, setLayoutOverrides = () => {}, setProposedParts = () => {}, setCalloutLabels = () => {}, applyOverrides = config => config, mount, post = () => {}, fallbackTheme = 'neue' }) {
+export function createEditorBridge({ parse, validate = () => [], loadTheme, setExtensionOverrides = () => {}, setLayoutOverrides = () => {}, setProposedParts = () => {}, setAddedDrawings = () => {}, setCalloutLabels = () => {}, applyOverrides = config => config, mount, post = () => {}, fallbackTheme = 'neue' }) {
   let appliedConfig = null
   let themeConfig = null
   let current = { deck: null, deckConfig: null }
@@ -12,9 +12,9 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
 
   // `config` merges over the deck's own settings (e.g. to preview a palette);
   // `overrides` carries unsaved theme and palette manifests, and those of
-  // layouts made of areas and proposed interactive parts, which need no new theme.
+  // layouts made of areas, proposed interactive parts and added drawings, which need no new theme.
   async function run(source, { selection = null, config = null, overrides: given = null, rev } = {}) {
-    const { layouts = null, parts = null, ...overrides } = given ?? {}
+    const { layouts = null, parts = null, svgs = null, ...overrides } = given ?? {}
     const deck = parse(source)
     const runtime = []
     const requested = applyOverrides({ ...deck.deckConfig, ...(config ?? {}) })
@@ -35,6 +35,7 @@ export function createEditorBridge({ parse, validate = () => [], loadTheme, setE
     }
     setLayoutOverrides(layouts)
     setProposedParts(parts)
+    setAddedDrawings(svgs)
     let error = null
     try { mount({ deck, deckConfig: themeConfig, selection, rev }) } catch (caught) { error = caught?.message ?? String(caught) }
     current = { deck, deckConfig: themeConfig }
