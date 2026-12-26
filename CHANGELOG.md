@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 4.0.0-beta.3 — 2026-12-26
+
+The third beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1). This version adds two things to that list: a numbered list that starts at another number, such as `4.`, shows that number, and `talk.md` beside `talk.de.md` now counts as the same talk in two languages, with the language switch.
+
+If the web editor is open while it changes from beta.2 to this version, close all its windows once and open it again. Your talks stay. From this version on, a reload is enough.
 
 - The editor has a row of buttons at the right edge, so that every part of a talk is one click away: **Slide**, **Design**, **Talk**, **Sources**, **Audience**, **Draw** and **Ask AI**.
 - **Sources** in the editor collects the works you cite: import a file from Zotero or another reference manager, paste a DOI or BibTeX, or fill in a form. **Cite** puts a work into the text, and a click on a citation changes how it reads, its page or its work. No Markdown is needed.

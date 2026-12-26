@@ -284,7 +284,9 @@ try {
   await page.evaluate(`(() => {
     const data = new DataTransfer()
     data.setData('text/plain', 'Ort;Ernte;Verkauf\\nBern;1.234,5;7,5\\nBasel;2.000;8')
-    document.querySelector('.object-panel [aria-label="Paste a table"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    // Firefox empties what is given to the constructor.
+    const paste = Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data })
+    document.querySelector('.object-panel [aria-label="Paste a table"]').dispatchEvent(paste)
   })()`)
   await file('<data show="bar" title="Harvest">\nOrt, Ernte, Verkauf\nBern, "1234,5", "7,5"\nBasel, 2000, 8\n</data>')
   await shows("document.querySelector('.object-panel [aria-label=\"Row 2, column 3\"]')")
