@@ -14,6 +14,10 @@ import { pictures } from './choicePictures.jsx'
 import { AnswersTo } from './Answers.jsx'
 import { DiagramForm } from './DiagramForm.jsx'
 import { CitationForm, STYLES } from './SourcesPanel.jsx'
+import { listDataFiles, loadDataFile } from '../api.js'
+import { DATA_ACCEPT, dataFilesIn } from '../dataImport.js'
+import { useDataFile } from '../dataFile.js'
+import { tableOf } from '../../core/tableText.js'
 import { DataGrid, TablePaste } from './DataGrid.jsx'
 import { PictureButton, pictureFiles } from './Pictures.jsx'
 
@@ -235,21 +239,39 @@ const ReferencesForm = props => <>
 // ─── Numbers: charts and tables ──────────────────────────────────────────
 
 function DataForm(props) {
-  const { text, write, registry } = props
+  const { text, write, registry, pickFile } = props
   const { attrs } = objects.readTag(text)
   const views = registry?.dataviews ?? []
   const show = attrs.show || 'table'
   const view = views.find(item => item.id === show)
-  const [cells, setCells] = useState(() => objects.dataCells(text))
+  const [written, setCells] = useState(() => objects.dataCells(text))
+  const src = written ? null : attrs.src
+  const file = useDataFile(src)
+  const cells = written ?? file?.table?.rows ?? null
   // Rows still empty are only here.
   useEffect(() => {
-    const written = objects.dataCells(text)
+    const now = objects.dataCells(text)
     const key = rows => rows && objects.setDataCells('<data>\n</data>', rows)
-    if (key(written) !== key(cells)) setCells(written)
+    if (key(now) !== key(written)) setCells(now)
   }, [text])
-  const change = next => { setCells(next); write(objects.setDataCells(text, next.map((row, r) => r ? row.map(plainNumber) : row)), 'cells') }
+  const plain = rows => rows.map((row, r) => r ? row.map(plainNumber) : row)
+  const change = next => { setCells(next); write(objects.setDataCells(text, plain(next)), 'cells') }
+  const holdColumns = Object.entries(view?.properties ?? {}).filter(([, schema]) => namesColumn(schema)).map(([name]) => name)
   // Without a group, so that one undo brings the old numbers back.
-  const replace = next => { setCells(next); write(objects.replaceData(text, next.map((row, r) => r ? row.map(plainNumber) : row), Object.entries(view?.properties ?? {}).filter(([, schema]) => namesColumn(schema)).map(([name]) => name))) }
+  const replace = next => { setCells(next); write(objects.replaceData(text, plain(next), holdColumns)) }
+  // The numbers in a file: chosen from this computer, or one beside the slides.
+  const [asks, setAsks] = useState(false)
+  const [fileError, setFileError] = useState(null)
+  const link = async path => {
+    setFileError(null)
+    try { const { rows } = tableOf((await loadDataFile(await path)).text); setCells(null); setAsks(false); write(objects.linkData(text, await path, rows, holdColumns)) } catch (error) { setFileError(error.message) }
+  }
+  const ownNumbers = () => { setAsks(false); setFileError(null); if (src) replace(cells ?? [['Name', 'Value'], ['First', '1']]) }
+  const inFile = !!src || asks
+  // More rows than anyone types into; the rest stays as it is in the file.
+  const rest = src && cells?.length > MOST_ROWS + 1 ? cells.slice(MOST_ROWS + 1) : []
+  const changeFile = next => file.change([...plain(rest.length ? next.slice(0, MOST_ROWS + 1) : next), ...rest])
+  const names = [...new Set((cells ?? []).slice(1).map(row => row[0]).filter(Boolean))]
   const columns = cells?.[0]?.filter(Boolean) ?? []
   // Another way of showing them has other settings.
   const choose = id => {
@@ -260,14 +282,25 @@ function DataForm(props) {
   }
   const unclear = view?.id !== 'table' && cells && unclearNumber(cells)
   const own = Object.entries(view?.properties ?? {})
-  return <>
+  return <div class="data-form" onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }}
+    onDrop={event => { const files = dataFilesIn(event.dataTransfer); if (files.length) { event.preventDefault(); link(pickFile(files[0])) } }}>
     <Choices label="Show as" value={show} onChange={choose} options={views.map(({ id, title, description }) => ({ id, title, hint: description, picture: pictures[id] ?? pictures.dataview }))} />
-    <Field label="Paste a table" hint={cells ? 'It takes the place of all the numbers below.' : 'It takes the place of the file.'}><TablePaste onTable={replace} /></Field>
-    {cells ? <Field label="Numbers" hint="The first row names the columns."><DataGrid rows={cells} onChange={change} onTable={replace} /></Field>
-      : <p class="hint-text">The numbers are in the file <strong>{attrs.src}</strong> beside the slides. <button type="button" class="btn is-small" onClick={() => change([['Name', 'Value'], ['First', '1']])}>Write them here instead</button></p>}
+    <Field label="Where the numbers are"><div class="segmented" role="group" aria-label="Where the numbers are">
+      <button type="button" class={inFile ? '' : 'is-active'} aria-pressed={!inFile} title={src ? 'Copies the numbers of the file onto the slide' : undefined} onClick={ownNumbers}>On the slide</button>
+      <button type="button" class={inFile ? 'is-active' : ''} aria-pressed={inFile} onClick={() => setAsks(true)}>In a CSV file</button></div></Field>
+    {inFile && <DataSource src={src} error={fileError} onPick={path => link(path)} pickFile={pickFile} />}
+    {!inFile && fileError && <p class="error" role="alert">{fileError}</p>}
+    {!inFile && <Field label="Paste a table" hint="It takes the place of all the numbers below."><TablePaste onTable={replace} /></Field>}
+    {src && file.error && <p class="error" role="alert">{file.error}</p>}
+    {cells && !(asks && !src) && <Field label="Numbers" hint={src ? 'What you change here is saved in the file. Rows and columns you empty go away.' : 'The first row names the columns. Rows and columns you empty go away.'}>
+      <DataGrid rows={rest.length ? cells.slice(0, MOST_ROWS + 1) : cells} fixed={rest.length > 0} onChange={src ? changeFile : change} onTable={src ? null : replace} />
+      {rest.length > 0 && <span class="hint-text">These are the first {MOST_ROWS} of {cells.length - 1} rows. The slide uses all of them.</span>}
+      {file?.changed && <div><button type="button" class="btn is-small" onClick={file.restore}><Icon name="undo" size={13} />Put the file back as it was</button></div>}
+    </Field>}
     {unclear && <p class="note">{unclear} is read as {unclear.replace(',', '.')}, with a decimal comma. If you mean thousands, write {unclear.replace(',', '')}.</p>}
     <TextSetting of={props} name="title" label="Title" />
-    {cells && <Several label="Pick out" hint="The other rows fade." names={[...new Set(cells.slice(1).map(row => row[0]).filter(Boolean))]} value={attrs.highlight} onChange={value => write(objects.setAttribute(text, 'highlight', value), 'highlight')} />}
+    {cells && names.length > 60 ? <TextSetting of={props} name="highlight" label="Pick out" hint="Names of rows, with commas between them. The others fade." placeholder={names[0]} />
+      : cells && <Several label="Pick out" hint="The other rows fade." names={names} value={attrs.highlight} onChange={value => write(objects.setAttribute(text, 'highlight', value), 'highlight')} />}
     <Fold title="Labels">
       <TextSetting of={props} name="unit" label="Unit" placeholder="kg" />
       <TextSetting of={props} name="caption" label="Line below" placeholder="Source: …" />
@@ -285,7 +318,25 @@ function DataForm(props) {
     </Fold>
     {own.length > 0 && <Fold title={view.id === 'table' ? 'Columns' : 'Axis and values'}>{own.map(([name, schema]) => <PropertySetting key={name} of={props} name={name} schema={schema} columns={columns} />)}</Fold>}
     {view?.steps?.length > 0 && <Fold title="While presenting"><ChoiceSetting of={props} name="steps" label="Appears" options={[['', 'All at once'], ...view.steps.map(mode => [mode, mode === 'rows' ? 'One row at a time' : 'One column of numbers at a time'])]} /></Fold>}
-  </>
+  </div>
+}
+
+// Which file the numbers are in: one that is there already, or another one.
+const MOST_ROWS = 200
+function DataSource({ src, error, onPick, pickFile }) {
+  const [files, setFiles] = useState([])
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { listDataFiles().then(setFiles, () => {}) }, [src])
+  const named = src?.replace(/^\.\//, '')
+  const others = files.filter(file => file !== named)
+  const take = async chosen => { setBusy(true); try { await onPick(pickFile(chosen[0])) } finally { setBusy(false) } }
+  return <div class="data-source">
+    {(src || others.length > 0) && <select aria-label="The file" value={named ?? ''} onChange={event => onPick(event.currentTarget.value)}>
+      {src ? <option value={named}>{named}</option> : <option value="" disabled>Files of this talk</option>}{others.map(file => <option key={file} value={file}>{file}</option>)}</select>}
+    <PictureButton accept={DATA_ACCEPT} class="is-small" onFiles={take}><Icon name="table" size={13} />{busy ? 'Copying…' : src ? 'Another file' : 'Choose a file'}</PictureButton>
+    {!src && <span class="hint-text">Save the sheet as CSV in Excel, Numbers or Google Sheets. You can also drop the file here.</span>}
+    {error && <span class="error" role="alert">{error}</span>}
+  </div>
 }
 
 // Some of a list of names, as an attribute with commas between them.

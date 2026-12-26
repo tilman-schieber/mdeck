@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks'
 import { Diagnostics } from '../src/editor/components/Diagnostics.jsx'
 import { readAgain } from './deck.js'
+import { useDialog } from '../src/editor/useDialog.js'
 
 const shownItems = items => items.map(d => ({ ...d, message: d.file ? `${d.file}: ${d.message}` : d.message }))
 
@@ -23,9 +24,10 @@ export function TalkMenu({ flush, commands }) {
     } catch (error) { console.warn(error); say({ measuring: null, failed: error.message }) }
   }
   commands.current.talk = load
+  const dialog = useDialog(() => setTalk(null), !!talk)
   return <>
     {talk && <div class="modal-scrim">
-      <div class="modal talk-form" role="dialog" aria-modal="true" aria-label="Check the talk">
+      <div ref={dialog} class="modal talk-form" role="dialog" aria-modal="true" aria-label="Check the talk">
         {talk.loading ? <p class="hint-text">Checking…</p> : <>
           <h2>Check the talk</h2>
           {talk.problems.length ? <Diagnostics items={shownItems(talk.problems)} /> : <p class="hint-text talk-ok">No mistakes found.</p>}

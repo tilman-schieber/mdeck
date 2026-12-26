@@ -1,7 +1,8 @@
 // Pictures added in the editor: kept in img/ beside the deck, films in video/.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { pictureName, pictureExtension, numberedName, folderFor } from '../core/pictureNames.js'
+import { pictureName, pictureExtension, numberedName, folderFor, isDataFile } from '../core/pictureNames.js'
+import { listDataFiles } from './dataTables.js'
 
 export { PICTURE_TYPES, pictureName } from '../core/pictureNames.js'
 
@@ -10,6 +11,11 @@ export { PICTURE_TYPES, pictureName } from '../core/pictureNames.js'
 // a number.
 export function savePicture(dir, { name, type, data }) {
   const extension = pictureExtension(type, data.length, name)
+  // Numbers chosen from the deck's own folder stay where they are kept up to date.
+  if (isDataFile(extension)) {
+    const there = listDataFiles(resolve(dir, 'slides.md')).find(path => path.split('/').at(-1) === name && readFileSync(resolve(dir, path)).equals(data))
+    if (there) return { file: resolve(dir, there), path: there, added: false }
+  }
   const folder = resolve(dir, folderFor(extension))
   mkdirSync(folder, { recursive: true })
   const wanted = pictureName(name, extension)

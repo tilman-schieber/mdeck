@@ -12,7 +12,8 @@ export function Menu({ items, at, label, columns = false, tiles = false, onClose
   const close = useRef(onClose)
   close.current = onClose
   const before = useRef(document.activeElement)
-  const [place, setPlace] = useState({ left: 0, top: 0, visibility: 'hidden' })
+  // Not `visibility: hidden`, which would keep the focus out.
+  const [place, setPlace] = useState({ left: 0, top: 0, opacity: 0 })
   useLayoutEffect(() => {
     const { width, height } = list.current.getBoundingClientRect()
     const left = at.right != null ? at.right - width : at.left

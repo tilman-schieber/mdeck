@@ -8,8 +8,9 @@ import { deckRoot } from './paths.js'
 import { keptFiles, PACKAGES } from './store.js'
 import { cleanPath } from '../src/core/deckFiles.js'
 import { importedPackages } from './imports.js'
+import { useDialog } from '../src/editor/useDialog.js'
 import { Table } from './Table.jsx'
-import { csvOf, tableOf } from './tableText.js'
+import { csvOf, tableOf } from '../src/core/tableText.js'
 import { collectLocalAssetRefs, cleanAssetRef } from '../src/build/assetRefs.js'
 import { resolve } from './node/path.js'
 
@@ -84,10 +85,12 @@ export function FilesMenu({ flush, commands }) {
   const close = () => setView(null)
   commands.current.files = async () => { await flush(); show() }
 
+  // What is typed into a file is not lost to a key.
+  const dialog = useDialog(view?.name === 'edit' || view?.busy ? null : () => setView(null), !!view)
   return <>
     <input ref={input} type="file" multiple hidden onChange={chosen} />
     {view && <div class="modal-scrim">
-      <div class="modal is-wide files-form" role="dialog" aria-modal="true" aria-label="Files">
+      <div ref={dialog} class="modal is-wide files-form" role="dialog" aria-modal="true" aria-label="Files">
         <h2>{view.name === 'edit' ? view.fresh ? 'New file' : view.path : 'Files of this deck'}</h2>
         {view.error && <p class="online-error" role="alert">{view.error}</p>}
         <div role="status">{(view.busy ?? view.said) && <p class="hint-text">{view.busy ?? view.said}</p>}</div>

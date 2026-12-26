@@ -1,10 +1,10 @@
 import { h } from 'preact'
 import { useMemo, useRef } from 'preact/hooks'
 import { dataviews } from 'virtual:mdeck-extensions'
-import deckData from 'virtual:deck-data'
 import { buildDataset, unmetNeeds } from '../core/dataset.js'
 import { dataviewOptions } from '../core/dataviewOptions.js'
 import { deckLanguage } from '../core/labels.js'
+import { useDataFile } from '../runtime/dataFiles.js'
 import { useBox, format } from '../dataviews/api.js'
 import './dataview.css'
 
@@ -18,12 +18,6 @@ import './dataview.css'
 // line. Dataviews are extensions (kind = "dataview"): built in, installed or
 // beside the deck. The tag reads the attributes every dataview shares
 // (src/core/dataset.js); the others are the dataview's properties.
-
-/** The text of a data file the deck names, as the build bundled it. */
-export function dataFile(src) {
-  const ref = String(src ?? '').trim()
-  return deckData[ref] ?? deckData[ref.replace(/^\.\//, '')] ?? deckData[`./${ref}`] ?? null
-}
 
 function Problem({ title, messages }) {
   return <div class="dataview-problem" role="alert"><strong>{title}</strong><ul>{messages.map(message => <li key={message}>{message}</li>)}</ul></div>
@@ -40,15 +34,14 @@ function ScreenReaderTable({ data }) {
 }
 
 export default function Data(props) {
-  const { src, caption, height, children } = props
+  const { src, children } = props
   // An empty show="" is the table too, as mdeck check reads it.
   const show = props.show || 'table'
-  const ref = useRef(null)
-  const box = useBox(ref)
   const view = dataviews[show]
   // Nothing between the tags (<data src="…"></data>) leaves the file to speak.
   const inline = props['data-csv']
-  const csv = inline != null && inline.trim() ? inline : src ? dataFile(src) : inline ?? children
+  const fromFile = useDataFile(src)
+  const csv = inline != null && inline.trim() ? inline : src ? fromFile : inline ?? children
   const lang = deckLanguage()
   const prepared = useMemo(() => {
     if (!view) return { fatal: { title: `No dataview "${show}"`, messages: [`Available: ${Object.keys(dataviews).join(', ')}`] } }
@@ -65,7 +58,14 @@ export default function Data(props) {
   const own = { id: props.id || undefined, 'data-hotspot': props['data-hotspot'] }
   const classes = extra => ['dataview', extra, props.class].filter(Boolean).join(' ')
   if (prepared.fatal) return <figure class={classes('dataview--problem')} {...own}><Problem {...prepared.fatal} /></figure>
-  const { data, options } = prepared
+  return <Shown {...{ props, show, view, own, classes }} {...prepared} />
+}
+
+// Of its own, so that its box is measured when it takes the place of a problem.
+function Shown({ props, show, view, own, classes, data, options }) {
+  const { caption, height } = props
+  const ref = useRef(null)
+  const box = useBox(ref)
   const fixed = view.manifest.size !== 'content'
   const heightStyle = height && Number.isFinite(Number(height)) ? `--dataview-height: ${Number(height)}px` : ''
   const style = [props.style, heightStyle].filter(Boolean).join('; ') || undefined

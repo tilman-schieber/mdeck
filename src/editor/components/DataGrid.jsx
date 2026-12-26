@@ -33,8 +33,8 @@ export function TablePaste({ onTable }) {
 }
 
 // Cells to type into or paste from a spreadsheet; the first row names the
-// columns. A table pasted into the first cell goes to `onTable`.
-export function DataGrid({ rows, example = [], onChange, onTable }) {
+// columns. A table pasted into the first cell goes to `onTable`. A `fixed` one does not grow.
+export function DataGrid({ rows, example = [], fixed = false, onChange, onTable }) {
   const width = rows[0].length
   const set = (r, c, cells) => onChange(fillCells(rows, r, c, cells))
   const paste = (event, r, c) => {
@@ -53,9 +53,9 @@ export function DataGrid({ rows, example = [], onChange, onTable }) {
         </td>)}</tr>)}
       </tbody></table>
     </div>
-    <div class="row insert-more">
+    {!fixed && <div class="row insert-more">
       <button type="button" class="btn is-small" onClick={() => onChange([...rows, rows[0].map(() => '')])}><Icon name="add" size={13} />Row</button>
       <button type="button" class="btn is-small" onClick={() => onChange(rows.map(row => [...row, '']))}><Icon name="add" size={13} />Column</button>
-    </div>
+    </div>}
   </>
 }

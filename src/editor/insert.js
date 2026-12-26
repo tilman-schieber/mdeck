@@ -86,7 +86,7 @@ export const isTable = cells => cells?.length > 1 && cells[0].length > 1
 
 // 1.234 and 1,234 say what they mean beside other numbers of the same table:
 // 1.234,50 or 7,5 has a decimal comma, 1,234.50 or 7.5 a decimal point.
-function withoutThousands(cells) {
+export function withoutThousands(cells) {
   const all = cells.slice(1).flat().map(cell => cell.trim())
   const comma = all.some(cell => /^[+-]?(?:\d+,(?:\d{1,2}|\d{4,})|\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:\.\d{3}){2})\s*%?$/.test(cell))
   const point = all.some(cell => /^[+-]?(?:\d+\.(?:\d{1,2}|\d{4,})|\d{1,3}(?:,\d{3})+\.\d+|\d{1,3}(?:,\d{3}){2,})\s*%?$/.test(cell))

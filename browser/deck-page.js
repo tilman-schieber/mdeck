@@ -4,6 +4,7 @@ import { formatReferences, namesNewFile, useReferences } from './references.js'
 import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
 import { liveSession } from './live.js'
+import { isDataFile } from '../src/core/pictureNames.js'
 import { relayed } from '../src/core/devPath.js'
 
 // Tells the editor that this page's code has come (Preview.jsx).
@@ -32,7 +33,9 @@ async function start() {
     setBibliography(await formatReferences(source))
   } })
   // The works in a reference file change, or its text.
+  const { dataChanged } = await import('../src/runtime/dataFiles.js')
   onFilesChange(async changed => {
+    if (changed.some(isDataFile)) dataChanged()
     if (!changed.some(file => /\.(bib|bibtex|json|ya?ml|csl)$/i.test(file))) return
     await readAgain()
     setBibliography(await formatReferences(store.read().source))

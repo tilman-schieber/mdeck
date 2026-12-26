@@ -5,6 +5,7 @@ import { STATUS } from '../state.js'
 import { MenuButton } from './Menu.jsx'
 import { ChooseFiles } from './Pictures.jsx'
 import { askItems, insertItems } from './insertItems.jsx'
+import { DATA_ACCEPT } from '../dataImport.js'
 import { shownKeys } from '../keys.js'
 import markUrl from '../../../assets/logo/mark.svg'
 
@@ -21,9 +22,9 @@ function TalkTitle({ title, path, onRename }) {
 // The whole width of the window: the talk on the left, what can be put on the
 // slide in the middle, and what is done with the finished talk on the right.
 // `parts` are the names of the deck's own components.
-export function TopBar({ state, onRename, onInsert, onPictures, onUndo, onRedo, onRetry, menu, languages, present, presentMenu, onShare, parts, onPolls }) {
-  const chooser = useRef(null)
-  const insert = what => { if (what === 'picture') chooser.current.click(); else onInsert(what) }
+export function TopBar({ state, onRename, onInsert, onPictures, onData, onUndo, onRedo, onRetry, menu, languages, present, presentMenu, onShare, parts, onPolls }) {
+  const chooser = useRef(null), dataChooser = useRef(null)
+  const insert = what => { if (what === 'picture') chooser.current.click(); else if (what === 'datafile') dataChooser.current.click(); else onInsert(what) }
   const tool = (what, icon, label, title) => <button type="button" class="btn is-quiet" title={title} onClick={() => insert(what)}><Icon name={icon} size={16} /><span>{label}</span></button>
   return <header class="editor-topbar">
     <div class="bar-part">
@@ -44,6 +45,7 @@ export function TopBar({ state, onRename, onInsert, onPictures, onUndo, onRedo, 
       <MenuButton tiles items={() => [...askItems(insert), { title: 'So that people can answer' }, { icon: 'phone', label: 'Set up polls…', hint: 'step by step', run: onPolls }]} title="Ask the audience, who answer on their phones"><Icon name="people" size={16} /><span>Poll</span><Icon name="dropdown" size={13} /></MenuButton>
       <MenuButton tiles items={() => insertItems(insert, parts)} title="More to add"><Icon name="add" size={16} /><span>More</span><Icon name="dropdown" size={13} /></MenuButton>
       <ChooseFiles multiple inputRef={chooser} onFiles={onPictures} />
+      <ChooseFiles inputRef={dataChooser} accept={DATA_ACCEPT} onFiles={files => onData(files[0])} />
     </div>
     <div class="bar-part is-end">
       {onShare && <button type="button" class="btn is-quiet" onClick={onShare} title="Send the talk as one file, save a PDF or publish it"><Icon name="external" size={16} /><span>Share</span></button>}

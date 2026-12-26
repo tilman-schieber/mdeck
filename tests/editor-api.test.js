@@ -68,6 +68,21 @@ test('POST /picture saves a picture beside the deck, and the server serves it at
   assert.equal((await picture({ 'Content-Type': 'image/png', Origin: 'http://evil.test' })).status, 403)
 })
 
+test('/data lists, reads and writes the numbers beside the deck, with a copy of the file before', async () => {
+  writeFileSync(resolve(dir, 'yields.csv'), 'a,b\n1,2\n')
+  assert.ok((await (await api('/data')).json()).files.includes('yields.csv'))
+  assert.equal((await (await api('/data?file=yields.csv')).json()).text, 'a,b\n1,2\n')
+  const write = (base, text = 'a,b\n1,3\n', headers) => api('/data', { method: 'POST', headers, body: JSON.stringify({ file: 'yields.csv', text, base }) })
+  assert.equal((await write('a,b\n1,2\n', undefined, { Origin: 'http://evil.test' })).status, 403)
+  assert.equal((await write('a,b\n1,2\n')).status, 200)
+  assert.equal((await write('a,b\n1,2\n')).status, 409)
+  assert.equal(readFileSync(resolve(dir, 'yields.csv'), 'utf8'), 'a,b\n1,3\n')
+  const copies = readdirSync(resolve(dir, BACKUP_DIR)).filter(name => /^yields-.*\.csv$/.test(name))
+  assert.equal(copies.length, 1)
+  assert.equal(readFileSync(resolve(dir, BACKUP_DIR, copies[0]), 'utf8'), 'a,b\n1,2\n')
+  assert.equal((await api('/data?file=../secret.csv')).status, 400)
+})
+
 test('bad requests are refused without touching the file', async () => {
   assert.equal((await post({ source: 'x', base: 'y' }, { Origin: 'http://evil.test' })).status, 403)
   assert.equal((await api('/deck', { headers: { Origin: 'http://evil.test' } })).status, 403)

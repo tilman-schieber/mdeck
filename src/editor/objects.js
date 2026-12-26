@@ -85,11 +85,19 @@ export const namesText = names => names.map(name => name.includes(',') ? `"${nam
  * or rows the new table does not have go; `options` are the names of the
  * view's own settings that hold a column.
  */
-export function replaceData(text, cells, options = []) {
+export const replaceData = (text, cells, options = []) => fitSettings(setDataCells(text, cells), cells, options)
+
+/** The tag with its data in a file, whose table is `cells`, in place of what it had. */
+export function linkData(text, src, cells, options = []) {
+  const { tag } = readTag(setAttribute(text, 'src', src))
+  return fitSettings(tag.raw.replace(/\s*\/?>$/, ' />'), cells, options)
+}
+
+function fitSettings(text, cells, options) {
   const [header, ...rows] = filledCells(cells)
   const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
   const inTable = name => header.some(column => same(column, name))
-  let next = setDataCells(text, cells)
+  let next = text
   const { attrs } = readTag(next)
   const keep = (name, value) => { if (attrs[name] != null && value !== attrs[name]) next = setAttribute(next, name, value) }
   for (const name of ['x', ...options]) keep(name, inTable(String(attrs[name])) ? attrs[name] : null)

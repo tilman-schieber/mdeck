@@ -63,6 +63,18 @@ function shrinkType(wrapper, element, slide) {
   }
 }
 
+// Content that stands at the bottom of its place, as on a title slide, or in
+// its middle grows out of the top, which scrollHeight does not count.
+function reachesAbove(box) {
+  const { top, height } = box.getBoundingClientRect()
+  if (!height) return false
+  const allowed = 20 * height / box.offsetHeight
+  return [...box.children].some(child => {
+    const area = child.getBoundingClientRect()
+    return area.height > 0 && area.top < top - allowed && !/absolute|fixed/.test(getComputedStyle(child).position)
+  })
+}
+
 /** Fits one slide's code blocks into the space they have; returns whether the slide still overflows. */
 export function fitSlide(slide) {
   if (!slide) return false
@@ -112,7 +124,7 @@ export function fitSlide(slide) {
   }
   const body = slide.querySelector('.slide-body')
   const columns = [...slide.querySelectorAll('.slide-body, .split-left, .split-right, .text-pane')]
-  const overflowing = columns.some(box => box.scrollHeight - box.clientHeight > 2) || (body && body.scrollHeight > body.clientHeight + 2)
+  const overflowing = columns.some(box => box.scrollHeight - box.clientHeight > 2 || reachesAbove(box)) || (body && body.scrollHeight > body.clientHeight + 2)
   slide.toggleAttribute('data-overflow', overflowing)
   return overflowing
 }
@@ -131,7 +143,7 @@ export function fitDeck(stage, { report = true } = {}) {
       const id = slide.dataset.slideId ?? ''
       if (!reported.has(id)) {
         reported.add(id)
-        console.warn(`mdeck: slide ${id} has more content than fits; it is cut off at the bottom.`)
+        console.warn(`mdeck: slide ${id} has more content than fits; it is cut off.`)
       }
     }
   }

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Charts from a CSV file in the editor: choose **More** and **Chart from a file**, or drop the file on the slide. A chart that is there takes its numbers from a file under **In a CSV file**. The chart stays linked: numbers changed in the editor are saved in the file, and with `mdeck edit` a file saved from Excel shows at once. **On the slide** copies the file's numbers onto the slide; before, it put in made-up ones. Files that Excel saves in its older alphabet or with thousands separators are read, too.
+- A slide whose content stands at the bottom, such as a title slide, is marked as too full when it runs off the top.
+- Esc and the arrow keys work in the editor's menus, and Esc closes every dialog but a file you are writing. On a phone, a press beside a menu closes it; the longest one covered the whole screen.
+- On a tablet held upright and on a phone, the drawings to choose from are smaller, so that the settings below them are in view.
+- Fixed: a chart shows again once a mistake in its numbers is corrected. It stayed empty until the page was loaded again.
+
 ## 4.0.0-beta.3 — 2026-12-26
 
 The third beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1). This version adds two things to that list: a numbered list that starts at another number, such as `4.`, shows that number, and `talk.md` beside `talk.de.md` now counts as the same talk in two languages, with the language switch.

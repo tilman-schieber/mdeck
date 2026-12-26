@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { csvOf, tableOf } from '../browser/tableText.js'
+import { csvOf, tableOf } from '../src/core/tableText.js'
 import { createStore, DECK_KEY } from '../browser/store.js'
 
 test('a table of data keeps its separator and quotes what needs it', () => {
   const text = 'region;yield\nBern;7,8\n"a;b";"say ""hi"""\n'
-  assert.deepEqual(tableOf(text), { separator: ';', rows: [['region', 'yield'], ['Bern', '7,8'], ['a;b', 'say "hi"']] })
+  assert.deepEqual(tableOf(text), { separator: ';', mark: false, lineEnd: '\n', rows: [['region', 'yield'], ['Bern', '7,8'], ['a;b', 'say "hi"']] })
   assert.equal(csvOf(tableOf(text)), text)
   assert.equal(csvOf({ separator: ',', rows: [['a', 'b'], ['', ' '], ['1', 'x\ny']] }), 'a,b\n1,"x\ny"\n')
+  const excel = '\uFEFFname,kg\r\nÄpfel,3,late\r\n'
+  assert.equal(csvOf(tableOf(excel)), '\uFEFFname,kg,\r\nÄpfel,3,late\r\n', 'what Excel needs to read it stays, and a cell without a name too')
   assert.deepEqual(tableOf('').rows, [['', ''], ['', '']])
 })
 

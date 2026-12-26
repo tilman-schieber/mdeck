@@ -4,6 +4,8 @@ import { version } from 'virtual:browser-deck'
 import { store, deck, deckPath, base, openCache, addFile, loadFiles, putFiles, readAgain, expanded, registry, onDeckChange, onFilesChange, keepChanges } from './deck.js'
 import { readResults, writeResults, writeFile } from './deckWrites.js'
 import { drawnInk, forgetInk, savedInk } from './ink.js'
+import * as tables from '../src/build/dataTables.js'
+import { isDataFile } from '../src/core/pictureNames.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 import { normalizeResults, withRoom } from '../src/core/results.js'
 import { resultsReport } from '../src/core/resultsReport.js'
@@ -57,6 +59,8 @@ export async function savePictureFile(file) {
   const cache = await openCache()
   const path = await keepPicture(cache, file, { base })
   await addFile(path.slice(2), await cache.match(fileUrl(path.slice(2), base)))
+  // The preview reads numbers itself.
+  if (isDataFile(path)) await putFiles({ [path.slice(2)]: new Uint8Array(await file.arrayBuffer()) })
   return { path }
 }
 
@@ -89,6 +93,16 @@ export const saveReferences = (file, text, base) => references(async ({ readRefe
   await keepChanges()
   return readReferences(deckPath)
 })
+
+// The files of numbers for charts.
+export const listDataFiles = async () => { await readAgain(); return tables.listDataFiles(deckPath) }
+export const loadDataFile = async file => { await readAgain(); return tables.readDataFile(deckPath, file) }
+export async function saveDataFile(file, text, base) {
+  await readAgain()
+  const saved = tables.writeDataFile(deckPath, { file, text, base })
+  await keepChanges()
+  return saved
+}
 
 // The answers and drawings kept with the talk, as src/build/editorPlugin.js gives them.
 const presented = source => parseSlides(expanded(deckPath, source))
@@ -143,8 +157,8 @@ export async function openLanguageFile(file, query = {}) {
 // Another tab saved the deck, or opened another one in its place; a page
 // changed a theme or palette.
 export function onServerEvent(event, callback) {
-  // Once for each extension's folder.
-  if (event === 'mdeck:extensions-changed') return onFilesChange(changed => { for (const file of new Map(changed.map(file => [dirname(file), file])).values()) callback({ file }) })
+  // Once for each extension's folder. New numbers are drawn without loading the preview again (deck-page.js).
+  if (event === 'mdeck:extensions-changed') return onFilesChange(changed => { for (const file of new Map(changed.filter(file => !isDataFile(file)).map(file => [dirname(file), file])).values()) callback({ file }) })
   if (event !== 'mdeck:deck-changed') return () => {}
   return onDeckChange({ changed: ({ hash }) => callback({ hash }), replaced: () => location.reload() })
 }

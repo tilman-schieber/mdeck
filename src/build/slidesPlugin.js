@@ -197,6 +197,11 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
     const mod = server.moduleGraph.getModuleById(RESOLVED_BIB_ID)
     return editor && mod ? [mod] : []
   }
+  // … and so do the numbers of a file that a chart has just been given.
+  const deckUpdate = server => {
+    const data = server.moduleGraph.getModuleById(RESOLVED_DATA_ID)
+    return [...bibUpdate(server), ...(editor && data && (dataPaths.length || /<data\s[^>]*\bsrc=/i.test(readFileSync(abs, 'utf-8'))) ? [data] : [])]
+  }
   const invalidate = (server, ids) => {
     for (const id of ids) {
       const mod = server.moduleGraph.getModuleById(id)
@@ -392,7 +397,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
       const own = (changed === inkPath || deckFile) && (() => { try { return isOwnWrite(changed, readFileSync(changed, 'utf-8')) } catch { return false } })()
       if (own) {
         invalidate(server, deckFile ? SOURCE_IDS : [RESOLVED_INK_ID])
-        return deckFile ? bibUpdate(server) : []
+        return deckFile ? deckUpdate(server) : []
       }
       if (changed === inkPath) {
         reload(server, [RESOLVED_INK_ID], changed)
@@ -419,7 +424,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
       }
       if (included.includes(changed)) {
         invalidate(server, SOURCE_IDS)
-        if (editor) return bibUpdate(server)
+        if (editor) return deckUpdate(server)
         server.ws.send({ type: 'full-reload' })
         return []
       }
@@ -430,7 +435,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
         }
         // The deck sets the ink's design size and which SVGs are inlined.
         invalidate(server, SOURCE_IDS)
-        if (editor) return bibUpdate(server)
+        if (editor) return deckUpdate(server)
         server.ws.send({ type: 'full-reload' })
       }
     },

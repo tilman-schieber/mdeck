@@ -22,7 +22,9 @@ import { areaStarter } from '../../layouts/areas.js'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { placePictures, renameTalk, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
-import { savePictureFile, loadDrawings, DeckMenu } from '../api.js'
+import { savePictureFile, loadDataFile, loadDrawings, DeckMenu } from '../api.js'
+import { dataFileFrom, holdsNumbers, showFor } from '../dataImport.js'
+import { tableOf } from '../../core/tableText.js'
 import { presentHere } from '../present.js'
 import { Resizer } from './Resizer.jsx'
 import { usePanel } from '../usePanel.js'
@@ -135,7 +137,17 @@ export function App() {
     edit(d => replacePicked(d, now, text) ?? d.source, { group: group ? `picked:${now.slide}:${now.region}:${now.start}:${group}` : undefined })
     setPicked({ ...now, text, end: now.start + text.length })
   }
-  const pickFile = async file => (await savePictureFile(file)).path
+  const pickFile = async file => (await savePictureFile(holdsNumbers(file) ? await dataFileFrom(file) : file)).path
+  // A file of numbers becomes a chart of its own, which stays linked to it.
+  const addData = async file => {
+    setPictureError(null)
+    try {
+      const path = await savePictureFile(await dataFileFrom(file)).then(saved => saved.path)
+      const { rows } = tableOf((await loadDataFile(path)).text)
+      panel.expect()
+      canvas.current?.({ markdown: `<data src="${path}" show="${showFor(rows)}" />` })
+    } catch (error) { setPictureError(error.message) }
+  }
 
   const insert = what => {
     // Which work is chosen among the talk's sources.
@@ -296,12 +308,12 @@ export function App() {
     <TopBar state={state} onRename={title => edit(d => renameTalk(d, title))} parts={parts} onPolls={() => panel.show('audience')} menu={menu} presentMenu={presentMenu} present={() => present(slide)}
       languages={languages.ready && <LanguageMenu languages={languages} go={(lang, query) => leaveFor(() => languages.open(lang, query))} update={updateFrom} onAdd={() => leaveFor(() => setAdding(true))} />}
       onUndo={actions.undo} onRedo={actions.redo} onRetry={retry} onInsert={insert} onShare={web ? open('share') : null}
-      onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }} />
+      onData={addData} onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }} />
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
     {state.notice && <div class="banner" role="alert"><span>{state.notice}</span></div>}
     {(languageError ?? languages.error) && <div class="banner" role="alert"><span>The languages of the talk: {languageError ?? languages.error}</span><span class="spacer" /><button class="btn is-small" onClick={() => { setLanguageError(null); languages.refresh() }}>Close</button></div>}
     {importNote && <ImportNote compact={deck.slides.flatMap(({ meta }, index) => meta.compact ? [index] : [])} full={Object.keys(full).map(Number).filter(index => !full[index].size)} onSelect={select} onClose={() => setImportNote(null)} />}
-    {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
+    {pictureError && <div class="banner" role="alert"><span>The file was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
     <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}${reviewing && ai.items.length ? ' is-reviewing' : ''}${listed ? ' is-listing' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
       <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} full={full} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, onNew: ai.onNew, show: item => { panel.show('ai'); ai.show(item) } } : null} />
       <Preview source={state.source} overrides={overrides} selection={{ index: selectedIndex, slideId: slide?.id ?? null }} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
@@ -310,7 +322,7 @@ export function App() {
             width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080} reloadKey={previewKey}>
             <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
           </ProposalStage>}
-          <PictureDrop onFiles={addPictures} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
+          <PictureDrop onFiles={addPictures} onData={addData} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
         below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={spread} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} full={full} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />

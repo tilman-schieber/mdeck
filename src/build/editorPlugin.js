@@ -5,7 +5,7 @@
 // Before its first write it copies the file into .mdeck-backups/ beside it.
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs'
-import { resolve, basename, dirname, sep } from 'node:path'
+import { resolve, basename, dirname, extname, sep } from 'node:path'
 import { extensionRoots, loadRegistry, serializeRegistry } from '../extensions/discover.js'
 import { PackageError } from '../extensions/packages.js'
 import { installForAll, offeredPackages, removeHere, target } from '../extensions/installed.js'
@@ -18,6 +18,7 @@ import { isLanguageCode, languageOfFile, sharedName } from '../core/languages.js
 import { readRecord, recordFileFor, writeRecord } from '../core/translations.js'
 import { aiMiddleware } from './aiPlugin.js'
 import { readReferences, writeReferences } from './references.js'
+import { listDataFiles, readDataFile, writeDataFile } from './dataTables.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { expandDeck } from './include.js'
 import { drawnSlides } from '../core/drawnSlides.js'
@@ -39,15 +40,15 @@ const BACKUPS_KEPT = 10
 
 // Copies the deck as it is now to .mdeck-backups/<name>-<time>.md and keeps
 // the newest few copies of this deck.
-export function backupDeck(abs, source, now = new Date()) {
-  const dir = resolve(dirname(abs), BACKUP_DIR)
+export function backupDeck(abs, source, now = new Date(), beside = dirname(abs)) {
+  const dir = resolve(beside, BACKUP_DIR)
   mkdirSync(dir, { recursive: true })
-  const name = basename(abs).replace(/\.md$/i, '')
+  const ending = extname(abs), name = basename(abs, ending)
   const stamp = now.toISOString().replace(/[:.]/g, '-').replace(/-\d{3}Z$/, 'Z')
-  const file = resolve(dir, `${name}-${stamp}.md`)
+  const file = resolve(dir, `${name}-${stamp}${ending}`)
   writeFileSync(file, source, 'utf8')
   const prefix = `${name}-`
-  const copies = readdirSync(dir).filter(entry => entry.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}T[\d-]+Z\.md$/.test(entry.slice(prefix.length))).sort()
+  const copies = readdirSync(dir).filter(entry => entry.startsWith(prefix) && entry.endsWith(ending) && /^\d{4}-\d{2}-\d{2}T[\d-]+Z$/.test(entry.slice(prefix.length, entry.length - ending.length))).sort()
   for (const old of copies.slice(0, -BACKUPS_KEPT)) unlinkSync(resolve(dir, old))
   return file
 }
@@ -165,6 +166,9 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
   // The deck as it is presented, with the slides it includes.
   const presented = () => { const { source } = deckFile.read(); try { return parseSlides(expandDeck(deckFile.path, { source }).source) } catch { return parseSlides(source) } }
   const drawings = ink => ({ slides: drawnSlides(ink, presented()), ink })
+  // The files of numbers that were copied before their first change.
+  const copied = new Set()
+  const beforeWrite = (path, text) => { if (!copied.has(path)) backupDeck(path, text, new Date(), dirname(deckFile.path)); copied.add(path) }
   return async (request, response, next) => {
     const pathname = new URL(request.url, 'http://localhost').pathname
     if (!isAllowedRequest(request)) return send(response, 403, { error: 'Requests are only accepted from this editor on this computer' })
@@ -237,6 +241,12 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
       if (pathname === '/references' && !deckFile.designOnly) {
         if (request.method === 'POST') await writeReferences(deckFile.path, await readJson(request))
         if (['GET', 'POST'].includes(request.method)) return send(response, 200, { files: await readReferences(deckFile.path) })
+      }
+      // The files of numbers for charts: which there are, one's text (?file=), and writing it.
+      if (pathname === '/data' && !deckFile.designOnly) {
+        const file = new URL(request.url, 'http://localhost').searchParams.get('file')
+        if (request.method === 'POST') return send(response, 200, writeDataFile(deckFile.path, await readJson(request), { beforeWrite }))
+        if (request.method === 'GET') return send(response, 200, file == null ? { files: listDataFiles(deckFile.path) } : readDataFile(deckFile.path, file))
       }
       // The answers and drawings kept beside the deck; ?room= or ?slide= drops
       // those of one question or slide, without it all of them.

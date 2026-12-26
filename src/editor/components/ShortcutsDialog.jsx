@@ -1,6 +1,6 @@
 import { h } from 'preact'
-import { useEffect } from 'preact/hooks'
 import { shownKeys } from '../keys.js'
+import { useDialog } from '../useDialog.js'
 
 const GROUPS = [
   ['Everywhere', [['⌘Z', 'Undo'], ['⇧⌘Z', 'Redo'], ['⌘↩', 'New slide'], ['⌘/', 'Slide as Markdown']]],
@@ -9,13 +9,9 @@ const GROUPS = [
 ]
 
 export function ShortcutsDialog({ onClose }) {
-  useEffect(() => {
-    const key = event => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [])
+  const dialog = useDialog(onClose)
   return <div class="modal-scrim" onClick={onClose}>
-    <div class="modal" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={event => event.stopPropagation()}>
+    <div ref={dialog} class="modal" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={event => event.stopPropagation()}>
       <h2>Keyboard shortcuts</h2>
       {GROUPS.map(([title, rows]) => <div key={title}><p class="section-title">{title}</p><dl class="shortcuts">{rows.map(([keys, what]) => <div key={keys}><dt>{shownKeys(keys)}</dt><dd>{what}</dd></div>)}</dl></div>)}
       <div class="insert-actions"><button type="button" class="btn is-small" autofocus onClick={onClose}>Close</button></div>

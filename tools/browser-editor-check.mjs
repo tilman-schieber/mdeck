@@ -390,6 +390,19 @@ try {
   await until(page, `!!${slide} && !${slide}.querySelector('.area-words')`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
 
+  // A CSV file dropped on a slide is a chart; its numbers are changed in the file, then copied onto the slide.
+  await page.evaluate("(() => { const files = new DataTransfer(); files.items.add(new File(['town;kg\\nBern;3\\nJura;5\\n'], 'Small harvest.csv')); const drag = (name, place) => place.dispatchEvent(new DragEvent(name, { bubbles: true, cancelable: true, dataTransfer: files })); drag('dragover', document.querySelector('.editor-topbar')); setTimeout(() => drag('drop', document.querySelector('.picture-drop')), 100) })()")
+  await until(page, `${labelled('Row 2, column 2')}?.value === '5' && ${slide}?.querySelector('.dataview--bar')?.textContent.includes('Jura')`)
+  await page.evaluate(`(() => { const cell = ${labelled('Row 2, column 2')}; cell.value = '77'; cell.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await until(page, `${slide}.querySelector('.dataview--bar').textContent.includes('77')`)
+  await picture(page, 'chart-from-file.png')
+  await page.evaluate(`${button('On the slide')}.click()`)
+  await until(page, `${labelled('Paste a table')} && ${labelled('Row 2, column 2')}.value === '77'`)
+  await page.evaluate(`${labelled('Undo')}.click()`)
+  await until(page, `${labelled('The file')}?.value === 'data/small-harvest.csv'`)
+  await page.evaluate(`${labelled('Undo')}.click()`)
+  await until(page, `!${slide}.querySelector('.dataview--bar') && document.querySelector('.editor-status').classList.contains('is-saved')`)
+
   // The files beside the slides: a table changed, a component written, one put in, one deleted.
   const type = (selector, text) => page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await openMenu('Files', "document.querySelectorAll('.files-list li').length > 5")

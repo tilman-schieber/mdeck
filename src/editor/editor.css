@@ -107,6 +107,11 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea, f
 .text-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
 .text-tools .btn { min-height: 26px; }
 .markdown-area.is-over textarea { border-color: #8ab4f8; }
+.data-form { display: contents; }
+.data-form .segmented { justify-self: start; align-self: start; }
+.data-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.data-source select { flex: 1 1 140px; min-width: 0; }
+.data-source .btn { flex: none; }
 .picture-field { display: grid; gap: 6px; }
 .picture-field .btn { justify-self: start; }
 .picture-drop { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; border: 2px dashed #8ab4f8; background: rgba(20, 34, 54, 0.85); color: #e8f0ff; font-size: 16px; }
@@ -161,6 +166,7 @@ details.more > .form { padding: 10px 0 0; }
 .banner.is-note { background: #17242e; color: #cfe0fb; border-bottom-color: #29455a; }
 .text-link { appearance: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .modal-scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 100; }
+.modal:focus { outline: none; }
 .modal { background: #161616; border: 1px solid #2a2a2a; border-radius: 10px; padding: 18px; width: min(90vw, 560px); max-height: 80vh; overflow: auto; }
 .modal h2 { margin: 0 0 12px; font-size: 14px; color: #eee; }
 .modal.is-wide { width: min(92vw, 880px); }
@@ -432,6 +438,8 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
 @media (max-width: 1060px) { .editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 150px minmax(0, 1fr) 68px; } }
 /* On a tablet held upright, the settings stand below the slide, so that it stays in view. */
 @media (max-width: 1060px) and (orientation: portrait) {
+  /* The panel is wide and low: small drawings, so that what follows them is in view. */
+  .editor-main .choices:not(:has(.is-word)) { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
   .editor-main.is-narrow:not(.is-closed) { grid-template: minmax(0, 1fr) minmax(0, 44%) / 150px minmax(0, 1fr) 68px; }
   .editor-main.is-narrow > :is(.slide-list, .rail) { grid-row: 1 / -1; }
   .editor-main.is-narrow > .slide-list { display: flex; grid-column: 1; }
@@ -444,6 +452,8 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
    are rows at the bottom, and the list of slides comes when asked for. */
 .rail .rail-slides { display: none; }
 @media (max-width: 700px) {
+  /* Leaves a place to press that closes it. */
+  .menu { max-height: calc(100vh - 116px); }
   .editor { position: relative; box-sizing: border-box; padding-bottom: calc(46px + env(safe-area-inset-bottom)); }
   .insert-tools { position: absolute; z-index: 30; left: 0; right: 0; bottom: 0; justify-content: space-around; height: 46px; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #222; background: #161616; }
   .bar-part.insert-tools .btn.is-quiet { min-width: 40px; min-height: 38px; }

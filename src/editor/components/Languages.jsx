@@ -6,6 +6,7 @@ import { fullName, wordsFor } from '../useLanguages.js'
 import { countWork } from '../../core/translations.js'
 import { MenuButton } from './Menu.jsx'
 import { ModelChoice, Said } from './AiPanel.jsx'
+import { useDialog } from '../useDialog.js'
 
 export const CODES = ['ar', 'bg', 'ca', 'cs', 'da', 'de', 'de-CH', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr', 'sv', 'tr', 'uk', 'vi', 'zh']
 
@@ -65,14 +66,15 @@ export function AddLanguage({ languages, onClose }) {
   const [wish, setWish] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const dialog = useDialog(busy ? null : onClose)
   const right = isLanguageCode(lang) && isLanguageCode(from)
   const add = async ai => {
     setBusy(true)
     setError(null)
     try { await languages.add({ from, lang, wish, ai }) } catch (problem) { setError(problem.message); setBusy(false) }
   }
-  return <div class="modal-scrim" onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose() }}>
-    <form class="modal language-form" role="dialog" aria-modal="true" aria-label="Add a language" onSubmit={event => { event.preventDefault(); if (right && !busy) add(true) }}>
+  return <div class="modal-scrim">
+    <form ref={dialog} class="modal language-form" role="dialog" aria-modal="true" aria-label="Add a language" onSubmit={event => { event.preventDefault(); if (right && !busy) add(true) }}>
       <h2>Add a language</h2>
       {!named && <LanguageChoice label="These slides are in" name="own" value={from} onChange={setFrom} />}
       <LanguageChoice label="New language" name="lang" value={lang} onChange={setLang} without={[from, ...list.map(one => one.lang)]} />
@@ -92,8 +94,9 @@ export function AddLanguage({ languages, onClose }) {
 
 /** Before the slides of another language take the place of these, with changes nobody decided on. */
 export function LeaveDialog({ count, onGo, onClose }) {
-  return <div class="modal-scrim" onKeyDown={event => { if (event.key === 'Escape') onClose() }}>
-    <div class="modal" role="dialog" aria-modal="true" aria-label="Undecided changes">
+  const dialog = useDialog(onClose)
+  return <div class="modal-scrim">
+    <div ref={dialog} class="modal" role="dialog" aria-modal="true" aria-label="Undecided changes">
       <h2>{count === 1 ? 'One proposed change is' : `${count} proposed changes are`} undecided</h2>
       <p class="hint-text">Opening another language drops what you have not accepted. What you accepted stays.</p>
       <div class="modal-actions"><button type="button" class="btn is-primary" autofocus onClick={onClose}>Stay here</button><button type="button" class="btn" onClick={onGo}>Drop and open</button></div>

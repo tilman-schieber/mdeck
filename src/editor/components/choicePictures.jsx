@@ -38,6 +38,7 @@ export const pictures = {
   box: boxed(TEAL, 'i'),
   quote: slide(<><Words x={17} y={27} size={26} family="Georgia, serif" fill={TEAL}>“</Words><Lines x={25} y={13} widths={[25, 21]} /><Bar x={25} y={26} w={12} opacity={0.3} /></>),
   chart: slide(<>{[[14, 10], [23, 15], [32, 12], [41, 20]].map(([x, tall], i) => <rect key={x} x={x} y={31 - tall} width="7" height={tall} fill={i === 3 ? TEAL : GREY} />)}</>),
+  datafile: slide(<><path d="M15 6h12l6 6v18H15z" fill="none" stroke={INK} stroke-width="1.6" stroke-linejoin="round" /><path d="M19 16h10M19 20h10M19 24h10" stroke={GREY} stroke-width="1.6" />{[[38, 8], [43, 13], [48, 18]].map(([x, tall]) => <rect key={x} x={x} y={30 - tall} width="3.5" height={tall} fill={TEAL} />)}</>),
   linechart: slide(<><path d="M13 28 22 21l9 3 10-9 10-4" fill="none" stroke={TEAL} stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" /><path d="M13 30.5h38" stroke={INK} opacity="0.35" /></>),
   process: slide(<>{[11, 26.5, 42].map((x, i) => <rect key={x} x={x} y="14" width="11" height="12" rx="1.5" fill={i === 1 ? TEAL : GREY} />)}<path d="M23 20h2.5m13 0H41" stroke={INK} stroke-width="1.6" /><path d="M24 17.6v4.8l2-2.4zm15.5 0v4.8l2-2.4z" fill={INK} /></>),
   timeline: slide(<><path d="M12 20h40" stroke={GREY} stroke-width="1.8" />{[17, 32, 47].map((x, i) => <g key={x}><circle cx={x} cy="20" r="3" fill={TEAL} /><Bar x={x - 4} y={12.5} w={8} opacity={0.8} /><Bar x={x - 5} y={26} w={10} h={2} opacity={0.4} /></g>)}</>),

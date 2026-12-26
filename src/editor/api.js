@@ -22,7 +22,7 @@ export class ConflictError extends Error {
 async function failure(response) {
   let message = response.statusText
   try { message = (await response.json()).error ?? message } catch {}
-  return new Error(message)
+  return Object.assign(new Error(message), { status: response.status })
 }
 
 export async function loadDeck() {
@@ -40,6 +40,10 @@ const json = async (path, options) => {
 export const loadReferences = async () => (await json('references')).files
 /** Writes a .bib file; `base` is the text it had, null for a new one. */
 export const saveReferences = async (file, text, base) => (await json('references', { method: 'POST', body: JSON.stringify({ file, text, base }) })).files
+/** The files of numbers beside the slides (build/dataTables.js): their names, one as { file, text }, and writing one that had the text `base`. */
+export const listDataFiles = async () => (await json('data')).files
+export const loadDataFile = file => json(`data?file=${encodeURIComponent(file)}`)
+export const saveDataFile = (file, text, base) => { const body = JSON.stringify({ file, text, base }); return json('data', { method: 'POST', body, keepalive: body.length < 20000 }) }
 /** What was answered in the talk, question by question (core/resultsReport.js). */
 export const loadAnswers = async () => (await json('answers')).report
 export const dropAnswers = async (room = null) => (await json(`answers${room == null ? '' : `?room=${encodeURIComponent(room)}`}`, { method: 'DELETE' })).report

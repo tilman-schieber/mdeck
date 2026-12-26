@@ -1,5 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { dataFilesIn } from '../dataImport.js'
 
 // The pictures in a drop or a paste.
 export const pictureFiles = transfer => [...(transfer?.files ?? [])].filter(file => file.type.startsWith('image/'))
@@ -22,7 +23,7 @@ export function PictureButton({ onFiles, multiple, accept, class: className = ''
 // While files are dragged over the window, covers the preview, whose frame
 // would otherwise open the file itself. A file dropped beside every target is
 // ignored rather than opened in place of the editor.
-export function PictureDrop({ onFiles }) {
+export function PictureDrop({ onFiles, onData }) {
   const [dragging, setDragging] = useState(false)
   const done = useRef(null)
   useEffect(() => {
@@ -41,5 +42,5 @@ export function PictureDrop({ onFiles }) {
     return () => { clearTimeout(done.current); window.removeEventListener('dragenter', over); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
   }, [])
   if (!dragging) return null
-  return <div class="picture-drop" onDrop={event => { event.preventDefault(); const files = pictureFiles(event.dataTransfer); if (files.length) onFiles(files) }}>Drop the picture on this slide</div>
+  return <div class="picture-drop" onDrop={event => { event.preventDefault(); const files = pictureFiles(event.dataTransfer), data = dataFilesIn(event.dataTransfer); if (files.length) onFiles(files); else if (data.length) onData(data[0]) }}>Drop a picture, or a CSV file for a chart, on this slide</div>
 }
