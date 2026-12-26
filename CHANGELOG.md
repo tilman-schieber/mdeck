@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The first slide in the editor on the web shows sooner on the very first visit: the files for offline use are fetched only after it.
+
 ## 4.0.0-beta.2 — 2026-12-25
 
 The second beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1); this version adds nothing to that list.

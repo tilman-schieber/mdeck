@@ -24,11 +24,16 @@ let online = true
 let release
 const held = new Promise(done => { release = done })
 const files = serveDirectory(dist)
+// What the slide needs last comes slowly; `asked` has what was asked for until then.
+const LAST = /_mdeck\/proposed-.*\.js/
+let asked = [], askedBefore
 const server = createServer((request, response) => {
   if (!online) return request.socket.destroy()
   response.setHeader('Cache-Control', 'no-store')
   request.url = request.url.replace(/^\/(?=\?|$)/, '/index.html')
-  if (/icon-512/.test(request.url)) held.then(() => files.emit('request', request, response))
+  if (!askedBefore) asked.push(request.url)
+  if (LAST.test(request.url) && !askedBefore) setTimeout(() => { askedBefore ??= asked; files.emit('request', request, response) }, 800)
+  else if (/icon-512/.test(request.url)) held.then(() => files.emit('request', request, response))
   else files.emit('request', request, response)
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
@@ -57,6 +62,8 @@ try {
   const first = await browser.open(`${address}editor.html`)
   await until(first, `!!${preview}`)
   assert.ok(!await first.evaluate(isKept), 'the editor opens before all its files are kept')
+  assert.ok(askedBefore, 'the slide needs the file that comes slowly')
+  assert.ok(!askedBefore.some(url => /icon-512/.test(url)), 'the files for later are asked for only once a slide shows')
   release()
   await until(first, isKept)
   await first.evaluate("document.querySelector('.talk-menu').click()")

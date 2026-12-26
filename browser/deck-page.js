@@ -17,8 +17,7 @@ async function start() {
   giveSession(liveSession())
   await import('./host.js')
   await import('../src/runtime/main.jsx')
-  // The slides are there, in a window or in the editor: now the rest can be kept for the times without a network.
-  navigator.serviceWorker?.getRegistration().then(registration => registration?.active?.postMessage('keep')).catch(() => {})
+  keepRest()
   if (window === window.top && new URLSearchParams(location.search).get('view') === 'presenter') (await import('./relay.js')).resume()
   // The editor's preview stays open while the deck is edited.
   // It is loaded again by the editor when a theme changes, a talk's window by
@@ -32,6 +31,21 @@ async function start() {
     if (namesNewFile(source)) await readAgain()
     setBibliography(await formatReferences(source))
   } })
+}
+
+// Once the slide shows, in a window or in the editor, and nothing more loads,
+// the rest is kept for the times without a network. Before, it would take the
+// network from the slide. The editor's small pictures of slides are ready first.
+async function keepRest() {
+  if (window !== window.top && !window.frameElement?.closest('.preview')) return
+  let loaded = -1
+  for (let tries = 0, quiet = 0; tries < 60 && quiet < 2; tries++) {
+    await new Promise(done => setTimeout(done, 500))
+    const now = performance.getEntriesByType('resource').length
+    quiet = now === loaded && document.querySelector('[data-deck-active]') ? quiet + 1 : 0
+    loaded = now
+  }
+  navigator.serviceWorker?.getRegistration().then(registration => registration?.active?.postMessage('keep')).catch(() => {})
 }
 
 async function startEmbedded() {
