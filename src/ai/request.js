@@ -42,6 +42,7 @@ const talkOf = (review, deck, notes, parts) => {
 export async function requestChanges(send, { review, deck, manifests, connection, model, form = 'schema', task = 'free', text = '', scope, at = null, selected = '', notes = false, parts = {}, signal, onItem = () => {}, onText = () => {}, onStep = () => {}, fits = async () => [] }) {
   const from = review.begin(deck, { notes })
   from.parts = partsOf(deck, parts)
+  from.keepWords = task === 'shorten'
   const allowed = kindsFor(task)
   const asked = {
     // The same form for every task: with another one a service reads the talk anew.

@@ -68,6 +68,9 @@ export const MEASURE = `(() => {
   return problems
 })()`
 
+// Those an author can do something about: the theme answers for the colours.
+export const FITS = /taller than its place|cut off at the edge/
+
 // A slide's problems as messages. Content that does not fit cuts off line
 // after line; the first says which.
 export function slideProblems(problems, { number, heading }) {

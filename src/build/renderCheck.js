@@ -12,6 +12,7 @@ import { dirname, resolve } from 'node:path'
 import { launchChrome } from './chrome.js'
 import { deckName } from './packedDeck.js'
 import { frameworkRoot } from '../paths.js'
+import { COMPACT_SIZES } from '../core/compact.js'
 import { MEASURE, slideProblems } from './measureSlide.js'
 import { deckLabels, slideLabels } from './slideLabels.js'
 import { RECORDER, settle } from './themeCheck.js'
@@ -60,6 +61,26 @@ export function renderCheck(slidesPath) {
     // The deck's own warning about content that does not fit is said above, per slide.
     for (const line of (await page.evaluate('window.__report')).filter(line => !/has more content than fits/.test(line))) diagnostics.push({ severity: line.startsWith('error') ? 'error' : 'warning', code: 'render', message: `the page reported ${line}`, line: 1 })
     return diagnostics
+  })
+}
+
+// The slides that are too full, as a Map from a slide's index to the largest
+// compact size at which it all fits, or null when none does.
+export function fullSlides(slidesPath) {
+  return withDeckPage(slidesPath, {}, async ({ page, count, show }) => {
+    const full = new Map()
+    const fits = async () => !(await page.evaluate(MEASURE)).some(problem => /taller than its place/.test(problem))
+    for (let index = 0; index < count; index++) {
+      await show(index)
+      if (await fits()) continue
+      let found = null
+      for (const size of COMPACT_SIZES) {
+        await page.evaluate(`(() => { const slide = document.querySelector('deck-stage').querySelectorAll(':scope > section:not([data-extra-page])')[${index}]; slide.setAttribute('data-compact', ${size}); slide.style.setProperty('--compact', ${size / 100}) })()`)
+        if (await fits()) { found = size; break }
+      }
+      full.set(index, found)
+    }
+    return full
   })
 }
 

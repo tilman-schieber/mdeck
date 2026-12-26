@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
 import { parseSlides } from '../../core/parseSlides.js'
 import { replaceSlideSource, setSlideMeta, slideSourceText } from '../../core/editDeck.js'
+import { COMPACT_SIZES } from '../../core/compact.js'
 import { orderLayouts } from '../../core/layoutOrder.js'
 import { normalMode } from '../../runtime/hotspots.js'
 import { addAreas, changeLayout, missingAreas, slideDiagnostics } from '../model.js'
@@ -107,6 +108,10 @@ function SlideMeta({ slide, slideEdit }) {
   return <>
     {[...shown, ...others].map(([key, label]) => key === 'number' ? <Field key={key} label={label}><NumberInput aria-label={label} value={meta.number ?? ''} onChange={raw => set('number', raw, true)} /></Field>
       : text(key, label, shown.some(([other]) => other === key) ? null : 'this layout does not show it'))}
+    <Field label="Text size" hint={meta.compact ? 'the heading and the gaps are smaller too' : null}>
+      <select aria-label="Text size" value={meta.compact ?? ''} onChange={event => { const { value } = event.currentTarget; slideEdit((deck, id) => setSlideMeta(deck, id, { compact: value ? Number(value) : undefined })) }}>
+        <option value="">Normal</option>{[...new Set([...COMPACT_SIZES, ...(meta.compact ? [meta.compact] : [])])].sort((a, b) => b - a).map(size => <option key={size} value={size}>Compact, {size} %</option>)}</select>
+    </Field>
     <Fold title="While presenting">
       {text('time', 'Time for this slide', 'such as 90s or 2m; a rehearsal measures it', { placeholder: 'shared out evenly' })}
       <Field label="Zoom into parts" hint="the keys 1 to 9 zoom in on pictures, code or tables">

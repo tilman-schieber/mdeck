@@ -84,13 +84,14 @@ export function instructions({ deck, manifests }) {
 
 const TASKS = {
   spelling: 'Correct every mistake in spelling, grammar and punctuation on the slides the request is about, and nothing else. Leave the wording, names, code and formulas alone. Use only changes of the kind "text", one for each mistake.',
+  shorten: 'The slide holds more than fits. Shorten its text so that it fits: keep every point, with the key words and numbers, and say each in fewer words. Use one change of the kind "slide" for each slide. Leave its notes out: mdeck puts the words as they were into them.',
   new: 'Write new slides as the person describes. Use changes of the kind "new"; "interactive" only if they ask for something interactive.',
   layout: 'Propose three other arrangements for the slide, as changes of the kind "layout".',
   interactive: 'Make an interactive part as the person describes, with the slide that shows it: one change of the kind "interactive".',
   free: '',
 }
 /** The kinds of change a task may come back with. */
-export const kindsFor = task => ({ spelling: ['text'], new: ['new', 'interactive'], layout: ['layout'], interactive: ['interactive'] })[task]
+export const kindsFor = task => ({ spelling: ['text'], shorten: ['slide'], new: ['new', 'interactive'], layout: ['layout'], interactive: ['interactive'] })[task]
 
 /**
  * The talk as the AI reads it: `slides` are the texts of all slides in order,
