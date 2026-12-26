@@ -12,7 +12,7 @@ import { dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
-import { launchChrome, serveDirectory } from '../src/build/chrome.js'
+import { NAVIGATED, launchChrome, serveDirectory } from '../src/build/chrome.js'
 import { zipOf } from '../src/core/deckFiles.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -136,7 +136,8 @@ async function check(name, page, { address, source, files, secrets, inFile }) {
     await picture('failed')
     throw new Error(`${name}: ${what} did not happen. The slides:\n${await source()}\nThe panel:\n${await page.evaluate("document.querySelector('.editor-panel')?.innerText")}\nOver the slide:\n${await page.evaluate(PARTS)}\nLast asked: ${asked[name].at(-1)?.question.slice(-400)}`)
   }
-  const shows = expression => until(expression, () => page.evaluate(`(() => { try { return !!(${expression}) } catch { return false } })()`))
+  // Opening another language loads the page anew.
+  const shows = expression => until(expression, () => page.evaluate(`(() => { try { return !!(${expression}) } catch { return false } })()`).catch(error => { if (!NAVIGATED.test(error.message)) throw error }))
   const button = (words, within = 'document') => `[...${within}.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(words)} && b.offsetParent && !b.disabled)`
   const press = async (words, within) => { await shows(button(words, within)); await page.evaluate(`${button(words, within)}.click()`) }
   const type = async (selector, text) => { await shows(`document.querySelector(${JSON.stringify(selector)})`); await page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(text)}; field.dispatchEvent(new Event('input', { bubbles: true })) })()`); await delay(30) }
