@@ -21,9 +21,7 @@ import { resultsFileFor, normalizeResults } from '../core/results.js'
 import { resultsReport, reportAnswersCsv, reportSummaryCsv, reportJson } from '../core/resultsReport.js'
 import { expandedSource } from './include.js'
 import { reactionsOf } from '../core/reactions.js'
-import { slideTitle } from '../core/outline.js'
-import { baseSlideId } from '../core/ink.js'
-import { languageOfFile } from '../core/languages.js'
+import { drawnSlides } from '../core/drawnSlides.js'
 import { deckLanguages } from './slidesPlugin.js'
 import { createResultsFile } from './resultsPlugin.js'
 import { createInkFile } from './inkPlugin.js'
@@ -193,18 +191,10 @@ export function homeMiddleware(slidesPath, { urls = () => ({ local: [], network:
   function drawings() {
     let kept
     try { kept = ink().read().ink } catch { return null }
-    // A slide's blank pages (intro#p4k2) count as its drawings.
-    const counts = new Map()
-    for (const [id, strokes] of Object.entries(kept.slides)) counts.set(baseSlideId(id), (counts.get(baseSlideId(id)) ?? 0) + strokes.length)
-    for (const id of Object.keys(kept.pages ?? {})) if (!counts.has(id)) counts.set(id, 0)
-    if (!counts.size) return null
     let deck
     try { deck = parseSlides(expandedSource(abs)) } catch { deck = parseSlides(readFileSync(abs, 'utf8')) }
-    const entry = (id, slide, title) => ({ id, slide, title, strokes: counts.get(id), pages: kept.pages?.[id]?.length ?? 0 })
-    const shown = deck.slides.flatMap((slide, index) => counts.has(slide.id) ? [entry(slide.id, index + 1, slideTitle(slide, index, null))] : [])
-    const known = new Set(shown.map(item => item.id))
-    const gone = [...counts.keys()].filter(id => !known.has(id)).map(id => entry(id, null, null))
-    return [...shown, ...gone]
+    const drawn = drawnSlides(kept, deck)
+    return drawn.length ? drawn : null
   }
 
   // GET /results?format=csv|summary|json: the answers as a file to save.

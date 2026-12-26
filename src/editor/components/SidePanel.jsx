@@ -15,19 +15,26 @@ import { MarkdownArea } from './MarkdownArea.jsx'
 import { ObjectPanel, titleOf } from './ObjectPanel.jsx'
 import { PropsForm } from './PropsForm.jsx'
 import { DesignPanel, TalkPanel } from './DeckSettings.jsx'
+import { AudiencePanel } from './AudiencePanel.jsx'
+import { DrawingsPanel } from './DrawingsPanel.jsx'
+import { SourcesPanel } from './SourcesPanel.jsx'
+import { Choices } from './Choices.jsx'
+import { pictures } from './choicePictures.jsx'
+import { PANELS } from './Rail.jsx'
 import { AiPanel } from './AiPanel.jsx'
 
 // The settings on the right, of one thing at a time: what is selected on the
-// slide, else the slide; or, asked for in the bar above, the talk's design,
-// its details, or the slide's Markdown.
-export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, translation, onAskAi }) {
+// slide, else the slide; or another panel of the row at the right edge
+// (Rail.jsx), or the slide's Markdown.
+export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, translation, onAskAi,
+  command, onSelect, onInsert, onListed, present, home, reloadPreview, onDraw, drawn }) {
   const { deck, manifests, selectedIndex, range } = state
   const slide = deck.slides[selectedIndex]
   const several = view === 'slide' && !picked && range.length > 1
-  const title = view === 'design' ? 'Design of the talk' : view === 'talk' ? 'About this talk' : view === 'markdown' ? 'Slide as Markdown' : view === 'ai' ? 'Ask AI' : picked ? titleOf(picked) : several ? `${range.length} slides` : 'Slide'
+  const title = view === 'markdown' ? 'Slide as Markdown' : view !== 'slide' ? PANELS.find(({ id }) => id === view).panel : picked ? titleOf(picked) : several ? `${range.length} slides` : 'Slide'
   const scroll = useRef(null)
   // The changes an AI proposed are gone through slide by slide, in one list.
-  useEffect(() => { scroll.current.scrollTop = 0 }, [title, view === 'ai' ? null : selectedIndex])
+  useEffect(() => { scroll.current.scrollTop = 0 }, [title, ['slide', 'markdown'].includes(view) ? selectedIndex : null])
   const undecided = view === 'ai' ? ai.open.length : 0
   return <>
     <div class="panel-head">
@@ -39,11 +46,14 @@ export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, w
     <div class="panel-scroll" ref={scroll}>
       {view === 'design' ? <DesignPanel state={state} edit={edit} onEditLayout={onEditLayout} onDesignPage={onDesignPage} onTalk={() => onView('talk')} />
         : view === 'talk' ? <TalkPanel state={state} edit={edit} pickFile={pickFile} />
+        : view === 'sources' ? <SourcesPanel state={state} edit={edit} command={command} onListed={onListed} />
+        : view === 'audience' ? <AudiencePanel state={state} edit={edit} onSelect={onSelect} onInsert={onInsert} present={present} home={home} reloadPreview={reloadPreview} />
+        : view === 'drawings' ? <DrawingsPanel state={state} onDraw={onDraw} onSelect={onSelect} drawn={drawn} reloadPreview={reloadPreview} />
           : view === 'ai' ? <AiPanel ai={ai} state={state} picked={picked} wanted={wanted} translation={translation} />
           : !slide ? <p class="empty">Add a slide to get started.</p>
             : view === 'markdown' ? <SlideMarkdown key={selectedIndex} deck={deck} slide={slide} problems={slideDiagnostics(state.diagnostics, slide)} slideEdit={slideEdit} pickFile={pickFile} takenRooms={takenRooms} />
               : <>
-                {picked && <div class="form"><ObjectPanel picked={picked} write={writePicked} registry={state.registry} pickFile={pickFile} bibliography={deck.deckConfig.bibliography} /></div>}
+                {picked && <div class="form"><ObjectPanel picked={picked} write={writePicked} registry={state.registry} pickFile={pickFile} state={state} edit={edit} onView={onView} /></div>}
                 {/* Kept meanwhile, so that the pictures of the layouts are there at once afterwards. */}
                 <div class="form" hidden={!!picked}>
                   <Diagnostics items={slideDiagnostics(state.diagnostics, slide)} />
@@ -108,16 +118,12 @@ function SlideMeta({ slide, slideEdit }) {
   return <>
     {[...shown, ...others].map(([key, label]) => key === 'number' ? <Field key={key} label={label}><NumberInput aria-label={label} value={meta.number ?? ''} onChange={raw => set('number', raw, true)} /></Field>
       : text(key, label, shown.some(([other]) => other === key) ? null : 'this layout does not show it'))}
-    <Field label="Text size" hint={meta.compact ? 'the heading and the gaps are smaller too' : null}>
-      <select aria-label="Text size" value={meta.compact ?? ''} onChange={event => { const { value } = event.currentTarget; slideEdit((deck, id) => setSlideMeta(deck, id, { compact: value ? Number(value) : undefined })) }}>
-        <option value="">Normal</option>{[...new Set([...COMPACT_SIZES, ...(meta.compact ? [meta.compact] : [])])].sort((a, b) => b - a).map(size => <option key={size} value={size}>Compact, {size} %</option>)}</select>
-    </Field>
+    <Choices label="Text size" columns={4} hint={meta.compact ? 'The heading and the gaps are smaller too.' : null} value={meta.compact ?? 100} options={[100, ...new Set([...COMPACT_SIZES, ...(meta.compact ? [meta.compact] : [])])].sort((a, b) => b - a).map(size => ({ id: size, title: size === 100 ? 'Normal' : `${size} %`, picture: pictures[`size${size}`] ?? pictures.size80 }))}
+      onChange={size => slideEdit((deck, id) => setSlideMeta(deck, id, { compact: size === 100 ? undefined : size }))} />
     <Fold title="While presenting">
       {text('time', 'Time for this slide', 'such as 90s or 2m; a rehearsal measures it', { placeholder: 'shared out evenly' })}
-      <Field label="Zoom into parts" hint="the keys 1 to 9 zoom in on pictures, code or tables">
-        <select aria-label="Zoom into parts" value={normalMode(meta.hotspots) ?? ''} onChange={event => { const { value } = event.currentTarget; slideEdit((deck, id) => setSlideMeta(deck, id, { hotspots: value === '' ? undefined : value === 'off' ? false : value }), { group: 'meta:hotspots' }) }}>
-          <option value="">As in the whole talk</option><option value="auto">Yes</option><option value="marked">Only the parts marked for it</option><option value="off">No</option></select>
-      </Field>
+      <Choices label="Zoom into parts" columns={4} hint="The keys 1 to 9 zoom in on pictures, code or tables." value={normalMode(meta.hotspots) ?? ''} options={[{ id: '', title: 'As the talk', picture: pictures.asTalk }, { id: 'auto', title: 'Every part', picture: pictures.zoomOn }, { id: 'marked', title: 'Marked', picture: pictures.zoomMarked }, { id: 'off', title: 'Off', picture: pictures.zoomOff }]}
+        onChange={value => slideEdit((deck, id) => setSlideMeta(deck, id, { hotspots: value === '' ? undefined : value === 'off' ? false : value }), { group: 'meta:hotspots' })} />
     </Fold>
     <Fold title="Name and link">
       {text('title', 'Name', 'in lists of slides, for one without a heading')}

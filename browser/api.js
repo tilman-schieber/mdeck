@@ -1,8 +1,14 @@
 // Stands in for src/editor/api.js where there is no `mdeck edit` server: the
 // same calls, answered from this browser's own storage.
 import { version } from 'virtual:browser-deck'
-import { store, deck, base, openCache, addFile, loadFiles, putFiles, readAgain, registry, onDeckChange, onFilesChange, keepChanges } from './deck.js'
-import { writeFile } from './deckWrites.js'
+import { store, deck, deckPath, base, openCache, addFile, loadFiles, putFiles, readAgain, expanded, registry, onDeckChange, onFilesChange, keepChanges } from './deck.js'
+import { readResults, writeResults, writeFile } from './deckWrites.js'
+import { drawnInk, forgetInk, savedInk } from './ink.js'
+import { parseSlides } from '../src/core/parseSlides.js'
+import { normalizeResults, withRoom } from '../src/core/results.js'
+import { resultsReport } from '../src/core/resultsReport.js'
+import { emptyInk, inkFileFor, pickInk, serializeInk } from '../src/core/ink.js'
+import { drawnSlides } from '../src/core/drawnSlides.js'
 import { leave } from './leave.js'
 import { files } from './node/fs.js'
 import { dirname } from './node/path.js'
@@ -15,6 +21,7 @@ import { languageOfFile, sharedName } from '../src/core/languages.js'
 import { recordFileFor } from '../src/core/translations.js'
 import { createExtensionStore } from '../src/extensions/store.js'
 export { DeckMenu } from './DeckMenu.jsx'
+export { pollServer, keepServer } from './live.js'
 
 export class ConflictError extends Error {
   constructor({ source, hash }) {
@@ -72,6 +79,38 @@ export const deleteExtension = (kind, id) => kept(() => extensions.remove(kind, 
 export const loadCatalogue = async () => { await withStyles(); return offeredPackages() }
 export const installPackage = (kind, id) => kept(async () => ({ steps: await installForAll(kind, id, { mdeckVersion: version }) }))
 export const removePackage = (kind, id) => kept(() => ({ removed: removeHere(kind, id, target(null, false)) }))
+
+// The works of the talk. What reads them is large and comes when it is asked for.
+const references = async work => { await readAgain(); return work(await import('../src/build/references.js')) }
+export const loadReferences = () => references(({ readReferences }) => readReferences(deckPath))
+export const saveReferences = (file, text, base) => references(async ({ readReferences, writeReferences }) => {
+  if (!globalThis.caches) throw new Error('This browser does not let the page keep files. A private window may be the reason.')
+  await writeReferences(deckPath, { file, text, base })
+  await keepChanges()
+  return readReferences(deckPath)
+})
+
+// The answers and drawings kept with the talk, as src/build/editorPlugin.js gives them.
+const presented = source => parseSlides(expanded(deckPath, source))
+export const loadAnswers = async () => resultsReport(await readResults(), presented((await readAgain()).source))
+export async function dropAnswers(room = null) {
+  await writeResults(room == null ? normalizeResults({}) : withRoom(await readResults(), room, { answers: [] }))
+  return loadAnswers()
+}
+export async function loadDrawings() {
+  const now = await readAgain()
+  const ink = drawnInk(now) ?? savedInk(now)
+  return { slides: drawnSlides(ink, presented(now.source)), ink }
+}
+export async function dropDrawings(slide = null) {
+  const now = await readAgain()
+  const { width = 1920, height = 1080 } = parseSlides(now.source).deckConfig ?? {}
+  const left = slide == null ? emptyInk({ width, height }) : pickInk(drawnInk(now) ?? savedInk(now), id => id !== slide)
+  // The changes made in this browser are in the file with that.
+  forgetInk()
+  await writeFile(inkFileFor(deckPath), serializeInk(left))
+  return loadDrawings()
+}
 
 // The deck in its languages: the open one is the kept deck, the others wait
 // among its files, under the names they have in a folder.

@@ -42,6 +42,7 @@ const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<'
 // last save is put together from its works; an unknown key is marked.
 function fallback(cluster, bib) {
   return cluster.items.map(({ id }) => bib?.singles[id]
+    ?? (bib?.names?.[id] && `(${escape(bib.names[id].split(': ')[0].replace('&amp;', '&'))})`)
     ?? `<span class="citation-key${bib?.ids.includes(id) ? '' : ' citation-key--missing'}" title="${escape(bib ? `@${id} is not in the bibliography` : 'This deck has no bibliography')}">@${escape(id)}${bib?.ids.includes(id) ? '' : '?'}</span>`).join('; ')
 }
 

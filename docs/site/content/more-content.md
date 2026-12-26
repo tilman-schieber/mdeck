@@ -83,6 +83,8 @@ This finding comes from our neighborhood survey.[^survey]
 
 The name inside the brackets connects the sentence to its source. Give each source a different name.
 
+In the editor, **Sources** on the right edge does all of this without Markdown: see [Cite your sources](editing.html#cite-your-sources).
+
 If you keep your sources in Zotero or another reference manager, export them as a `.bib` file next to the deck and cite them by their keys. The slide shows a short citation and lists the full reference at its bottom; a slide with `<bibliography />` lists them all:
 
 ```markdown

@@ -5,7 +5,7 @@
 // Before its first write it copies the file into .mdeck-backups/ beside it.
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs'
-import { resolve, basename, dirname, relative } from 'node:path'
+import { resolve, basename, dirname } from 'node:path'
 import { loadRegistry, serializeRegistry } from '../extensions/discover.js'
 import { PackageError } from '../extensions/packages.js'
 import { installForAll, offeredPackages, removeHere, target } from '../extensions/installed.js'
@@ -17,6 +17,11 @@ import { createExtensionStore } from '../extensions/store.js'
 import { isLanguageCode, languageOfFile, sharedName } from '../core/languages.js'
 import { readRecord, recordFileFor, writeRecord } from '../core/translations.js'
 import { aiMiddleware } from './aiPlugin.js'
+import { readReferences, writeReferences } from './references.js'
+import { parseSlides } from '../core/parseSlides.js'
+import { expandDeck } from './include.js'
+import { drawnSlides } from '../core/drawnSlides.js'
+import { resultsReport } from '../core/resultsReport.js'
 export { createExtensionStore }
 
 const VERSION = createRequire(import.meta.url)('../../package.json').version
@@ -156,7 +161,10 @@ export async function readJson(request) {
   try { return JSON.parse(body.toString('utf8')) } catch { throw Object.assign(new Error('Request body is not valid JSON'), { status: 400 }) }
 }
 
-export function editorMiddleware(deckFile, { registryFor, extensions = createExtensionStore(dirname(deckFile.path), { registryFor }), pictureAdded = async () => {}, languages = createLanguageFiles(deckFile.path), openOther = null }) {
+export function editorMiddleware(deckFile, { registryFor, extensions = createExtensionStore(dirname(deckFile.path), { registryFor }), pictureAdded = async () => {}, languages = createLanguageFiles(deckFile.path), openOther = null, resultsFile = null, inkFile = null }) {
+  // The deck as it is presented, with the slides it includes.
+  const presented = () => { const { source } = deckFile.read(); try { return parseSlides(expandDeck(deckFile.path, { source }).source) } catch { return parseSlides(source) } }
+  const drawings = ink => ({ slides: drawnSlides(ink, presented()), ink })
   return async (request, response, next) => {
     const pathname = new URL(request.url, 'http://localhost').pathname
     if (!isAllowedRequest(request)) return send(response, 403, { error: 'Requests are only accepted from this editor on this computer' })
@@ -225,6 +233,19 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
         if (added) await pictureAdded(file)
         return send(response, 200, { path })
       }
+      // The works of the talk's reference files, and writing a .bib file.
+      if (pathname === '/references' && !deckFile.designOnly) {
+        if (request.method === 'POST') await writeReferences(deckFile.path, await readJson(request))
+        if (['GET', 'POST'].includes(request.method)) return send(response, 200, { files: await readReferences(deckFile.path) })
+      }
+      // The answers and drawings kept beside the deck; ?room= or ?slide= drops
+      // those of one question or slide, without it all of them.
+      const kept = { '/answers': resultsFile, '/drawings': inkFile }[pathname]
+      if (kept) {
+        const { searchParams } = new URL(request.url, 'http://localhost')
+        if (request.method === 'DELETE') kept.drop(searchParams.get(pathname === '/answers' ? 'room' : 'slide'))
+        if (['GET', 'DELETE'].includes(request.method)) return send(response, 200, pathname === '/answers' ? { report: resultsReport(kept.readAgain(), presented()) } : drawings(kept.read().ink))
+      }
       if (['/deck', '/source'].includes(pathname)) { response.setHeader('Allow', pathname === '/deck' ? 'GET' : 'POST'); return send(response, 405, { error: 'Method not allowed' }) }
       return next()
     } catch (error) {
@@ -255,14 +276,14 @@ export function createSampleDeck(abs, source) {
 
 // `source` is given for `mdeck design` without a deck: the editing API then
 // serves it read-only and only extensions are written.
-export function editorPlugin(slidesPath, { source = null, openOther = null } = {}) {
+export function editorPlugin(slidesPath, { source = null, openOther = null, resultsFile = null, inkFile = null } = {}) {
   const abs = resolve(slidesPath)
   const deckFile = source === null ? createDeckFile(abs) : createSampleDeck(abs, source)
   return {
     name: 'vite-plugin-mdeck-editor',
     configureServer(server) {
       server.middlewares.use('/__mdeck/ai', aiMiddleware(abs, { designOnly: source !== null, partAdded: file => watched(server.watcher, file) }))
-      server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs), pictureAdded: file => watched(server.watcher, file), openOther }))
+      server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs), pictureAdded: file => watched(server.watcher, file), openOther, resultsFile, inkFile }))
       if (source !== null) return
       server.watcher.add(abs)
       // A .mdeck file that cannot take the changes, or a copy that takes them instead.

@@ -148,6 +148,8 @@ try {
   const tools = `${inFrame}.querySelector('.mdeck-canvas-tools').shadowRoot`
   const tool = title => `[...${tools}.querySelectorAll('.bar button, .bar select')].find(b => b.title.startsWith(${JSON.stringify(title)}))`
   const button = words => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(words)} && b.offsetParent)`
+  // Something to put on the slide, from the menus with a drawing for each.
+  const tile = words => `[...document.querySelectorAll('.is-tile')].find(b => b.querySelector('.menu-label').textContent === ${JSON.stringify(words)})`
   // The middle of an element, or a place by its left edge, in the window.
   const place = async (element, at = 0.5) => {
     await shows(element)
@@ -293,7 +295,7 @@ try {
 
   // Something new from the bar above opens its form.
   await click("document.querySelector('.insert-tools [title=\"More to add\"]')")
-  await click(button('Box'))
+  await click(tile('Box'))
   await shows("document.querySelector('.object-panel[aria-label=Box] [aria-label=Title]')") // not the chart's form, which has a title too
   await fill('Title', 'Mind')
   await file(':::note Mind\nText\n:::')
@@ -302,9 +304,9 @@ try {
 
   // Every kind of question is under Poll.
   await click("document.querySelector('.insert-tools [title^=\"Ask the audience\"]')")
-  await shows("[...document.querySelectorAll('.menu [role=menuitem]')].map(e => e.textContent).join() === 'Multiple choice,Scale,Number,Word cloud,Open question,Tap on a picture,Code to join'")
+  await shows("[...document.querySelectorAll('.menu .is-tile .menu-label')].map(e => e.textContent).join() === 'Multiple choice,Scale,Number,Word cloud,Open question,Tap on a picture,Code to join'")
   await picture('poll-menu.png')
-  await click(button('Scale'))
+  await click(tile('Scale'))
   await file('<scale ')
   await shows("document.querySelector('.object-panel[aria-label=\"Scale question\"]')")
   await click(tool('Remove'))
@@ -427,6 +429,45 @@ try {
 
   // What was not touched is as it was.
   assert.ok(source().startsWith('---\ntheme: neue\n---\n\n---\n:::meta\nlayout: title\n:::\n# The garden in spring\n\n---\n'))
+  // A work pasted among the sources is cited where the text is open; a click on
+  // the citation then changes how it reads.
+  const rail = words => `[...document.querySelectorAll('.rail button')].find(b => b.textContent === ${JSON.stringify(words)})`
+  const write = (label, value) => page.evaluate(`(() => { const e = document.querySelector('.editor-panel [aria-label=${JSON.stringify(label)}]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await goTo(3)
+  await click(text('Come and dig with us soon!'))
+  await page.press('End')
+  await click(rail('Sources'))
+  await click("[...document.querySelectorAll('.way')].find(b => b.textContent.startsWith('Paste'))")
+  await shows("document.querySelector('.editor-panel [aria-label^=\"A DOI\"]')")
+  await write('A DOI, or BibTeX', '@book{lee2024, author = {Lee, Ann}, title = {On beans}, year = {2024}}')
+  await click("document.querySelector('.work-form .is-primary')")
+  await file('bibliography: ./references.bib')
+  assert.match(readFileSync(resolve(folder, 'references.bib'), 'utf8'), /On beans/)
+  await click("document.querySelector('[aria-label=\"Cite Lee 2024\"]')")
+  await file('[@lee2024]')
+  await page.press('Escape')
+  await shows(`${slide}.querySelector('cite.citation').textContent === '(Lee, 2024)'`)
+  await click(`${slide}.querySelector('cite.citation')`)
+  await click("[...document.querySelectorAll('.object-panel[aria-label=Citation] .choice')].find(b => b.textContent.includes('In the sentence'))")
+  await file(/ @lee2024\b/)
+  await shows(`${slide}.querySelector('cite.citation').textContent === 'Lee (2024)'`)
+  await picture('sources.png')
+
+  // Code to try out on the slide, from its picture.
+  await click("document.querySelector('.insert-tools [title=\"More to add\"]')")
+  await click(tile('Code to run'))
+  await file('```python live editable')
+  await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'To read')")
+  await until('The code is only to read', () => !source().includes('live editable'))
+
+  // Drawing: the slide opens with the pen in hand, and is listed afterwards.
+  await click(rail('Draw'))
+  await click(button('Draw on this slide'))
+  await shows("document.querySelector('.drawing-layer iframe').contentDocument.querySelector('deck-stage').inking")
+  await page.drag([[500, 400], [560, 430], [620, 400]])
+  await click(button('Done'))
+  await shows("document.querySelector('.drawn')?.textContent.includes('1 stroke')")
+  await picture('drawings.png')
   console.log(`Editing on the slide works in ${browser.name}.`)
 } finally {
   await browser.close()

@@ -9,7 +9,10 @@ import { Preview } from './Preview.jsx'
 import { SidePanel } from './SidePanel.jsx'
 import { hasPanel } from './ObjectPanel.jsx'
 import { NotesBar } from './NotesBar.jsx'
-import { TopBar, newMarkdown } from './TopBar.jsx'
+import { TopBar } from './TopBar.jsx'
+import { inlineThing, newMarkdown } from './insertItems.jsx'
+import { Rail } from './Rail.jsx'
+import { DrawingLayer } from './DrawingsPanel.jsx'
 import { OutlineForm } from './OutlineForm.jsx'
 import { IncludeDialog } from './IncludeForm.jsx'
 import { LayoutPicker } from './LayoutPicker.jsx'
@@ -19,7 +22,7 @@ import { areaStarter } from '../../layouts/areas.js'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { placePictures, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
-import { savePictureFile, DeckMenu } from '../api.js'
+import { savePictureFile, loadDrawings, DeckMenu } from '../api.js'
 import { presentHere } from '../present.js'
 import { Resizer } from './Resizer.jsx'
 import { usePanel } from '../usePanel.js'
@@ -33,6 +36,7 @@ import { useFullSlides } from '../useFullSlides.js'
 import { splitSlide, splitTexts } from '../splitSlide.js'
 import { compactSlides } from '../../core/compact.js'
 import { roomsIn } from '../../live/roomTag.js'
+import { freeSlideId } from '../../core/slideId.js'
 import { designUrl, launchPageUrl } from '../designLink.js'
 
 const GUIDES = 'https://mdeck.tilmans.ch/docs/'
@@ -61,7 +65,7 @@ function takeImported() {
 export function App() {
   // Layouts the layout page has just saved: the preview shows them already.
   const shownLayouts = useRef([])
-  const { state, stateRef, dispatch, edit, resolve, loadError, reload, retry, flush, previewKey } = useDeckDocument({ isLive: file => shownLayouts.current.some(id => String(file).replace(/\\/g, '/').includes(`/${id}/`)) })
+  const { state, stateRef, dispatch, edit, resolve, loadError, reload, retry, flush, previewKey, reloadPreview } = useDeckDocument({ isLive: file => shownLayouts.current.some(id => String(file).replace(/\\/g, '/').includes(`/${id}/`)) })
   // The layout page: { open: the layout to change, or null for a new one }.
   const [studio, setStudioState] = useState(null)
   const studioRef = useRef(null)
@@ -73,6 +77,9 @@ export function App() {
   // The page for themes and palettes, over the editor: its address.
   const [design, setDesign] = useState(null)
   const panel = usePanel()
+  // The slide someone draws on, and how often they did.
+  const [drawingOn, setDrawingOn] = useState(null)
+  const [inked, setInked] = useState(0)
   // What the browser editor has besides (its DeckMenu): decks, download, files, share, talk, polls.
   const more = useRef({})
   const [home] = useState(launchPageUrl)
@@ -98,7 +105,9 @@ export function App() {
   const [picked, setPickedState] = useState(null)
   const pickedRef = useRef(null)
   const setPicked = next => { pickedRef.current = next; setPickedState(next) }
-  const onCanvas = ({ canvasEdit, canvasKey, canvasPicture, canvasSelection }) => {
+  const [parts, setParts] = useState([])
+  const onCanvas = ({ canvasEdit, canvasKey, canvasPicture, canvasSelection, canvasParts }) => {
+    if (canvasParts) setParts(canvasParts)
     if (canvasEdit) edit(d => applyCanvasEdit(d, canvasEdit), { group: canvasEdit.group ?? undefined, canvasRev: canvasEdit.rev })
     if (canvasKey) actions[canvasKey]?.()
     if (canvasPicture?.files) addPictures(canvasPicture.files, canvasPicture.place)
@@ -126,8 +135,12 @@ export function App() {
   const pickFile = async file => (await savePictureFile(file)).path
 
   const insert = what => {
+    // Which work is chosen among the talk's sources.
+    if (what === 'citation') return panel.show('sources')
+    if (inlineThing(what)) return canvas.current?.({ ask: inlineThing(what) })
     // The settings of the new thing are what comes next.
     panel.expect()
+    if (what.part) return canvas.current?.({ markdown: `<${what.part} />` })
     canvas.current?.(['heading', 'text', 'list'].includes(what) ? { insert: what } : { markdown: newMarkdown(what, takenRooms()) })
   }
   const takenRooms = () => roomsIn(stateRef.current.deck.source).map(({ room }) => room)
@@ -147,6 +160,10 @@ export function App() {
     remove: () => change(removeSlides),
     duplicate: () => change(duplicateSlides),
     markdown: () => panel.toggle('markdown'),
+    // What the slide's own tools leave to a panel.
+    sources: () => panel.show('sources'),
+    talk: () => panel.show('talk'),
+    settings: () => panel.show('slide'),
     // All in one change, so one undo takes them away again.
     insertSlides: text => { const at = after(); edit(d => insertSlides(d, at, text)) },
     pick: layout => { const at = after(); edit(d => insertSlide(d, at, layout.areas ? areaStarter(layout, { empty: true }) : layout.starter)); setPicker(false) },
@@ -233,6 +250,16 @@ export function App() {
   // audience window and the phones are; this server's own has neither.
   const talkUrl = query => home ? new URL(`?${query}`, home).href : `./?${query}`
   const present = async from => { await flush(); presentHere(from?.id) }
+  // Drawing on a slide, which then needs a name of its own: its place may
+  // change. One with drawings under its number keeps that.
+  const draw = async index => {
+    const { slides: before } = await loadDrawings().catch(() => ({ slides: [] }))
+    if (!before.some(({ id }) => id === deck.slides[index]?.id)) edit(d => { const target = d.slides[index]; return target && target.authoredMeta.id == null && !target.include ? setSlideMeta(d, target.id, { id: freeSlideId(d, index) }) : d.source })
+    await new Promise(done => setTimeout(done))
+    await flush()
+    select(index)
+    setDrawingOn(index)
+  }
   const openDesign = async target => { await flush(); setDesign(`${designUrl(target)}`) }
   const web = !!DeckMenu
   const open = name => () => more.current[name]?.()
@@ -242,7 +269,6 @@ export function App() {
     web && { icon: 'folder', label: 'Files…', run: open('files') },
     home && { icon: 'home', label: 'Launch page', href: home, target: '_self' },
     '-',
-    { icon: 'settings', label: 'About this talk…', hint: 'title, author, logo, references', run: () => panel.show('talk') },
     { icon: 'code', label: panel.view === 'markdown' && panel.open ? 'Hide the slide’s Markdown' : 'Show the slide as Markdown', keys: '⌘/', run: actions.markdown },
     '-',
     { icon: 'menu', label: 'Keyboard shortcuts', run: () => setShortcuts(true) },
@@ -254,22 +280,20 @@ export function App() {
     { icon: 'presenter', label: 'Presenter view', hint: 'your notes, the next slide and the time', href: talkUrl('view=presenter') },
     { icon: 'rehearse', label: 'Rehearse', hint: 'measures the time for each slide', href: talkUrl('view=presenter&rehearse=1') },
     { icon: 'reader', label: 'As readers see it', href: talkUrl('view=reader') },
-    web && '-',
-    web && { icon: 'phone', label: 'Phones and polls…', run: open('polls') },
-    web && { icon: 'check', label: 'Check, answers and drawings…', run: open('talk') },
+    '-',
+    { icon: 'phone', label: 'Set up polls…', hint: 'so that people can answer on their phones', run: () => panel.show('audience') },
+    web && { icon: 'check', label: 'Check the talk…', run: open('talk') },
   ]
   const tooFull = slide && !slide.include ? full[selectedIndex] : null
-  const parts = tooFull ? splitTexts(deck, selectedIndex, tooFull.fill)?.length ?? 0 : 0
+  const spread = tooFull ? splitTexts(deck, selectedIndex, tooFull.fill)?.length ?? 0 : 0
   const shown = hasPanel(picked) && picked.slide === selectedIndex ? picked : null
 
   if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} onAsk={() => { setStudio(null); askAi('layout') }} />
   return <div class="editor">
-    <TopBar state={state} view={panel.view} panelOpen={panel.open} menu={menu} presentMenu={presentMenu}
+    <TopBar state={state} parts={parts} onPolls={() => panel.show('audience')} menu={menu} presentMenu={presentMenu} present={() => present(slide)}
       languages={languages.ready && <LanguageMenu languages={languages} go={(lang, query) => leaveFor(() => languages.open(lang, query))} update={updateFrom} onAdd={() => leaveFor(() => setAdding(true))} />}
-      present={() => present(slide)}
       onUndo={actions.undo} onRedo={actions.redo} onRetry={retry} onInsert={insert} onShare={web ? open('share') : null}
-      onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }}
-      onDesign={() => panel.toggle('design')} onAi={() => { if (panel.view !== 'ai' && !ai.run && !ai.open.length) setTranslating(null); panel.toggle('ai') }} aiOpen={ai.open.length} onPanel={panel.flip} />
+      onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }} />
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
     {state.notice && <div class="banner" role="alert"><span>{state.notice}</span></div>}
     {(languageError ?? languages.error) && <div class="banner" role="alert"><span>The languages of the talk: {languageError ?? languages.error}</span><span class="spacer" /><button class="btn is-small" onClick={() => { setLanguageError(null); languages.refresh() }}>Close</button></div>}
@@ -284,15 +308,19 @@ export function App() {
             <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
           </ProposalStage>}
           <PictureDrop onFiles={addPictures} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
-        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={parts} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
+        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={spread} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />
       {panel.open && <aside class="editor-panel" aria-label="Settings">
         <Resizer onResize={panel.resize} min={260} />
         <SidePanel state={state} view={panel.view} picked={shown} edit={edit} slideEdit={slideEdit} addPictures={addPictures} writePicked={writePicked} pickFile={pickFile} takenRooms={takenRooms}
-          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} translation={translation} onAskAi={askAi} />
+          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} translation={translation} onAskAi={askAi}
+          command={value => canvas.current?.(value)} onSelect={select} onInsert={insert} present={present} home={home} reloadPreview={reloadPreview} onDraw={draw} drawn={inked}
+          onListed={() => edit(d => insertSlide(d, d.slides.length, '# References\n\n<bibliography />'))} />
       </aside>}
+      <Rail view={panel.view} open={panel.open} onPress={id => { if (id === 'ai' && panel.view !== 'ai' && !ai.run && !ai.open.length) setTranslating(null); panel.press(id) }} counts={{ ai: ai.open.length ? { count: ai.open.length, text: `${ai.open.length} changes to decide on` } : null }} />
     </div>
+    {drawingOn !== null && <DrawingLayer deck={deck} start={drawingOn} onClose={() => { setDrawingOn(null); setInked(count => count + 1); reloadPreview() }} />}
     {DeckMenu && <DeckMenu flush={flush} commands={more} />}
     {design && <iframe class="design-layer" title="Themes and palettes" src={design} />}
     {adding && <AddLanguage languages={languages} onClose={() => setAdding(false)} />}

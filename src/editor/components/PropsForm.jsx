@@ -6,6 +6,8 @@ import { fieldKind, parseFieldValue, formatFieldValue } from '../schema.js'
 import { sharesOf } from '../../core/sizes.js'
 import { isPictureProp, propSource, setSlideProp } from '../model.js'
 import { Field, TextArea } from './Field.jsx'
+import { Check, Choices } from './Choices.jsx'
+import { pictures } from './choicePictures.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
 
 function PropControl({ name, schema, value, authored, onChange, onPictures, picture }) {
@@ -19,8 +21,9 @@ function PropControl({ name, schema, value, authored, onChange, onPictures, pict
   const errors = value === undefined ? [] : propertyErrors(value, schema, name)
   const shown = error ?? errors[0]?.replace(`${name} `, '') ?? null
   let control
-  if (kind === 'select') control = <select value={value ?? ''} onChange={e => commit(e.currentTarget.value)}>{schema.enum.map(option => <option key={option} value={option}>{name === 'fit' ? FITS[option] ?? option : String(option)}</option>)}</select>
-  else if (kind === 'checkbox') control = <label class="row" style={{ textTransform: 'none', letterSpacing: 0, color: '#e0e0e0', fontSize: '13px' }}><input type="checkbox" checked={Boolean(value)} onChange={e => commit(e.currentTarget.checked)} style={{ flex: '0 0 auto' }} /> <span>{value ? 'on' : 'off'}</span></label>
+  if (kind === 'select' && name === 'fit' && schema.enum.every(option => FITS[option])) return <Choices label={TITLES.fit} columns={2} value={value} options={schema.enum.map(option => ({ id: option, title: FITS[option][0], picture: FITS[option][1] }))} onChange={option => onChange(option === schema.default ? undefined : option)} />
+  if (kind === 'select') control = <select value={value ?? ''} onChange={e => commit(e.currentTarget.value)}>{schema.enum.map(option => <option key={option} value={option}>{String(option)}</option>)}</select>
+  else if (kind === 'checkbox') control = <Check label={value ? 'On' : 'Off'} checked={Boolean(value)} onChange={commit} />
   else if (kind === 'number') control = <input type="number" value={value ?? ''} min={schema.minimum} max={schema.maximum} step={schema.type === 'integer' ? 1 : 'any'} onInput={e => commit(e.currentTarget.value)} />
   else if (isShares(schema)) control = <Shares value={value} onChange={onChange} />
   else if (kind === 'yaml') control = <TextArea rows={2} value={formatFieldValue(kind, value)} onInput={commit} />
@@ -71,7 +74,7 @@ function FocalPoint({ picture, value, onChange }) {
 
 const TITLES = { image: 'Picture', alt: 'Description of the picture', fit: 'Size of the picture', position: 'Part in view', overlay: 'Darker behind the text', ratio: 'Widths' }
 const HINTS = { image: '', alt: 'For people who cannot see it.', fit: '', position: 'Press on the part that must stay in view.', overlay: '', ratio: '' }
-const FITS = { cover: 'fills its place', contain: 'shown whole' }
+const FITS = { cover: ['Fills its place', pictures.fitCover], contain: ['Shown whole', pictures.fitContain] }
 
 export function PropsForm({ slide, manifest, slideEdit, addPictures }) {
   const properties = manifest?.properties ?? {}

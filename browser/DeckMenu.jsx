@@ -10,7 +10,6 @@ import { drawnInk } from './ink.js'
 import { leave } from './leave.js'
 import { FilesMenu } from './FilesMenu.jsx'
 import { NewPicture, PowerPointPicture, FilePicture, FolderPicture } from './StartPictures.jsx'
-import { PollsMenu } from './PollsMenu.jsx'
 import { ShareMenu } from './ShareMenu.jsx'
 import { TalkMenu } from './TalkMenu.jsx'
 import { forgetTalk } from './live.js'
@@ -203,7 +202,6 @@ export function DeckMenu({ flush, commands }) {
     <FilesMenu flush={flush} commands={commands} />
     <ShareMenu flush={flush} commands={commands} />
     <TalkMenu flush={flush} commands={commands} />
-    <PollsMenu flush={flush} commands={commands} />
     {/* No `accept`: phones and tablets do not know .mdeck and would grey it out. */}
     <input ref={zip} class="deck-file" type="file" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />

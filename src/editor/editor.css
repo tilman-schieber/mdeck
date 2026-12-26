@@ -25,6 +25,7 @@ a { color: #8ab4f8; }
 @media (max-width: 1330px) { .bar-part .btn.is-quiet > span { display: none; } .bar-part .btn.is-quiet { padding: 6px; } }
 @media (max-width: 900px) { .bar-part .editor-status:not(.is-error, .is-conflict) { display: none; } }
 @media (max-width: 700px) { .bar-part h1 { display: none; } }
+@media (max-width: 560px) { .bar-part:first-child > :is([aria-label="Undo"], [aria-label="Redo"]) { display: none; } .insert-tools { overflow-x: auto; scrollbar-width: none; } }
 .editor-topbar h1 { font-size: 14px; font-weight: 600; margin: 0; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .editor-topbar .spacer { flex: 1; }
 .editor-topbar .tabs button { padding: 10px 12px; }
@@ -32,10 +33,8 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea, f
 .editor-status { color: #a8a8a8; font-size: 12px; }
 .editor-status.is-error, .editor-status.is-conflict { color: #f28b82; }
 .editor-status.is-saving, .editor-status.is-unsaved { color: #e3c36d; }
-.editor-main { display: grid; grid-template-columns: 188px minmax(0, 1fr) var(--panel-width, 288px); min-height: 0; position: relative; }
-.editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 188px minmax(0, 1fr); }
+.editor-main { display: grid; min-height: 0; position: relative; }
 .editor-main.is-narrow > .editor-panel { position: absolute; z-index: 20; top: 0; right: 0; bottom: 0; width: min(var(--panel-width, 288px), 92vw); background: #111; border-left: 1px solid #333; box-shadow: -12px 0 40px rgb(0 0 0 / 0.5); }
-@media (max-width: 1060px) { .editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 150px minmax(0, 1fr); } }
 /* What is set on the right: its name above, and only the settings scroll. */
 .editor-panel:has(> .panel-head) { display: flex; flex-direction: column; overflow: hidden; }
 .editor-panel > .panel-head { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px 0 14px; box-sizing: border-box; }
@@ -408,3 +407,124 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
 .editor-main.is-narrow.is-reviewing { grid-template-columns: minmax(0, 1fr) min(var(--panel-width, 288px), 45vw); }
 .editor-main.is-narrow.is-reviewing > .slide-list { display: none; }
 .editor-main.is-narrow.is-reviewing > .editor-panel { position: relative; z-index: auto; width: auto; box-shadow: none; }
+/* The row of panels at the right edge (Rail.jsx). */
+.editor-main { grid-template-columns: 188px minmax(0, 1fr) var(--panel-width, 288px) 68px; }
+.editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 188px minmax(0, 1fr) 68px; }
+.editor-main.is-narrow > .editor-panel { right: 68px; width: min(var(--panel-width, 288px), calc(92vw - 68px)); }
+.rail { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-left: 1px solid #222; background: #161616; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.rail button { position: relative; flex: none; appearance: none; display: grid; justify-items: center; gap: 3px; padding: 7px 0 6px; border: 0; border-radius: 8px; background: none; color: #b8b8b8; font-size: 11px; line-height: 1.2; cursor: pointer; }
+.rail button:hover { background: #242424; color: #fff; }
+.rail button[aria-pressed="true"] { background: #27436a; color: #fff; }
+.rail button:focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
+.rail .ai-count { position: absolute; top: 3px; right: 9px; }
+@media (max-width: 1060px) { .editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 150px minmax(0, 1fr) 68px; } }
+@media (max-width: 700px) {
+  .editor-main.is-closed, .editor-main.is-narrow { grid-template-columns: 110px minmax(0, 1fr) 44px; }
+  .editor-main.is-narrow > .editor-panel { right: 44px; width: min(var(--panel-width, 288px), calc(100vw - 52px)); }
+  .rail button > span { display: none; }
+  .rail button { padding: 10px 0; }
+}
+/* One of a few things, each with a drawing (Choices.jsx). */
+.choices { display: grid; grid-template-columns: repeat(var(--choice-columns, 3), minmax(0, 1fr)); gap: 6px; }
+.choice, .is-tile { appearance: none; display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 0; border: 1px solid #333; border-radius: 7px; background: #1e1e1e; color: #d6d6d6; font: inherit; font-size: 11.5px; line-height: 1.25; text-align: center; cursor: pointer; overflow: hidden; }
+.choice:hover, .is-tile:hover { border-color: #14b8a6; color: #fff; }
+.choice[aria-checked="true"] { border-color: #60a5fa; box-shadow: 0 0 0 1px #60a5fa; background: #1d2b3c; color: #fff; }
+.choice:focus-visible, .is-tile:focus-visible, .chip:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.choice-picture { display: block; width: 100%; height: auto; background: #12302e; }
+.choice-text { display: grid; place-items: center; min-height: 34px; padding: 4px 6px; background: #12302e; color: #e6fffb; font-size: 12.5px; overflow-wrap: anywhere; }
+.choice-name { padding: 5px 3px 6px; overflow-wrap: anywhere; hyphens: auto; }
+.choice.is-word .choice-name { padding: 6px 3px; }
+/* On or off, as a switch. */
+.insert-check input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 30px; height: 18px; margin: 0; border-radius: 9px; background: #4a4a4a; cursor: pointer; transition: background 0.12s; }
+.insert-check input[type="checkbox"]::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 0.12s; }
+.insert-check input[type="checkbox"]:checked { background: #0d9488; }
+.insert-check input[type="checkbox"]:checked::after { transform: translateX(12px); }
+.insert-check input[type="checkbox"]:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+label.insert-check { display: flex; align-items: center; gap: 9px; color: #e0e0e0; cursor: pointer; }
+/* What can be put on a slide, as drawings. */
+.menu.is-tiles { width: min(740px, calc(100vw - 12px)); padding: 8px 10px 12px; }
+.menu.is-tiles p { margin: 10px 2px 6px; color: #b8b8b8; }
+.is-tile .choice-picture { height: 50px; }
+.menu-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; }
+.menu.is-tiles .is-tile { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: 1px solid #333; border-radius: 7px; text-align: center; }
+.menu.is-tiles .is-tile:is(:hover, :focus):not(:disabled) { background: #12302e; border-color: #2dd4bf; }
+.is-tile .menu-label { padding: 5px 4px 6px; white-space: normal; }
+.guide .menu-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 6px; }
+.menu.is-tiles .menu-tiles > [role=menuitem]:not(.is-tile) { grid-column: 1 / -1; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { appearance: none; padding: 4px 9px; border: 1px solid #3a3a3a; border-radius: 14px; background: #1e1e1e; color: #dcdcdc; font: inherit; font-size: 12.5px; cursor: pointer; }
+.chip:hover:not(:disabled) { border-color: #14b8a6; }
+.chip[aria-pressed="true"] { border-color: #3d6094; background: #27436a; color: #fff; }
+.chip:disabled { opacity: 0.4; cursor: default; }
+.segmented.is-wide { display: flex; }
+.segmented.is-wide button { flex: 1; padding-inline: 4px; }
+.panel-title { margin: 0; font-size: 13px; font-weight: 600; color: #f0f0f0; }
+.panel-scroll section > .panel-title { padding-top: 14px; border-top: 1px solid #262626; }
+.panel-scroll .form > section:first-child > .panel-title { padding-top: 0; border-top: 0; }
+.form > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.panel-scroll kbd { padding: 0 5px; border: 1px solid #4a4a4a; border-radius: 4px; background: #222; color: #e6e6e6; font: inherit; font-size: 11.5px; }
+input[type="search"] { width: 100%; box-sizing: border-box; background: #1b1b1b; color: #f2f2f2; border: 1px solid #3a3a3a; border-radius: 5px; padding: 6px 8px; }
+.words { display: grid; gap: 4px; }
+/* The works of the talk (SourcesPanel.jsx). */
+.ways { display: grid; gap: 7px; }
+.btn.way { justify-content: flex-start; gap: 11px; padding: 10px 12px; border-radius: 8px; border-color: #333; background: #1e1e1e; text-align: start; }
+.btn.way:hover, .btn.way[aria-expanded="true"] { border-color: #14b8a6; }
+.way .icon { flex: none; color: #5eead4; }
+.way strong { display: block; font-weight: 600; }
+.way small { color: #a8a8a8; font-size: 12px; }
+.ways.is-small .way { padding: 6px 10px; }
+.ways.is-small small { display: none; }
+.work-form { padding: 10px; border: 1px solid #2f4a47; border-radius: 8px; background: #15191a; gap: 10px; }
+.work-form > .row { display: flex; align-items: center; gap: 6px; }
+.work-form .spacer { flex: 1; }
+.works { display: grid; gap: 6px; min-width: 0; }
+.works ul, .kept-files, .asked, .result-bars, .result-words { list-style: none; margin: 0; padding: 0; }
+.works ul { display: grid; gap: 2px; max-height: 44vh; overflow: auto; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
+.works li { padding: 6px; border-radius: 6px; }
+.works li:hover { background: #1b1b1b; }
+.works li.is-chosen { background: #1d2b3c; }
+.works li > small { display: block; }
+.work-row, .kept-files li { display: flex; align-items: center; gap: 4px; }
+.work-row > .btn { flex: none; }
+.work-about { flex: 1; min-width: 0; line-height: 1.35; text-align: start; }
+.work-about strong { display: block; font-weight: 600; color: #eee; }
+.work-about span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #a8a8a8; font-size: 12px; }
+.work-pick { appearance: none; flex: 1; min-width: 0; display: flex; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cited-work { margin: 0; color: #b8b8b8; }
+.cited-work strong { color: #eee; }
+.kept-files span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Setting up polls, step by step, and what was answered (AudiencePanel.jsx). */
+.guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.guide > li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; }
+.guide > li > div { display: grid; justify-items: start; gap: 7px; min-width: 0; }
+.guide > li > div > :is(.menu-tiles, .server-form, .asked) { justify-self: stretch; }
+.guide h4, .result h4, .drawn h4 { margin: 0; font-size: 13px; font-weight: 600; color: #eee; overflow-wrap: anywhere; }
+.step-number { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid #14b8a6; border-radius: 50%; box-sizing: border-box; color: #99f6e4; font-size: 12px; font-weight: 600; }
+.is-done > .step-number { background: #0d9488; color: #fff; }
+.asked { display: grid; gap: 3px; font-size: 12.5px; color: #c8c8c8; }
+.server-form { display: grid; gap: 8px; }
+.server-form label { display: grid; gap: 4px; }
+.server-form .polls-actions { margin-top: 0; }
+.result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.result p, .drawn p { margin: 0; font-size: 12px; }
+.result .text-link, .drawn .text-link { color: #8ab4f8; }
+.result-bars { display: grid; gap: 4px; }
+.result-bars li { position: relative; display: flex; gap: 8px; padding: 3px 7px; border-radius: 4px; background: #1b1b1b; overflow: hidden; }
+.result-bars li::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: #0f5c55; }
+.result-bars li > * { position: relative; }
+.result-bars span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.result-words { display: grid; gap: 4px; }
+.result-words li { padding: 5px 8px; border-radius: 6px; background: #1b1b1b; overflow-wrap: anywhere; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.result + .result-actions { padding-top: 4px; }
+/* Drawings: those there are, and the slide to draw on. */
+.drawn { grid-template-columns: 96px minmax(0, 1fr) !important; gap: 2px 10px !important; align-items: start; }
+.drawn > :is(h4, p, .btn, .drop) { grid-column: 2; justify-self: start; }
+.drawn-picture { grid-row: span 3; padding: 0; border: 1px solid #333; border-radius: 5px; background: #f4f1e8; cursor: pointer; overflow: hidden; line-height: 0; }
+.drawn-picture svg { width: 100%; height: auto; }
+.drawn-picture:hover:not(:disabled) { border-color: #2dd4bf; }
+.drawing-layer { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: #000; }
+.drawing-layer iframe { flex: 1; min-height: 0; width: 100%; border: 0; }
+.drawing-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; background: #161616; border-bottom: 1px solid #222; }
+.drawing-bar .spacer { flex: 1; }
+.drawing-bar > span:not(.spacer) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

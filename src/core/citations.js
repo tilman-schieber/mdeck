@@ -7,7 +7,8 @@ import { sourceLines, fenceState } from './source.js'
 // A narrative `@key` counts only when `isKey` knows it, so e-mail addresses and
 // handles stay text. Fenced and inline code are left alone.
 
-const KEY = String.raw`[\w][\w:.#$%&+?<>~/-]*`
+// A tag right after a key is not part of it.
+const KEY = String.raw`[\w](?:[\w:.#$%&+?>~/-]|<(?!/?[a-z]))*`
 // Not a link (`](`, `][ref]`); a footnote may follow (`[@a][^1]`).
 const NOT_LINK = String.raw`(?!\(|\[(?!\^))`
 const BRACKETED = new RegExp(String.raw`\[([^\[\]\n]*?-?@[\w][^\[\]\n]*?)\]${NOT_LINK}`, 'g')

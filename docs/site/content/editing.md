@@ -8,9 +8,21 @@ In the visual editor you click and type, and never see Markdown. There are two w
 This is what you see:
 
 - **The slide** takes most of the window and looks as your audience will see it. Click a text and type; click anything else to change it. Your **notes** are below it.
-- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a question for your audience under **Poll**, and everything else under **More**. On the right are **Design**, for how the talk looks, **Ask AI**, and **Present**. The menu on the left has **About this talk**, the keyboard shortcuts and these guides.
+- **At the top** are the things to put on the slide: text, a picture, a chart, a table, a question for your audience under **Poll**, and everything else under **More**, each with a small drawing of what you get. **Present** is on the right. The menu on the left has the keyboard shortcuts and these guides.
 - **Your slides** are on the left, each as a picture.
-- **Settings** open on the right for whatever you work on: the slide and its layout, or the thing you selected on it. Close them to see the slide larger; the button beside **Design** brings them back.
+- **On the right edge** is a row of buttons, one for each part of the work:
+
+| Button | What is there |
+|---|---|
+| **Slide** | The layout and settings of the slide, or of the thing you selected on it |
+| **Design** | How the whole talk looks: theme, colors, layouts |
+| **Talk** | Title, author, date and logo and where they stand, slide shape, length, language, mdeck's own words |
+| **Sources** | The works you cite, and citing them |
+| **Audience** | Setting up polls step by step, the answers so far, reactions, what readers can do |
+| **Draw** | Drawings on the slides |
+| **Ask AI** | Changes and new slides from an AI |
+
+Press a button again to close what it opened and see the slide larger.
 
 In a narrow window the settings lie over the slide, and you open them when you need them.
 
@@ -108,15 +120,15 @@ Each language is a file beside the others, `talk.de.md` beside `talk.md`. Which 
 
 Click a text and type. **Enter** starts the next point or paragraph, **Tab** puts a point below the one above it, and **Backspace** at the start of a text joins it to the one before. What you type shows as you typed it; if you know Markdown, `**bold**`, or `- ` at the start of a line, still works.
 
-The bar above the text changes what it is (a heading, text, bullets, numbers) and makes words **bold**, *emphasized*, code or a link. **Add…** puts a formula, a footnote, a citation or a new line into the text; click a formula or a citation in it to change it.
+The bar above the text changes what it is (a heading, text, bullets, numbers) and makes words **bold**, *emphasized*, code or a link. The three buttons after it put a formula, a citation or a footnote into the text; click one in the text to change it.
 
 Code is typed on the slide too: click into it. **Enter** keeps the indentation, **Tab** and **⇧Tab** move lines in and out, and the settings on the right have the language and the buttons to copy or run it.
 
-The author, date and organization in the header and footer are written the same way. They belong to the whole talk, so a change shows on every slide that has them, and the bar above says where that is: on the title slide, on every slide, or nowhere. A click on an empty footer or header offers what can stand there.
+The author, date and organization in the header and footer are written the same way. They belong to the whole talk, so a change shows on every slide that has them. **Where it is shown** in the bar above opens the choice: on the title slide, on every slide, or nowhere. A click on an empty footer or header offers what can stand there.
 
 A click on something else selects it, and Escape selects what is around it. The same bar then moves it up or down, copies it or removes it. Drag the handle on its left to put it anywhere else on the slide, also into the other column. The double arrow, **One by one**, makes points appear step by step while you present; what appears later is paler here.
 
-New things come from the bar at the top and go below what you selected. **More** has headings, lists, columns, boxes such as tips and warnings, quotes, code, formulas, videos, QR codes and references. **Poll** has everything you can ask your audience: multiple choice, scales, numbers, word clouds, open questions and a tap on a picture, and the code to join. [Ask your audience](audience.html) explains how people answer on their phones.
+New things come from the bar at the top and go below what you selected. **More** has headings, lists, columns, boxes such as tips and warnings, quotes, charts and key figures, code to read or to run, formulas, theorems, citations, footnotes, the list of references, videos and QR codes. Components that the talk brings along are there too. **Poll** has everything you can ask your audience: multiple choice, scales, numbers, word clouds, open questions and a tap on a picture, and the code to join. [Ask your audience](audience.html) explains how people answer on their phones.
 
 A new chart or poll starts with an example. Its settings open on the right, where you put in your own numbers or answers.
 
@@ -156,12 +168,30 @@ Click a chart, a poll, a box or a video, and its settings open on the right. The
 
 - **Charts and tables of numbers**: paste a whole table under **Paste a table**, as CSV or as cells copied from Excel or Google Sheets, and it takes the place of the old numbers. Or type into the grid, which grows to fit. Choose how the numbers are shown, what to pick out, the order, a unit and a title. [Show data](data.html) explains the choices.
 - **Questions**: the words, the answers and which are right, and what your audience sees when. For a tap on a picture, drag over the right spot.
-- **Code**: the language, and buttons to copy or run it.
+- **Code**: whether it is to read, to run, or to change and run on the slide, the language, and a button to copy it. Python and JavaScript run, in the browser, also for readers.
 - **Formulas**: written in LaTeX, with buttons for the common symbols.
 - **Videos**: a file from your computer, or an address from YouTube, Vimeo or SwitchTube.
 - **Boxes** and **columns**: the kind and title of a box, one column more or less. **Take apart** keeps the content without the frame.
 
 In a table of text, click a cell and type. Tab goes to the next one, and after the last one adds a row.
+
+## Cite your sources
+
+**Sources**, on the right edge, keeps the works your talk refers to.
+
+1. Bring them in: **Import a file** from Zotero, Mendeley or Citavi (`.bib`, `.json` or `.yml`), **Paste a DOI or BibTeX**, or **Write one yourself**. A DOI is looked up at doi.org.
+2. Click into a text where the citation goes, and press **Cite** beside a work. The slide shows it, with the full reference at its bottom.
+3. Click a citation on the slide to choose how it reads, *(Lee, 2024)* or *Lee (2024)*, to add a page, or to cite a second work with it.
+
+The same panel has the citation style, such as APA, Harvard, Vancouver or a `.csl` file of your own, and puts the list of references on a last slide. The pen beside a work changes or removes it; that works for `.bib` files. What you write yourself goes into `references.bib` beside your slides.
+
+## Look at answers from the audience
+
+**Audience**, on the right edge, takes you through a poll in four steps: put a question on a slide, connect the phones, show the code to join, present. Below are the answers people gave, question by question, also for a talk that you got from someone with its answers. Save them for Excel, or remove them before you give the talk again. The settings of a question show its answers too. [Ask your audience](audience.html) has the details.
+
+## Draw on a slide
+
+**Draw**, on the right edge, opens the slide with a pen, a highlighter and an eraser; **Done** brings you back. It lists every slide that has drawings, with what is on it, so that you can go on drawing or remove them. [Draw on your slides](drawing.html) says what the tools do.
 
 ## Add pictures and videos
 
@@ -173,9 +203,9 @@ mdeck copies pictures into an `img` folder and videos into a `video` folder besi
 
 ## Change the whole presentation
 
-**Design**, at the top, has the look of the whole talk: the theme, chosen from pictures of your first slide in each one, the colors, light or dark, and your own layouts.
+**Design**, on the right edge, has the look of the whole talk: the theme, chosen from pictures of your first slide in each one, the colors, light or dark, and your own layouts.
 
-**About this talk**, in the menu at the top left, has the title, your name, date and logo, what stands in the header and footer, the time you have, the slide shape and the language. Your reference file and its citation style are there too, as are the reactions people can send, what readers of a shared talk can do, and any word mdeck puts on slides or phones that you would rather replace. A click on the footer or header of a slide opens it as well.
+**Talk** has the title, your name, date and logo, and with a picture of each choice where they stand: on the title slide, on every slide or nowhere. **Format and time** has the shape of the slides, the time you have, zooming with the number keys and the language, and **Words** has any word mdeck puts on slides or phones that you would rather replace. The reactions people can send and what readers of a shared talk can do are under **Audience**.
 
 ## Changes are saved as you go
 

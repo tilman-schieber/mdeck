@@ -3,8 +3,9 @@
 import { useState } from 'preact/hooks'
 import { ago, publish, unpublish } from './publish.js'
 import { DECK_NAME_RE, nameFrom } from '../src/core/deckFiles.js'
-import { hasKey, keepPublished, liveSession } from './live.js'
-import { ServerForm, deckServer } from './PollsMenu.jsx'
+import { deckServer, keepPublished, keepServer, liveSession, ownServer, pollServer } from './live.js'
+import { hasKey } from '../src/editor/pollServer.js'
+import { ServerForm } from '../src/editor/components/ServerForm.jsx'
 import { deck } from './deck.js'
 import { saveFile, saveFiles } from './saveFile.js'
 import { parseSlideNumbers } from '../src/cli/args.js'
@@ -123,7 +124,7 @@ export function ShareMenu({ flush, commands }) {
               <button class="btn is-small" onClick={takeDown} disabled={!!form.busy || !nameFits}>Take it down</button>
             </div>
           </>
-          : <ServerForm onConnected={server => set({ server, connected: true })} />}
+          : <ServerForm own={ownServer()} known={pollServer()} onConnected={server => { if (!ownServer()) keepServer(server); set({ server, connected: true }) }} />}
         <div role="status">
           {form.busy && <p class="hint-text">{form.busy}</p>}
           {form.done && <p class="share-done">{form.done.text} {form.done.url && <a href={form.done.url} target="_blank" rel="noopener">{form.done.url}</a>}{form.done.follow && ' Phones that join the talk can follow the slides there, too. Publish again after changing the slides.'}</p>}

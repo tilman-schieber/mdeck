@@ -6,6 +6,9 @@
 import { launchPageUrl } from './designLink.js'
 
 export const DeckMenu = null
+// It also remembers a server for the polls of every deck; here a deck names its own.
+export const pollServer = () => null
+export const keepServer = null
 
 export class ConflictError extends Error {
   constructor({ source, hash }) {
@@ -27,6 +30,22 @@ export async function loadDeck() {
   if (!response.ok) throw await failure(response)
   return response.json()
 }
+
+const json = async (path, options) => {
+  const response = await fetch(`/__mdeck/${path}`, { headers: { Accept: 'application/json', ...(options?.body && { 'Content-Type': 'application/json' }) }, ...options })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+/** The works of the talk's reference files: [{ file, works, text?, error? }] (build/references.js). */
+export const loadReferences = async () => (await json('references')).files
+/** Writes a .bib file; `base` is the text it had, null for a new one. */
+export const saveReferences = async (file, text, base) => (await json('references', { method: 'POST', body: JSON.stringify({ file, text, base }) })).files
+/** What was answered in the talk, question by question (core/resultsReport.js). */
+export const loadAnswers = async () => (await json('answers')).report
+export const dropAnswers = async (room = null) => (await json(`answers${room == null ? '' : `?room=${encodeURIComponent(room)}`}`, { method: 'DELETE' })).report
+/** { slides, ink }: the slides that are drawn on (core/drawnSlides.js), and the strokes. */
+export const loadDrawings = () => json('drawings')
+export const dropDrawings = (slide = null) => json(`drawings${slide == null ? '' : `?slide=${encodeURIComponent(slide)}`}`, { method: 'DELETE' })
 
 // Saves a picture file beside the deck; returns { path } as the slides name it.
 export async function savePictureFile(file) {

@@ -39,7 +39,7 @@ export function Preview({ source, selection, config = null, overrides = null, re
       if (event.source !== frame.current?.contentWindow || event.origin !== location.origin) return
       const data = event.data ?? {}
       if (data.deckEditorReady) reportReady()
-      if (data.canvasEdit || data.canvasKey || data.canvasPicture || 'canvasSelection' in data) onCanvasRef.current?.(data)
+      if (data.canvasEdit || data.canvasKey || data.canvasPicture || data.canvasParts || 'canvasSelection' in data) onCanvasRef.current?.(data)
       if (data.deckRendered) onRendered(data.deckRendered, frame.current.contentDocument)
       if (data.deckStateChanged) {
         reported.current = data.deckStateChanged.index

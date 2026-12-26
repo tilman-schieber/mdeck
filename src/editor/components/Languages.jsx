@@ -7,7 +7,7 @@ import { countWork } from '../../core/translations.js'
 import { MenuButton } from './Menu.jsx'
 import { ModelChoice, Said } from './AiPanel.jsx'
 
-const CODES = ['ar', 'bg', 'ca', 'cs', 'da', 'de', 'de-CH', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr', 'sv', 'tr', 'uk', 'vi', 'zh']
+export const CODES = ['ar', 'bg', 'ca', 'cs', 'da', 'de', 'de-CH', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr', 'sv', 'tr', 'uk', 'vi', 'zh']
 
 const slides = count => `${count} ${count === 1 ? 'slide' : 'slides'}`
 // How another language stands beside the open one.

@@ -8,6 +8,7 @@
 // server's answer page shows that. On the slides, `useRoom` follows the
 // answers.
 import { useCallback, useEffect, useState } from 'preact/hooks'
+import { serverKeyName } from './serverKey.js'
 import { sessionCode } from './code.js'
 import { pairToken } from './pairing.js'
 import { canKeepAnswers, saveAnswers } from '../runtime/deckWrites.js'
@@ -83,8 +84,7 @@ function useActive(room) {
   return activeRooms == null || activeRooms.has(String(room))
 }
 
-/** Where this browser keeps a standalone server's key. */
-export const serverKeyName = server => `mdeck-server-key:${server}`
+export { serverKeyName }
 
 // The presenter unlocks a standalone server once with ?serverkey=… in the
 // address. The code is kept in this browser, where the presenter view's other

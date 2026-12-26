@@ -43,7 +43,7 @@ For an important talk, take a second copy that does not need the editor: **Share
 
 ## Polls and an iPad
 
-Phones and iPads reach your talk through an **mdeck server**, a small program that someone runs on the internet, for example your university. Choose **Phones and polls…** beside **Present** and enter its address and server code, which you get from whoever runs it. [Set one up](audience.html#use-it-in-a-real-session) if there is none.
+Phones and iPads reach your talk through an **mdeck server**, a small program that someone runs on the internet, for example your university. **Audience**, on the right edge, shows step by step how to get a poll to work. In its second step, enter its address and server code, which you get from whoever runs it. [Set one up](audience.html#use-it-in-a-real-session) if there is none.
 
 ## Share
 

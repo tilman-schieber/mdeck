@@ -1,4 +1,4 @@
-import { readFileSync, statSync, existsSync } from 'fs'
+import { readFileSync, existsSync } from 'fs'
 import { resolve, dirname, extname, basename } from 'path'
 import yaml from 'js-yaml'
 import { parseSlides } from '../core/parseSlides.js'
@@ -25,11 +25,11 @@ export const styleFile = (deckPath, deckConfig = {}) =>
 const parsed = new Map()
 
 async function readItems(file) {
-  const { mtimeMs } = statSync(file)
+  const text = readFileSync(file, 'utf-8')
   const cached = parsed.get(file)
-  if (cached?.mtimeMs === mtimeMs) return cached.items
-  const items = await parseReferences(readFileSync(file, 'utf-8'), extname(file))
-  parsed.set(file, { mtimeMs, items })
+  if (cached?.text === text) return cached.items
+  const items = await parseReferences(text, extname(file))
+  parsed.set(file, { text, items })
   return items
 }
 

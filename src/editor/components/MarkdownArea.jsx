@@ -3,7 +3,7 @@ import { useRef, useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
 import { bulletsToLists, pasteBullets, toggleMark, toggleHeading, toggleList, insertBlock, insertLink } from '../markdownText.js'
 import { MenuButton } from './Menu.jsx'
-import { insertItems, newMarkdown } from './TopBar.jsx'
+import { markdownItems, newMarkdown } from './insertItems.jsx'
 import { TextArea } from './Field.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
 
@@ -67,7 +67,7 @@ export function MarkdownArea({ label, value, onInput, onPictures, takenRooms, ro
       {BUTTONS.map(([icon, title, change]) => <button type="button" key={icon} class="btn is-small is-icon" title={title} aria-label={title}
         onMouseDown={event => event.preventDefault()} onClick={() => apply((...args) => change(...args))}><Icon name={icon} size={15} /></button>)}
       <PictureButton multiple class="is-small" onFiles={files => onPictures(files, insert)}><Icon name="picture" size={15} />Picture</PictureButton>
-      <MenuButton right columns class="btn is-small" title="Insert something else" items={() => insertItems(what => insert(newMarkdown(what, takenRooms())))}><Icon name="add" size={14} />Insert<Icon name="dropdown" size={13} /></MenuButton>
+      <MenuButton right columns class="btn is-small" title="Insert something else" items={() => markdownItems(what => insert(newMarkdown(what, takenRooms())))}><Icon name="add" size={14} />Insert<Icon name="dropdown" size={13} /></MenuButton>
     </div>
     <TextArea inputRef={area} aria-label={label} rows={rows} value={value} onInput={typed} onPaste={paste} onKeyDown={keys}
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setOver(true) } }} onDragLeave={() => setOver(false)} onDrop={drop} />

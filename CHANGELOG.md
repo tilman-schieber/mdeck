@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The editor has a row of buttons at the right edge, so that every part of a talk is one click away: **Slide**, **Design**, **Talk**, **Sources**, **Audience**, **Draw** and **Ask AI**.
+- **Sources** in the editor collects the works you cite: import a file from Zotero or another reference manager, paste a DOI or BibTeX, or fill in a form. **Cite** puts a work into the text, and a click on a citation changes how it reads, its page or its work. No Markdown is needed.
+- **Audience** in the editor takes you through setting up a poll in four steps, and shows the answers kept with the slides, question by question, to save for Excel or remove.
+- **Draw** in the editor draws on a slide without presenting, and lists all drawings of the talk.
+- **More** and **Poll** in the editor show a small drawing of everything you can put on a slide. New there: line charts, key figures, code to run, theorems, formulas in the text, citations and footnotes, and the components that a talk brings along.
+- Settings in the editor that were lists of words are pictures to choose from: where author, logo and slide numbers stand, the slide shape, zoom, how code is used, how a chart is shown, the kind of a box, and more.
+- A citation in a sentence, such as `@smith2020.`, is recognized at the end of bold or other marked text.
 - **Languages** in the editor, beside the talk's name, shows every language the talk is in and how each stands: up to date, or which slides changed since. It opens another language on the same slide, and adds a new one. An AI can translate the talk, or bring one language up to date with changes made in another; every slide is shown first and accepted or rejected, as in **Ask AI**. In the editor on the web this replaces the languages under **Files and languages**, now **Files**.
 - A talk can keep its file name when it gets a second language: `talk.md` beside `talk.de.md` counts as the language its `lang` names (English without one). `mdeck run`, `publish` and `pack` find both, so a folder that has such files already now shows the language switch.
 - While slides that an AI proposes wait in the list, a click or an arrow key goes to the slide you chose and no longer opens a proposed one next to it. Only the slide that shows is marked, and changes are named by the current slide numbers.

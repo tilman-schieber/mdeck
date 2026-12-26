@@ -1,4 +1,5 @@
 import { h } from 'preact'
+import { useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
 import { setDeckConfig } from '../../core/editDeck.js'
 import { resolvePalette } from '../../extensions/appearance.js'
@@ -8,14 +9,20 @@ import { Field, Fold, NumberInput } from './Field.jsx'
 import { Diagnostics } from './Diagnostics.jsx'
 import { PalettePicker } from './PalettePicker.jsx'
 import { LookThumbnail } from './LookThumbnail.jsx'
-import { References, Audience, Words, FileField } from './DeckExtras.jsx'
+import { Words, FileField } from './DeckExtras.jsx'
+import { CODES } from './Languages.jsx'
+import { languageName } from '../../core/languages.js'
+import { Check, Choices } from './Choices.jsx'
+import { pictures } from './choicePictures.jsx'
 import { normalMode } from '../../runtime/hotspots.js'
 import { paramValue, paramDefault } from '../../extensions/params.js'
 
-// What the `show` setting controls: the label for each choice and its values, the default first.
-const SHOW = { organization: ['Organization', ['title', 'all', 'none']], author: ['Author and date', ['title', 'all', 'none']], numbers: ['Slide numbers', ['slides', 'all', 'none']], sections: ['Section labels', ['all', 'none']] }
-const PLACES = { title: 'On the title slide', slides: 'On every slide but the title', all: 'On every slide', none: 'Nowhere' }
-const META = [['title', 'Title'], ['author', 'Author'], ['organization', 'Organization'], ['date', 'Date']]
+// Where a detail of the talk is shown: the values of its `show` setting, the default first.
+const PLACES = { title: ['Title slide', 'placeTitle'], slides: ['All but the title', 'placeSlides'], all: ['Every slide', 'placeAll'], none: ['Nowhere', 'placeNone'] }
+const places = (...ids) => ids.map(id => ({ id, title: PLACES[id][0], picture: pictures[PLACES[id][1]] }))
+const SHOW = { organization: places('title', 'all', 'none'), author: places('title', 'all', 'none'), numbers: places('slides', 'all', 'none'), sections: places('all', 'none') }
+const SHAPES = [['wide', '16:9', 1920, 1080, 'Fills most projectors and screens'], ['laptop', '16:10', 1920, 1200, 'Many laptops and some projectors'], ['classic', '4:3', 1440, 1080, 'Older projectors'], ['square', 'Square', 1080, 1080, 'For social media'], ['upright', 'Upright', 1080, 1920, 'For phones and posters on a screen']]
+const LENGTHS = [5, 10, 15, 20, 30, 45, 60, 90]
 const LOGO_TYPES = 'image/svg+xml,image/png,image/webp,image/jpeg'
 const isColor = value => /^#[0-9a-f]{3,8}$/i.test(String(value ?? '').trim())
 
@@ -103,37 +110,58 @@ export function DesignPanel({ state, edit, onEditLayout, onDesignPage, onTalk })
   </div>
 }
 
+const TABS = [['slides', 'On the slides'], ['format', 'Format and time'], ['words', 'Words']]
 /** What the talk is about and what holds for all of it. */
 export function TalkPanel({ state, edit, pickFile }) {
+  const [tab, setTab] = useState('slides')
   const config = state.deck.deckConfig
   const { patch, text, inside } = writer(config, edit)
   const input = (label, value, onInput, rest = {}) => <input type="text" aria-label={label} value={value ?? ''} onInput={event => onInput(event.currentTarget.value)} {...rest} />
+  const detail = (key, label) => <Field label={label}>{input(label, config.meta?.[key], value => inside('meta', key, value))}</Field>
   const logo = (key, label, hint) => <FileField label={label} hint={hint} accept={LOGO_TYPES} choose="Choose a picture" pickFile={pickFile} value={config.meta?.[key]} onChange={value => inside('meta', key, value)} />
+  const where = (key, label) => <Choices label={label} options={SHOW[key]} value={config.show?.[key] ?? SHOW[key][0].id} onChange={id => inside('show', key, id === SHOW[key][0].id ? '' : id)} />
   return <div class="form">
     <Problems state={state} />
-    {META.map(([key, label]) => <Field key={key} label={label}>{input(label, config.meta?.[key], value => inside('meta', key, value))}</Field>)}
-    {logo('logo', 'Logo')}
-    {config.meta?.logo && logo('logo-dark', 'Logo for dark slides', 'Without one, the logo is shown inverted.')}
-    <Fold title="Header and footer" open>
-      {Object.entries(SHOW).map(([key, [label, options]]) => <Field key={key} label={label}>
-        <select aria-label={label} value={config.show?.[key] ?? options[0]} onChange={event => inside('show', key, event.currentTarget.value === options[0] ? '' : event.currentTarget.value)}>{options.map(option => <option key={option} value={option}>{PLACES[option]}</option>)}</select>
-      </Field>)}
-    </Fold>
-    <Fold title="Time, size and language">
-      <Field label="Length" hint="How long the talk takes, such as 20m. Slides without a time of their own share what is left.">{input('Length', config.time, value => text('time', value.trim()), { placeholder: '20m' })}</Field>
-      <div class="grid-2">
-        <Field label="Width"><NumberInput aria-label="Width" value={config.width ?? 1920} onChange={raw => patch({ width: Number(raw) || undefined }, 'deck:width')} /></Field>
-        <Field label="Height"><NumberInput aria-label="Height" value={config.height ?? 1080} onChange={raw => patch({ height: Number(raw) || undefined }, 'deck:height')} /></Field>
-      </div>
-      <Field label="Language" hint="Such as en, de or de-CH.">{input('Language', config.lang, value => text('lang', value), { placeholder: 'en' })}</Field>
-      <Field label="Zoom into parts" hint="While presenting, the keys 1 to 9 zoom in on pictures, code, tables and other parts of a slide.">
-        <select aria-label="Zoom into parts" value={[null, 'off'].includes(normalMode(config.hotspots)) ? '' : normalMode(config.hotspots)} onChange={event => text('hotspots', event.currentTarget.value)}><option value="">No</option><option value="auto">Yes</option><option value="marked">Only the parts marked for it</option></select>
-      </Field>
-    </Fold>
-    <Fold title="References" open={!!config.bibliography}><References config={config} patch={patch} show={(key, value) => inside('show', key, value)} pickFile={pickFile} /></Fold>
-    <Fold title="Audience and readers"><Audience config={config} patch={patch} /></Fold>
-    <Fold title="Words on slides and phones"><Words config={config} patch={patch} /></Fold>
+    <div class="segmented is-wide" role="group" aria-label="Settings of the talk">{TABS.map(([id, title]) => <button type="button" key={id} class={tab === id ? 'is-active' : ''} aria-pressed={tab === id} onClick={() => setTab(id)}>{title}</button>)}</div>
+    {tab === 'slides' ? <>
+      {detail('title', 'Title')}
+      {detail('author', 'Author')}{detail('date', 'Date')}
+      {where('author', 'Show author and date on')}
+      {detail('organization', 'Organization')}
+      {where('organization', 'Show the organization on')}
+      {logo('logo', 'Logo')}
+      {config.meta?.logo && logo('logo-dark', 'Logo for dark slides', 'Without one, the logo is shown inverted.')}
+      {where('numbers', 'Show slide numbers on')}
+      {where('sections', 'Show the name of the section on')}
+    </> : tab === 'format' ? <Format config={config} patch={patch} text={text} input={input} />
+      : <Words config={config} patch={patch} />}
   </div>
+}
+
+function Format({ config, patch, text, input }) {
+  const width = config.width ?? 1920, height = config.height ?? 1080
+  const shape = SHAPES.find(([, , w, tall]) => w * height === tall * width)?.[0]
+  const [own, setOwn] = useState(!shape)
+  const minutes = /^\s*(\d+)\s*(?:m|min)?\s*$/.exec(String(config.time ?? ''))?.[1]
+  const zoom = normalMode(config.hotspots) ?? 'off'
+  return <>
+    <Choices label="Shape of the slides" value={own ? 'own' : shape} options={[...SHAPES.map(([id, title, , , hint]) => ({ id, title, hint, picture: pictures[id] })), { id: 'own', title: 'Another', picture: pictures.ownShape }]} onChange={id => {
+      setOwn(id === 'own')
+      const [, , w, tall] = SHAPES.find(([other]) => other === id) ?? []
+      if (w) patch(id === 'wide' ? { width: undefined, height: undefined } : { width: w, height: tall })
+    }} />
+    {own && <div class="grid-2">
+      <Field label="Width"><NumberInput aria-label="Width" value={width} onChange={raw => patch({ width: Number(raw) || undefined }, 'deck:width')} /></Field>
+      <Field label="Height"><NumberInput aria-label="Height" value={height} onChange={raw => patch({ height: Number(raw) || undefined }, 'deck:height')} /></Field>
+    </div>}
+    <Field label="Length of the talk" hint="The presenter view shows whether you are on time. Slides without a time of their own share what is left.">
+      <div class="chips" role="group" aria-label="Length in minutes">{LENGTHS.map(length => <button type="button" key={length} class="chip" aria-pressed={String(length) === minutes} onClick={() => text('time', String(length) === minutes ? '' : `${length}m`)}>{length} min</button>)}</div>
+      {input('Length', config.time, value => text('time', value.trim()), { placeholder: 'another, such as 1h20m' })}
+    </Field>
+    <Choices label="Zoom while presenting" hint="The keys 1 to 9 zoom in on pictures, code, tables and other parts of a slide." options={[{ id: 'off', title: 'Off', picture: pictures.zoomOff }, { id: 'auto', title: 'Every part', picture: pictures.zoomOn }, { id: 'marked', title: 'Marked parts', picture: pictures.zoomMarked }]} value={zoom} onChange={id => text('hotspots', id === 'off' ? '' : id)} />
+    <Field label="Language" hint="Of mdeck's own words on the slides, of hyphens and of dates."><select aria-label="Language" value={config.lang ?? ''} onChange={event => text('lang', event.currentTarget.value)}>
+      <option value="">As it is</option>{[...new Set([...CODES, ...(config.lang ? [config.lang] : [])])].map(code => <option key={code} value={code}>{languageName(code)}</option>)}</select></Field>
+  </>
 }
 
 // The control for one theme parameter, by its type: a slider for a size or a
@@ -142,10 +170,7 @@ export function TalkPanel({ state, edit, pickFile }) {
 // value means the theme's own; a text shows the theme's without its quotes.
 function ParamInput({ def, value, onChange }) {
   const current = value != null && !paramValue(def, value).problem ? paramValue(def, value).value : def.default
-  if (def.type === 'switch') return <>
-    <input type="checkbox" checked={current === '1'} aria-label={def.title} onChange={e => onChange(e.currentTarget.checked ? 1 : 0)} style={{ flex: '0 0 auto', width: 'auto' }} />
-    <span class="muted" style={{ flex: '1 1 auto' }}>{current === '1' ? 'On' : 'Off'}</span>
-  </>
+  if (def.type === 'switch') return <Check label={current === '1' ? 'On' : 'Off'} checked={current === '1'} onChange={on => onChange(on ? 1 : 0)} />
   if (def.type === 'choice') return <select value={value ?? ''} onChange={e => onChange(e.currentTarget.value)}>
     <option value="">{def.default} (the theme's)</option>
     {def.choices.filter(choice => choice !== def.default).map(choice => <option key={choice} value={choice}>{choice}</option>)}

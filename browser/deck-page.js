@@ -31,6 +31,12 @@ async function start() {
     if (namesNewFile(source)) await readAgain()
     setBibliography(await formatReferences(source))
   } })
+  // The works in a reference file change, or its text.
+  onFilesChange(async changed => {
+    if (!changed.some(file => /\.(bib|bibtex|json|ya?ml|csl)$/i.test(file))) return
+    await readAgain()
+    setBibliography(await formatReferences(store.read().source))
+  })
 }
 
 // Once the slide shows, in a window or in the editor, and nothing more loads,

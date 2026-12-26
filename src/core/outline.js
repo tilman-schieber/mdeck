@@ -26,6 +26,9 @@ export function slideTitle(slide, index, manifest, { slideName = null } = {}) {
   return manifest?.title ?? slide.meta.layout ?? `Slide ${index + 1}`
 }
 
+/** The Markdown of a slide in all its places. */
+export const slideTexts = slide => [...new Set([slide.content ?? '', ...Object.values(slide.regions ?? {}).map(region => region.content ?? '')])]
+
 export function deckOutline(deck, layouts = {}, options = {}) {
   return deck.slides.map((slide, index) => {
     const layout = slide.meta.layout ?? 'generic'

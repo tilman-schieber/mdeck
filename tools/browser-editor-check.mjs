@@ -332,7 +332,7 @@ try {
   await hosted.close()
 
   // Every slide looked at, as `mdeck check --render` does.
-  await openMenu('Check, answers', `!!${button('Look at every slide')}`, PRESENT)
+  await openMenu('Check the talk', `!!${button('Look at every slide')}`, PRESENT)
   await page.evaluate(`${button('Look at every slide')}.click()`)
   // Firefox draws the picture of one pixel large, and this finds it.
   await until(page, "/Everything fits|slide 1 .*taller than its place/.test(document.querySelector('.talk-form').textContent)")
@@ -500,14 +500,13 @@ try {
       await until(from, `document.querySelector('.server-form [name=key]').value === ${JSON.stringify(key)}`)
       await from.evaluate(`${button('Connect')}.click()`)
     }
-    await choose(writer, 'Phones and polls', PRESENT)
+    await choose(writer, 'Set up polls', PRESENT)
     await until(writer, `document.querySelector('.server-form [name=address]')?.value === ${JSON.stringify(live.url)}`)
     await picture(writer, 'server-code.png')
     await connect('wrong code')
     await until(writer, "document.querySelector('.server-form [role=alert]')?.textContent.includes('does not accept')")
-    await writer.evaluate('window.__before = true')
     await connect('right code')
-    await until(writer, `!window.__before && ${slide}?.textContent.includes('Pizza')`)
+    await until(writer, `document.querySelectorAll('.guide > .is-done').length === 2 && ${slide}?.textContent.includes('Pizza')`)
     const speaker = await browser.open(`${live.url}/edit/?view=presenter`)
     await until(speaker, "!!localStorage['mdeck-browser-join:project'] && [...document.querySelectorAll('iframe')].some(f => f.contentDocument?.querySelector('[data-deck-active]')?.textContent.includes('Pizza'))")
     const code = await speaker.evaluate("localStorage['mdeck-browser-join:project']")
@@ -520,9 +519,13 @@ try {
 
     // The answer is kept with the deck, and the check finds no mistakes.
     await until(writer, "(async () => { for (const name of await caches.keys()) if ((await (await caches.open(name)).keys()).some(key => key.url.endsWith('.results.json'))) return true; return false })()")
-    await choose(writer, 'Check, answers', PRESENT)
-    await until(writer, "/1 phone/.test(document.querySelector('.talk-answers')?.textContent) && !!document.querySelector('.talk-ok')")
-    await picture(writer, 'talk.png')
+    await choose(writer, 'Check the talk', PRESENT)
+    await until(writer, "!!document.querySelector('.talk-ok')")
+    await writer.evaluate(`${button('Close')}.click()`)
+    // They are read again when one comes back to the editor.
+    await writer.evaluate("window.dispatchEvent(new Event('focus'))")
+    await until(writer, "/1 phone/.test(document.querySelector('.result')?.textContent) && /Pizza1/.test(document.querySelector('.result-bars').textContent)")
+    await picture(writer, 'answers.png')
 
     // An iPad presents through the server: it gets the slides, steers, and draws.
     await phone.close()

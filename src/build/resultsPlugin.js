@@ -42,6 +42,8 @@ export function createResultsFile(deckPath, { debounceMs = 500 } = {}) {
   return {
     path,
     read: current,
+    // As the file has them now: `mdeck run` may have written it since.
+    readAgain() { if (!timer) results = null; return current() },
     save(room, entry) {
       results = withRoom(current(), room, entry)
       clearTimeout(timer)

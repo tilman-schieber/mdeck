@@ -97,8 +97,9 @@ Comments inside an edited nested block such as `props:` are lost.
 
 `mdeck edit` serves a small JSON API from the Vite dev server for the browser
 editor. It binds to the loopback interface, refuses requests whose `Origin`
-differs from its own host, and only ever writes the deck file and folders
-under the deck's `extensions/` directory.
+differs from its own host, and only ever writes the deck file, folders
+under the deck's `extensions/` directory, the deck's `.bib` files, pictures
+and videos, and what is kept beside the deck: answers, drawings, languages.
 
 | Route | Purpose |
 |---|---|
@@ -107,6 +108,10 @@ under the deck's `extensions/` directory.
 | `GET /__mdeck/extension/:kind/:id` | The extension's manifest and text files |
 | `PUT /__mdeck/extension/:kind/:id` | `{ files: { name: text \| null } }` writes into `extensions/<id>/` after validating the manifest against the files that will exist; built-ins are refused |
 | `DELETE /__mdeck/extension/:kind/:id` | Removes a deck-local extension folder |
+| `GET /__mdeck/references` | `{ files: [{ file, works, text?, error? }] }`: the works in the deck's reference files, `text` for a `.bib` file |
+| `POST /__mdeck/references` | `{ file, text, base }` writes a `.bib` file of the deck when `base` is the text on disk (`null` for a new one); otherwise `409` |
+| `GET /__mdeck/answers` | `{ report }`: the answers kept in `<deck>.results.json`, question by question; `DELETE` with `?room=` removes one question's, without it all |
+| `GET /__mdeck/drawings` | `{ slides, ink }`: the drawings kept in `<deck>.drawings.json`; `DELETE` with `?slide=` removes one slide's, without it all |
 
 Two custom websocket events keep the editor in step with the disk:
 `mdeck:deck-changed { hash }` whenever the deck changed on disk (a page ignores

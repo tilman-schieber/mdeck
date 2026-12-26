@@ -173,7 +173,7 @@ So you present from your own computer with `mdeck run`, always with the slides a
 
 ## From the editor on the web
 
-Choose **Phones and polls…** beside **Present** and enter the address and code of an mdeck server. Polls then work as described here, and your talk stays in your browser. Without a server, a poll shows its question but nobody can answer.
+**Audience**, on the right edge of the editor, takes you through it: put a question on a slide, enter the address and code of an mdeck server, show the code to join, present. The answers are listed there afterwards. Polls then work as described here, and your talk stays in your browser. Without a server, a poll shows its question but nobody can answer.
 
 ## Try it on your computer
 

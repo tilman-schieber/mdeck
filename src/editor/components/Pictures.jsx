@@ -6,13 +6,16 @@ export const pictureFiles = transfer => [...(transfer?.files ?? [])].filter(file
 
 const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml'
 
+// Asks for files, once something presses it.
+export const ChooseFiles = ({ onFiles, multiple = false, accept = ACCEPT, inputRef }) => <input ref={inputRef} type="file" accept={accept} multiple={multiple} hidden
+  onChange={event => { const files = [...event.currentTarget.files]; event.currentTarget.value = ''; if (files.length) onFiles(files) }} />
+
 // A button that asks for picture files.
-export function PictureButton({ onFiles, multiple = false, accept = ACCEPT, class: className = '', title, children }) {
+export function PictureButton({ onFiles, multiple, accept, class: className = '', title, children }) {
   const input = useRef(null)
   return <>
     <button type="button" class={`btn ${className}`} title={title} onClick={() => input.current.click()}>{children}</button>
-    <input ref={input} type="file" accept={accept} multiple={multiple} hidden
-      onChange={event => { const files = [...event.currentTarget.files]; event.currentTarget.value = ''; if (files.length) onFiles(files) }} />
+    <ChooseFiles inputRef={input} accept={accept} multiple={multiple} onFiles={onFiles} />
   </>
 }
 

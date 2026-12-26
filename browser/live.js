@@ -1,18 +1,24 @@
 // Live polls through an MDeck server (`mdeck server`): its address and its
-// server code, the key its owner set, are typed in once (PollsMenu.jsx) and
+// server code, the key its owner set, are typed in once (editor/components/ServerForm.jsx) and
 // kept in this browser. A page that such a server hands out itself
 // (src/live/editor.js) knows the address already.
-import { deck, deckPath } from './deck.js'
+import { deck, deckPath, store } from './deck.js'
+import { parseSlides } from '../src/core/parseSlides.js'
 import { shownIds } from '../src/build/times.js'
-import { liveServer, serverKeyName } from '../src/live/client.js'
+import { liveServer } from '../src/live/client.js'
 
 const SERVER = 'mdeck-browser-server', JOIN = 'mdeck-browser-join:', PUBLISHED = 'mdeck-browser-published:'
 const read = name => { try { return localStorage.getItem(name) } catch { return null } }
 
+/** The server the deck names itself, or null. */
+export const ownServer = () => {
+  const { server } = parseSlides(store.read().source).deckConfig
+  return typeof server === 'string' ? server.replace(/\/+$/, '') : null
+}
+export const deckServer = () => ownServer() ?? pollServer()
+
 /** The server polls go through when the deck names none, or null. */
 export const pollServer = () => read(SERVER) ?? (document.querySelector('meta[name="mdeck-live"]') ? location.origin : null)
-export const hasKey = server => !!read(serverKeyName(server))
-export const forgetKey = server => localStorage.removeItem(serverKeyName(server))
 
 // Each opened deck gets a join code of its own: everybody starts from the same
 // example, and a code taken from its title would bring their polls together.
@@ -46,19 +52,4 @@ export function forgetTalk(id) {
   for (const name of [JOIN, PUBLISHED]) localStorage.removeItem(name + id)
 }
 
-/** Keeps a server and its code once the server has accepted them. */
-export async function connect(address, key) {
-  const typed = address.trim()
-  let server
-  try { server = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`).origin } catch { throw new Error('That is not a server address. It looks like https://slides.example.org') }
-  let info
-  try {
-    const response = await fetch(`${server}/info`, { headers: { Authorization: `Bearer ${key.trim()}` }, cache: 'no-store' })
-    if (!response.ok) throw new Error()
-    info = await response.json()
-  } catch { throw new Error(`No MDeck server answers at ${server}`) }
-  if (!info.canReset) throw new Error('The server does not accept this code')
-  localStorage.setItem(serverKeyName(server), key.trim())
-  return server
-}
 export const keepServer = server => localStorage.setItem(SERVER, server)

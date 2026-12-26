@@ -7,6 +7,8 @@ import { dirname, resolve } from 'node:path'
 import { baseConfig } from './config.js'
 import { slidesPlugin } from './slidesPlugin.js'
 import { editorPlugin, BACKUP_DIR } from './editorPlugin.js'
+import { inkPlugin } from './inkPlugin.js'
+import { resultsPlugin } from './resultsPlugin.js'
 import { packedDeck } from './packedDeck.js'
 import { sampleDeck, sampleDataUrl } from '../editor/sampleDeck.js'
 
@@ -17,6 +19,8 @@ import { sampleDeck, sampleDataUrl } from '../editor/sampleDeck.js'
 export async function createEditorServer(slidesPath, { port = 5173, strictPort = false, open = false, group = new Map() } = {}) {
   const abs = resolve(slidesPath)
   const base = baseConfig(abs)
+  // Drawing on the slides from the editor, and what was answered in the talk.
+  const ink = inkPlugin(abs), results = resultsPlugin(abs)
   const first = !group.size
   const openOther = async file => {
     if (!group.has(file)) {
@@ -29,7 +33,7 @@ export async function createEditorServer(slidesPath, { port = 5173, strictPort =
   }
   const server = await createServer({
     ...base,
-    plugins: [preact(), slidesPlugin(abs, { editor: true }), editorPlugin(abs, { openOther })],
+    plugins: [preact(), slidesPlugin(abs, { editor: true }), ink, results, editorPlugin(abs, { openOther, resultsFile: results.api.file, inkFile: ink.api.file })],
     publicDir: dirname(abs),
     server: { ...base.server, host: '127.0.0.1', cors: false, port, strictPort, open: open === true ? '/editor.html' : open || false, watch: { ignored: [`**/${BACKUP_DIR}/**`, '**/*.tmp'] } },
   })

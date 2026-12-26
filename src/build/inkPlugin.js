@@ -15,14 +15,12 @@ import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdir
 import { resolve, dirname, basename } from 'node:path'
 import { parseSlides } from '../core/parseSlides.js'
 import { setSlideMeta } from '../core/editDeck.js'
-import { slideTitle } from '../core/outline.js'
-import { slug } from '../live/code.js'
+import { freeSlideId } from '../core/slideId.js'
 import { inkFileFor, normalizeInk, emptyInk, applyOp, serializeInk, isSlideId, isPageId, baseSlideId, pickInk } from '../core/ink.js'
 import { hashSource, isAllowedRequest, send, readJson, backupDeck, BACKUP_DIR } from './editorPlugin.js'
 import { markOwnWrite } from './ownWrites.js'
 import { expandDeck } from './include.js'
 
-const ID_RE = /^[a-zA-Z][a-zA-Z0-9_-]*$/
 const BACKUPS_KEPT = 10
 // What one request may carry; a stroke has a few hundred points at most.
 const MAX_OPS = 1000
@@ -49,16 +47,6 @@ function writeAtomic(path, text) {
   const temp = `${path}.${process.pid}.tmp`
   writeFileSync(temp, text, 'utf8')
   renameSync(temp, path)
-}
-
-// A readable, unique id from the slide's heading, as ids must start with a letter.
-function newSlideId(deck, slide, index) {
-  const taken = new Set(deck.slides.map(s => s.id))
-  let base = slug(slideTitle(slide, index, null)) || 'slide'
-  if (!/^[a-z]/.test(base)) base = `slide-${base}`
-  let id = base, n = 2
-  while (taken.has(id) || !ID_RE.test(id)) id = `${base}-${n++}`
-  return id
 }
 
 export function createInkFile(deckPath, { debounceMs = 300, onChange = () => {} } = {}) {
@@ -177,7 +165,7 @@ export function createInkFile(deckPath, { debounceMs = 300, onChange = () => {} 
           if (slide && slide.meta.id == null) {
             // An id by position: only trusted for the deck the device saw.
             if (deckHash !== hash) return refuse('The deck changed; reload')
-            const id = newSlideId(deck, slide, index)
+            const id = freeSlideId(deck, index)
             renames.push({ from: slideId, to: id, before: hash })
             if (!deckBackedUp) { backupDeck(abs, source); deckBackedUp = true }
             source = setSlideMeta(deck, slideId, { id })

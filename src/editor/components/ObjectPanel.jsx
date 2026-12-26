@@ -9,24 +9,28 @@ import { fieldKind } from '../schema.js'
 import { plainNumber, unclearNumber } from '../insert.js'
 import * as objects from '../objects.js'
 import { Field, Fold, TextArea } from './Field.jsx'
+import { Check, Choices } from './Choices.jsx'
+import { pictures } from './choicePictures.jsx'
+import { AnswersTo } from './Answers.jsx'
+import { CitationForm, STYLES } from './SourcesPanel.jsx'
 import { DataGrid, TablePaste } from './DataGrid.jsx'
 import { PictureButton, pictureFiles } from './Pictures.jsx'
 
-const KINDS = { code: 'Code', blockKatex: 'Formula', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', table: 'Table', quote: 'Quote', 'layout-picture': 'Picture' }
+const KINDS = { code: 'Code', blockKatex: 'Formula', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', table: 'Table', quote: 'Quote', citation: 'Citation', 'layout-picture': 'Picture' }
 
 export const titleOf = ({ kind, name, pictures, text }) => pictures ? 'Picture' : kind === 'component' ? objects.nameOf(name, text) : KINDS[kind] ?? null
 
 /** Whether there is a form for what is selected on the slide. */
-export const hasPanel = picked => !!picked && (picked.pictures || picked.kind === 'component' || ['code', 'blockKatex', 'callout', 'columns'].includes(picked.kind))
+export const hasPanel = picked => !!picked && (picked.pictures || picked.kind === 'component' || ['code', 'blockKatex', 'callout', 'columns', 'citation'].includes(picked.kind))
 
 // The form for the thing selected on the slide. `picked` is what the canvas
 // says about it; `write(text, group)` puts other Markdown in its place.
-export function ObjectPanel({ picked, write, registry, pickFile, bibliography }) {
+export function ObjectPanel({ picked, write, registry, pickFile, state, edit, onView }) {
   const isCode = picked.kind === 'code'
   const text = isCode ? objects.plainCode(picked.text, picked) : picked.text
   const put = isCode ? (next, group) => write(objects.placeCode(next, picked.prefix), group) : write
-  const props = { text, write: put, registry, pickFile, bibliography }
-  const Form = picked.pictures ? PicturesForm : picked.kind === 'component' ? FORMS[picked.name] ?? TagForm : { code: CodeForm, blockKatex: FormulaForm, callout: BoxForm, columns: ColumnsForm }[picked.kind]
+  const props = { text, write: put, registry, pickFile, state, edit, onView }
+  const Form = picked.pictures ? PicturesForm : picked.kind === 'component' ? FORMS[picked.name] ?? TagForm : { code: CodeForm, blockKatex: FormulaForm, callout: BoxForm, columns: ColumnsForm, citation: CitationForm }[picked.kind]
   return <section class="object-panel" aria-label={titleOf(picked)}>
     <Form key={`${picked.slide}:${picked.region}:${picked.kind}:${picked.name}:${picked.start}`} {...props} />
   </section>
@@ -43,8 +47,10 @@ function TextSetting({ of, name, label, hint, placeholder, type = 'text', ...res
   const { value, set } = attribute(of, name)
   return <Field label={label} hint={hint}><input type={type} aria-label={label} value={value ?? ''} placeholder={placeholder} onInput={event => set(event.currentTarget.value)} {...rest} /></Field>
 }
-function ChoiceSetting({ of, name, label, hint, options }) {
+function ChoiceSetting({ of, name, label, hint, options, columns = 3 }) {
   const { value, set } = attribute(of, name)
+  // With a drawing for each, else a list.
+  if (options.every(option => option.picture)) return <Choices label={label} hint={hint} options={options} value={value ?? ''} onChange={set} columns={columns} />
   return <Field label={label} hint={hint}><select aria-label={label} value={value ?? ''} onChange={event => set(event.currentTarget.value)}>{options.map(([id, title]) => <option key={id} value={id}>{title}</option>)}</select></Field>
 }
 const isOn = value => value != null && !/^(?:false|no|off|0)$/i.test(value)
@@ -52,7 +58,6 @@ function SwitchSetting({ of, name, label, on = true }) {
   const { value, set } = attribute(of, name)
   return <Check label={label} checked={on === true ? isOn(value) : value === on} onChange={checked => set(checked ? on : null)} />
 }
-const Check = ({ label, checked, onChange }) => <label class="insert-check"><input type="checkbox" checked={checked} onChange={event => onChange(event.currentTarget.checked)} /> {label}</label>
 
 // A share of the slide's width; `none` is what it is without one.
 function PercentField({ label, value, min = 10, max = 100, none, onChange }) {
@@ -68,7 +73,10 @@ function PercentField({ label, value, min = 10, max = 100, none, onChange }) {
 const Question = props => <TextSetting of={props} name="question" label="Question" hint="empty: phones show the slide's heading" />
 const Qr = props => <SwitchSetting of={props} name="qr" label="Show the code to join beside it" />
 const Hidden = props => <SwitchSetting of={props} name="results" on="hidden" label="Hide the answers until I show them" />
-const Phones = () => <p class="hint-text">People answer on their phones while you present.</p>
+const Phones = props => <>
+  <p class="hint-text">People answer on their phones while you present. <button type="button" class="text-link" onClick={() => props.onView('audience')}>How to set it up</button></p>
+  <AnswersTo room={objects.readTag(props.text).attrs.room} />
+</>
 
 function PollForm(props) {
   const { text, write } = props
@@ -92,9 +100,9 @@ function PollForm(props) {
         <button type="button" class="btn is-small is-icon" title="Remove this answer" aria-label={`Remove answer ${i + 1}`} disabled={i === rows.length - 1} onClick={() => change(rows.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
       </div>)}</div>
     </Field>
-    <ChoiceSetting of={props} name="buttons" label="On the phones" options={[['', 'The answers in full'], ['letters', 'Only A, B, C'], ['numbers', 'Only 1, 2, 3']]} />
+    <ChoiceSetting of={props} name="buttons" label="On the phones" options={[{ id: '', title: 'In full', picture: pictures.answersFull }, { id: 'letters', title: 'A, B, C', picture: pictures.answersLetters, hint: 'For answers that are pictures or long: they stay on the big screen' }, { id: 'numbers', title: '1, 2, 3', picture: pictures.answersNumbers }]} />
     <SwitchSetting of={props} name="multiple" label="People may pick several answers" />
-    <Hidden {...props} /><Qr {...props} /><Phones />
+    <Hidden {...props} /><Qr {...props} /><Phones {...props} />
   </>
 }
 const ScaleForm = props => <>
@@ -103,7 +111,7 @@ const ScaleForm = props => <>
     <TextSetting of={props} name="min" label="From" type="number" placeholder="1" /><TextSetting of={props} name="max" label="To" type="number" placeholder="5" />
     <TextSetting of={props} name="low" label="Label at the low end" /><TextSetting of={props} name="high" label="Label at the high end" />
   </div>
-  <Qr {...props} /><Phones />
+  <Qr {...props} /><Phones {...props} />
 </>
 const NumericForm = props => <>
   <Question {...props} />
@@ -111,19 +119,19 @@ const NumericForm = props => <>
     <TextSetting of={props} name="answer" label="Right answer" hint="optional" /><TextSetting of={props} name="tolerance" label="May be off by" placeholder="0" />
     <TextSetting of={props} name="limit" label="Bars shown" type="number" min="1" placeholder="6" />
   </div>
-  <Hidden {...props} /><Qr {...props} /><Phones />
+  <Hidden {...props} /><Qr {...props} /><Phones {...props} />
 </>
 const WordsForm = props => <>
   <Question {...props} />
   <TextSetting of={props} name="placeholder" label="Hint in the text field" placeholder="One word" />
   <TextSetting of={props} name="height" label="Height" type="number" min="100" step="20" placeholder="520" />
-  <Qr {...props} /><Phones />
+  <Qr {...props} /><Phones {...props} />
 </>
 const OpenForm = props => <>
   <Question {...props} />
   <TextSetting of={props} name="placeholder" label="Hint in the text field" />
   <TextSetting of={props} name="limit" label="Answers shown" type="number" min="1" placeholder="8" />
-  <Qr {...props} /><Phones />
+  <Qr {...props} /><Phones {...props} />
 </>
 const PinpointForm = props => <>
   <Question {...props} />
@@ -131,7 +139,7 @@ const PinpointForm = props => <>
   <TextSetting of={props} name="alt" label="Description" hint="for people who cannot see it" />
   {attribute(props, 'src').value && <SpotField {...props} />}
   <TextSetting of={props} name="height" label="Height" type="number" min="100" step="20" placeholder="520" />
-  <Hidden {...props} /><Qr {...props} /><Phones />
+  <Hidden {...props} /><Qr {...props} /><Phones {...props} />
 </>
 
 // The right spots, drawn on the picture: a drag from the middle outwards.
@@ -194,9 +202,9 @@ function VideoForm(props) {
     <div class="segmented" role="group" aria-label="Where the video is">{[[false, 'A file'], [true, 'Online']].map(([value, title]) => <button type="button" key={title} class={online === value ? 'is-active' : ''} aria-pressed={online === value} onClick={() => setOnline(value)}>{title}</button>)}</div>
     {online ? <Field label="Address" hint="from YouTube, Vimeo or SwitchTube"><input type="url" aria-label="Address" value={attrs.url ?? ''} placeholder="https://www.youtube.com/watch?v=…" onInput={event => props.write(objects.setAttribute(objects.setAttribute(props.text, 'src', null), 'url', event.currentTarget.value), 'url')} /></Field>
       : <FileSetting of={{ ...props, write: (text, group) => props.write(objects.setAttribute(text, 'url', null), group) }} name="src" label="Video file" hint="MP4 or WebM" accept="video" />}
-    <ChoiceSetting of={props} name="play" label="Start" options={[['', 'When I press play'], ['auto', 'When the slide appears, without sound']]} />
+    <ChoiceSetting of={props} name="play" label="Start" columns={2} options={[{ id: '', title: 'When I press play', picture: pictures.playPress }, { id: 'auto', title: 'With the slide', picture: pictures.playAuto, hint: 'As soon as the slide appears, without sound' }]} />
     <SwitchSetting of={props} name="muted" label="Without sound" />
-    <ChoiceSetting of={props} name="aspect" label="Shape" options={[['', 'As it is'], ['16/9', '16:9'], ['4/3', '4:3'], ['1/1', 'Square'], ['9/16', '9:16, upright']]} />
+    <ChoiceSetting of={props} name="aspect" label="Shape" options={[{ id: '', title: 'As it is', picture: pictures.video }, { id: '16/9', title: '16:9', picture: pictures.wide }, { id: '4/3', title: '4:3', picture: pictures.classic }, { id: '1/1', title: 'Square', picture: pictures.square }, { id: '9/16', title: 'Upright', picture: pictures.upright }]} />
     <PercentField label="Width" value={parseInt(attrs.width) || null} none="full" onChange={width => props.write(objects.setAttribute(props.text, 'width', width ? `${width}%` : null), 'width')} />
   </>
 }
@@ -211,14 +219,15 @@ function QrForm(props) {
     write(next, 'kind')
   }
   return <>
-    <Field label="Opens"><select aria-label="Opens" value={now} onChange={event => change(event.currentTarget.value)}><option value="url">A web page</option><option value="join">The questions, for people to answer</option><option value="follow">The slides, to follow on a phone</option></select></Field>
+    <Choices label="Opens" value={now} onChange={change} options={[{ id: 'url', title: 'A web page', picture: pictures.qrPage }, { id: 'join', title: 'The questions', picture: pictures.qrJoin, hint: 'People answer your questions on their phones' }, { id: 'follow', title: 'The slides', picture: pictures.qrFollow, hint: 'People follow the slides on their phones; publish the talk first' }]} />
     {now === 'url' && <TextSetting of={props} name="url" label="Address" type="url" placeholder="https://" />}
     <TextSetting of={props} name="size" label="Size" type="number" min="80" step="20" placeholder={now === 'url' ? '200' : '420'} />
   </>
 }
 
 const ReferencesForm = props => <>
-  <p class="hint-text">{props.bibliography ? 'Lists the works your slides cite.' : 'Choose a reference file first: menu at the top left, Details of the talk.'}</p>
+  <p class="hint-text">{props.state.deck.deckConfig.bibliography ? 'Lists the works your slides cite, in the style ' + (STYLES.find(({ id }) => id === (props.state.deck.deckConfig.csl ?? ''))?.title ?? props.state.deck.deckConfig.csl) + '.' : 'Lists the works your slides cite. There are none yet.'}</p>
+  <div><button type="button" class="btn is-small" onClick={() => props.onView('sources')}><Icon name="reader" size={13} />Sources of the talk</button></div>
   <ChoiceSetting of={props} name="part" label="Show" options={[['', 'The whole list'], ['1/2', 'The first half'], ['2/2', 'The second half'], ['1/3', 'The first third'], ['2/3', 'The second third'], ['3/3', 'The last third']]} />
 </>
 
@@ -251,7 +260,7 @@ function DataForm(props) {
   const unclear = view?.id !== 'table' && cells && unclearNumber(cells)
   const own = Object.entries(view?.properties ?? {})
   return <>
-    <Field label="Show as" hint={view?.description}><select aria-label="Show as" value={show} onChange={event => choose(event.currentTarget.value)}>{views.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
+    <Choices label="Show as" value={show} onChange={choose} options={views.map(({ id, title, description }) => ({ id, title, hint: description, picture: pictures[id] ?? pictures.dataview }))} />
     <Field label="Paste a table" hint={cells ? 'It takes the place of all the numbers below.' : 'It takes the place of the file.'}><TablePaste onTable={replace} /></Field>
     {cells ? <Field label="Numbers" hint="The first row names the columns."><DataGrid rows={cells} onChange={change} onTable={replace} /></Field>
       : <p class="hint-text">The numbers are in the file <strong>{attrs.src}</strong> beside the slides. <button type="button" class="btn is-small" onClick={() => change([['Name', 'Value'], ['First', '1']])}>Write them here instead</button></p>}
@@ -307,24 +316,36 @@ function PropertySetting({ of, name, schema, columns }) {
 
 // ─── Code, formulas, boxes, columns ──────────────────────────────────────
 
-const LANGUAGES = [['text', 'Plain text'], ['python', 'Python'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['jsx', 'JSX'], ['bash', 'Shell'], ['html', 'HTML'], ['css', 'CSS'], ['json', 'JSON'], ['yaml', 'YAML'], ['sql', 'SQL']]
+const LANGUAGES = [['text', 'Plain text'], ['python', 'Python'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['jsx', 'JSX'], ['bash', 'Shell'], ['html', 'HTML'], ['css', 'CSS'], ['json', 'JSON'], ['yaml', 'YAML'], ['sql', 'SQL'], ['java', 'Java'], ['c', 'C'], ['cpp', 'C++'], ['r', 'R'], ['rust', 'Rust'], ['go', 'Go']]
 const SHORT = { js: 'javascript', py: 'python', ts: 'typescript', sh: 'bash', yml: 'yaml' }
+const RUNS = ['python', 'javascript']
+const USES = [
+  { id: 'read', title: 'To read', picture: pictures.code, hint: 'In colors, without a button' },
+  { id: 'run', title: 'To run', picture: pictures.codeRun, hint: 'A button on the slide runs it and shows what comes out' },
+  { id: 'edit', title: 'To change and run', picture: pictures.codeEdit, hint: 'You change it on the slide while presenting, and readers can too' },
+]
 function CodeForm({ text, write }) {
   const block = objects.readCode(text)
   const set = (change, group) => write(objects.writeCode({ ...block, ...change }), group)
-  const flag = name => ({ checked: block.flags.includes(name), onChange: on => set({ flags: on ? [...block.flags, name] : block.flags.filter(other => other !== name) }, name) })
+  const has = name => block.flags.includes(name)
+  const flags = (names, on) => [...block.flags.filter(other => !names.includes(other)), ...on]
   const language = SHORT[block.language] ?? (block.language || 'text')
-  const runs = ['python', 'javascript'].includes(language)
+  const use = has('editable') ? 'edit' : has('live') ? 'run' : 'read'
+  // Only some languages run in a browser: one that does not takes Python's place.
+  const choose = id => set({ flags: flags(['live', 'editable'], { read: [], run: ['live'], edit: ['live', 'editable'] }[id]), ...(id !== 'read' && !RUNS.includes(language) ? { language: 'python' } : {}) })
+  const known = use === 'read' ? LANGUAGES : LANGUAGES.filter(([id]) => RUNS.includes(id))
   return <>
-    <Field label="Language"><select aria-label="Language" value={language} onChange={event => set({ language: event.currentTarget.value }, 'language')}>
-      {LANGUAGES.map(([id, title]) => <option key={id} value={id}>{title}</option>)}{!LANGUAGES.some(([id]) => id === language) && <option value={language}>{language}</option>}</select></Field>
+    <Choices label="What it is for" options={USES} value={use} onChange={choose} />
+    {use === 'read' ? <Field label="Language"><select aria-label="Language" value={language} onChange={event => set({ language: event.currentTarget.value }, 'language')}>
+      {known.map(([id, title]) => <option key={id} value={id}>{title}</option>)}{!LANGUAGES.some(([id]) => id === language) && <option value={language}>{language}</option>}</select></Field>
+      : <Choices label="Language" columns={2} options={known.map(([id, title]) => ({ id, title }))} value={language} onChange={id => set({ language: id })} />}
     <Field label="Code"><TextArea aria-label="Code" rows={8} value={block.code} onInput={code => set({ code }, 'code')} onKeyDown={event => {
       if (event.key !== 'Tab' || event.shiftKey) return
       event.preventDefault()
       document.execCommand('insertText', false, '  ')
     }} /></Field>
-    <Check label="A button to copy it" {...flag('copy')} />
-    {runs && <><Check label="A button to run it" {...flag('live')} /><Check label="Can be changed while presenting" {...flag('editable')} /></>}
+    {use !== 'read' && <p class="hint-text">It runs in the browser of whoever looks at it, on slides and for readers. Try it with Present.{language === 'python' ? ' Python is loaded the first time, which needs a network.' : ''}</p>}
+    <Check label="A button to copy it" checked={has('copy')} onChange={on => set({ flags: flags(['copy'], on ? ['copy'] : []) }, 'copy')} />
   </>
 }
 
@@ -338,13 +359,13 @@ function FormulaForm({ text, write }) {
   </>
 }
 
-const BOXES = ['note', 'tip', 'important', 'warning', 'caution']
+const BOXES = [['For attention', ['note', 'tip', 'important', 'warning', 'caution', 'example']], ['For a lecture', ['definition', 'theorem', 'lemma', 'corollary', 'proof', 'remark']]]
 function BoxForm({ text, write }) {
   const box = objects.readBox(text)
   const label = type => CALLOUT_LABELS.en[type] ?? type
-  const types = [...new Set([...BOXES, ...Object.keys(CALLOUT_LABELS.en), box.type])]
+  const own = BOXES.some(([, types]) => types.includes(box.type)) ? [] : [box.type]
   return <>
-    <Field label="Kind"><select aria-label="Kind" value={box.type} onChange={event => write(objects.writeBox(text, { ...box, type: event.currentTarget.value }), 'type')}>{types.map(type => <option key={type} value={type}>{label(type)}</option>)}</select></Field>
+    {BOXES.map(([title, types], i) => <Choices key={title} label={title} options={[...types, ...(i ? [] : own)].map(type => ({ id: type, title: label(type), picture: pictures[type] ?? pictures.box }))} value={box.type} onChange={type => write(objects.writeBox(text, { ...box, type }), 'type')} />)}
     <Field label="Title"><input type="text" aria-label="Title" value={box.title} placeholder={label(box.type)} onInput={event => write(objects.writeBox(text, { ...box, title: event.currentTarget.value }), 'title')} /></Field>
   </>
 }

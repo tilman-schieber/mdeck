@@ -10,9 +10,10 @@ import { marked } from 'marked'
 import { includeOf } from '../../core/parseSlides.js'
 import { currentBibliography, renderCitations } from '../../runtime/citations.js'
 import { registry } from '../../runtime/registry.jsx'
+import deckComponents from 'virtual:deck-components'
 import { bulletsToLists } from '../markdownText.js'
 import { EMPTY, readBlocks, withMarks } from './source.js'
-import { isMarked, knowWorks, plainText, readCitation, readInline, writeCitation, setLink, toggleMark, writeInline } from './inline.js'
+import { isMarked, knowWorks, plainText, readInline, setLink, toggleMark, writeInline } from './inline.js'
 import * as edits from './edits.js'
 import { createRichText } from './richText.js'
 import { createTools } from './tools.js'
@@ -25,18 +26,10 @@ const opaque = new Set([...Object.keys(registry), 'svg', 'style', 'script', 'ifr
 const read = content => readBlocks(content, { opaque })
 const unix = text => String(text ?? '').replace(/\r\n?/g, '\n')
 const KINDS = [['h1', 'Heading'], ['h2', 'Subheading'], ['h3', 'Small heading'], ['p', 'Text'], ['ul', 'Bullets'], ['ol', 'Numbers']]
-const INSERTS = [['', 'Add…'], ['formula', 'Formula'], ['footnote', 'Footnote'], ['citation', 'Citation'], ['break', 'New line']]
-const CITED = [['brackets', '(Name, year)'], ['sentence', 'Name (year)'], ['year', '(year)']]
 const ALIGN = [['left', 'Left'], ['center', 'Centred'], ['right', 'Right']]
 const NAMES = { component: '', table: 'Table', code: 'Code', quote: 'Quote', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', blockKatex: 'Formula', hr: 'Line' }
-// The talk's details in the header and footer of its slides, and where each can be shown.
-const DETAILS = { author: ['Author', 'author'], date: ['Date', 'author'], organization: ['Organization', 'organization'], section: ['Section', 'sections'] }
-const WHERE = {
-  author: [['title', 'on the title slide'], ['all', 'on every slide'], ['none', 'not shown']],
-  organization: [['title', 'on the title slide'], ['all', 'on every slide'], ['none', 'not shown']],
-  sections: [['all', 'on every slide of it'], ['none', 'not shown']],
-  numbers: [['slides', 'Numbers on all but the title'], ['all', 'Numbers on every slide'], ['none', 'No slide numbers']],
-}
+// The talk's details in the header and footer of its slides.
+const DETAILS = { author: 'Author', date: 'Date', organization: 'Organization', section: 'Section' }
 const PLACEHOLDER = { heading: 'Heading', item: 'Point', paragraph: 'Text' }
 
 export function createCanvas({ post, mount }) {
@@ -48,6 +41,7 @@ export function createCanvas({ post, mount }) {
   let docs = []
   let selected = null // { kind: 'block', region, index } | { kind: 'meta', key } | { kind: 'picture' }
   let session = null
+  let last = null // where the caret was in the text edited last: { slide, region, at, caret }
   let resume = null
   let hovered = null
   let asking = false
@@ -150,6 +144,7 @@ export function createCanvas({ post, mount }) {
     if (ref.kind === 'rail') return slide.querySelector(`:scope > .slide-${ref.part}`)
     if (ref.kind === 'picture') return slide.querySelector('[data-layout-picture]')
     if (ref.kind === 'part') return slide.querySelectorAll('.slide-area')[ref.index] ?? null
+    if (ref.kind === 'citation') return citesIn(ref.region, ref.leaf)[ref.nth] ?? null
     const block = blockOf(ref)
     if (!block) return null
     const direct = slide.querySelector(`[data-mdeck-i="${ref.region}:${ref.index}"]`)
@@ -163,6 +158,22 @@ export function createCanvas({ post, mount }) {
     const around = { item: 'li', list: 'ul, ol', table: 'table', quote: 'blockquote', callout: '.callout', columns: '.columns', steps: '.steps-container' }[block.kind]
     if (!element) return [...slide.querySelectorAll('[data-mdeck-i]')].map(inner => around && leafless(ref, inner) && inner.closest(around)).find(Boolean) ?? null
     return around ? element.closest(around) : element
+  }
+  // The citations of a text as they are drawn, and as they are written:
+  // [{ start, end, raw }] in the text of its region.
+  function citesIn(region, leaf) {
+    const { element, nodes } = textAt(region, leaf) ?? {}
+    return [...element?.querySelectorAll('cite.citation') ?? []].filter(cite => !nodes || nodes.some(node => node.contains(cite)))
+  }
+  function citationsOf(region, index) {
+    const leaf = docOf(region).leaves[index], content = contentOf(region)
+    let at = leaf?.start
+    return !leaf ? [] : readInline(leaf.text).filter(cell => cell.atom && isCitation(cell.raw)).flatMap(({ raw }) => {
+      const start = content.indexOf(raw, at)
+      if (start < 0 || start >= leaf.end) return []
+      at = start + raw.length
+      return [{ start, end: at, raw }]
+    })
   }
   // A container whose content is only components.
   const leafless = (ref, inner) => {
@@ -324,18 +335,14 @@ export function createCanvas({ post, mount }) {
     }
     return { index: here, key: 'section' }
   }
-  const shownWhere = setting => context.deck.deckConfig.show?.[setting] ?? WHERE[setting][0][0]
-  // The first choice is what a deck does without the setting.
-  const showWhere = values => ({ show: Object.fromEntries(Object.entries(values).map(([setting, value]) => [setting, value === WHERE[setting][0][0] ? null : value])) })
 
-  // A press beside the details, or where none are shown yet: all of them in the bar.
+  // A press beside the details, or where none are shown yet: they are asked for
+  // in the bar. Where each is shown is set on the right (DeckSettings.jsx).
   function askRail(part) {
     closeText()
     const rect = rectOf({ kind: 'rail', part }), meta = context.deck.deckConfig.meta ?? {}
-    const field = key => ({ label: DETAILS[key][0], value: String((key === 'section' ? slideOf(slideIndex()).meta[sectionStart().key] : meta[key]) ?? ''), size: key === 'date' ? 105 : 140, key })
-    const where = (setting, name = '') => ({ label: name ? `${name}: where it is shown` : 'Slide numbers', options: WHERE[setting].map(([id, title]) => [id, name ? `${name} ${title}` : title]), value: shownWhere(setting), setting })
-    const fields = part === 'footer' ? [field('author'), field('date'), where('author', 'Author and date'), where('numbers')]
-      : [field('organization'), where('organization', 'Organization'), field('section'), where('sections', 'Section')]
+    const fields = (part === 'footer' ? ['author', 'date'] : ['organization', 'section'])
+      .map(key => ({ label: DETAILS[key], value: String((key === 'section' ? slideOf(slideIndex()).meta[sectionStart().key] : meta[key]) ?? ''), size: key === 'date' ? 105 : 180, key }))
     selected = null
     show()
     tools.select(rect, [])
@@ -344,18 +351,16 @@ export function createCanvas({ post, mount }) {
     told = undefined
     tools.ask({ fields, done(values) {
       asking = false
-      const changed = values ? fields.flatMap((field, i) => values[i] === field.value ? [] : [[field, values[i]]]) : []
-      const details = changed.filter(([{ key }]) => key && key !== 'section'), settings = changed.filter(([{ setting }]) => setting)
-      const section = changed.find(([{ key }]) => key === 'section')
+      const changed = values ? fields.flatMap(({ key, value }, i) => values[i] === value ? [] : [[key, values[i]]]) : []
+      const section = changed.find(([key]) => key === 'section'), details = changed.filter(([key]) => key !== 'section')
       if (section) sendDetail('section', section[1])
-      const config = { ...(details.length && { meta: Object.fromEntries(details.map(([{ key }, value]) => [key, value || null])) }), ...(settings.length && showWhere(Object.fromEntries(settings.map(([{ setting }, value]) => [setting, value])))) }
-      if (Object.keys(config).length) send({}, { config })
+      if (details.length) send({}, { config: { meta: Object.fromEntries(details.map(([key, value]) => [key, value || null])) } })
       if (!session) { show(); tell() }
     } })
   }
 
   function openDetail(key, element, focus) {
-    openMeta(key, element, focus, { ref: { kind: 'detail', key }, placeholder: DETAILS[key][0], detail: true })
+    openMeta(key, element, focus, { ref: { kind: 'detail', key }, placeholder: DETAILS[key], detail: true })
     tell()
   }
 
@@ -479,6 +484,7 @@ export function createCanvas({ post, mount }) {
     putCode(`\n${/^[ \t]*/.exec(line)[0]}${/[:{[(]\s*$/.test(line) ? '  ' : ''}`)
   }
 
+  const isCitation = raw => /^(?:\[.*)?@/s.test(raw ?? '') && !labelOf(raw)
   const labelOf = raw => /^\[\^([^\]\s]+)\]$/.exec(raw ?? '')?.[1]
   const refersTo = (content, label) => content.split(`[^${label}]`).slice(1).some(after => !after.startsWith(':'))
   const cellsNow = () => rich.read(session.host, { hardSpaces: session.leaf?.text.includes('\u00a0') })
@@ -538,6 +544,7 @@ export function createCanvas({ post, mount }) {
   function closeText({ redraw = true } = {}) {
     if (!session) return
     const { latest, region, restore, dirty } = session
+    if (session.leaf) last = { slide: slideIndex(), region, at: session.leaf.start, caret: session.caret ?? null }
     // The place of the block, which may be gone when nothing was written.
     const at = session.code ? { region, at: session.block.start, kind: 'code' } : session.leaf && { region, at: session.leaf.start }
     const clean = edits.withoutEmpty(latest ?? session.content ?? '', read)
@@ -605,6 +612,11 @@ export function createCanvas({ post, mount }) {
       if (session?.code) closeText()
       if (selected?.kind === 'part') return
       if (selected?.kind === 'picture') return post({ canvasPicture: { remove: true } })
+      if (selected?.kind === 'citation') {
+        const { region, leaf, nth } = selected, { start, end } = citationsOf(region, leaf)[nth], content = contentOf(region)
+        const before = content.slice(0, start).replace(/ $/, '')
+        return apply(region, { content: before + content.slice(end), at: docOf(region).leaves[leaf].start })
+      }
       if (selected?.kind === 'meta') { const { key } = selected; closeText(); return send({}, { meta: { [key]: null } }) }
       if (selected?.kind === 'detail') { const { key } = selected; closeText(); return sendDetail(key, null) }
       const { region } = selected
@@ -664,14 +676,13 @@ export function createCanvas({ post, mount }) {
     steps: () => run((c, d, b) => edits.toggleSteps(c, d, b), { edit: false }),
     unwrap: () => run((c, d, b) => edits.unwrap(c, b), { edit: false }),
     align: side => { const { column = 0 } = session?.leaf ?? {}; run((c, d, b) => edits.changeTable(c, b, side, column), { edit: false, kind: 'table' }) },
-    // A formula, footnote or citation, at the caret or in place of the one at `index`.
+    // A formula or footnote, at the caret or in place of the one at `index`.
     thing(kind, index = null) {
       const range = rich.selection(session.host) ?? { from: 0, to: 0 }
       const cells = cellsNow()
       const from = index ?? range.from, to = index == null ? range.to : index + 1
       const old = index == null ? null : cells[index].raw
       const put = raw => redrawText([...cells.slice(0, from), ...(raw ? [{ atom: true, raw, marks: cells[from - 1]?.marks.filter(mark => mark.type !== 'link' && mark.type !== 'code') ?? [] }] : []), ...cells.slice(to)], { from: from + (raw ? 1 : 0), to: from + (raw ? 1 : 0) })
-      if (kind === 'break') return put('<br>')
       if (kind === 'formula') return ask([{ label: 'Formula in LaTeX, such as x^2', value: old?.replace(/^\$+|\$+$/g, '') ?? '' }], range, ([tex]) => put(tex && `$${tex}$`))
       if (kind === 'footnote') {
         const label = labelOf(old) ?? edits.freeFootnote(Object.keys(docs[slideIndex()] ?? {}).map(region => contentOf(region)))
@@ -682,17 +693,6 @@ export function createCanvas({ post, mount }) {
           session.content = edits.setFootnote(session.content, label, text)
           put(`[^${label}]`)
         })
-      }
-      if (kind === 'citation') {
-        const bib = currentBibliography()
-        const cited = old ? readCitation(old) : { style: 'brackets', page: '', also: '' }
-        if (!cited) return ask([{ label: 'Citation', value: old.slice(1, -1) }], range, ([text]) => put(text && `[${text}]`))
-        if (!bib?.ids.length) return ask([{ label: 'Choose a file with your references under Deck first', value: '' }], range, () => {})
-        const plain = html => Object.assign(document.createElement('template'), { innerHTML: html }).content.textContent.replace(/\s+/g, ' ').trim()
-        const works = bib.ids.map(id => [id, plain(bib.names?.[id] ?? bib.singles[id] ?? '').slice(0, 90) || id]).sort((a, b) => a[1].localeCompare(b[1]))
-        return ask([{ label: 'Work', options: [...(old ? [['', 'No citation']] : []), ...works], value: cited.id ?? works[0][0] }, { label: 'Page, if any', value: cited.page, size: 100 },
-          { label: 'Shown as', options: CITED, value: cited.style }, { label: 'Another work beside it', options: [['', 'no other work'], ...works], value: cited.also }], range,
-        ([id, page, style, also]) => put(id && writeCitation({ id, page, style, also: also === id ? '' : also })))
       }
     },
   }
@@ -744,10 +744,10 @@ export function createCanvas({ post, mount }) {
     const both = [{ icon: 'copy', title: 'Duplicate (⌘D)', run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
     if (selected.kind === 'part') return ['On every slide with this layout', { text: 'Edit layout', title: 'Change the layout of this slide', run: () => post({ canvasKey: 'editLayout' }) }]
     if (selected.kind === 'detail') {
-      const [name, setting] = DETAILS[selected.key]
-      return [selected.key === 'section' ? 'Section, up to the next one' : `${name}, for the whole talk`, { title: 'Where it is shown', options: WHERE[setting].map(([id, title]) => [id, title[0].toUpperCase() + title.slice(1)]), value: shownWhere(setting), run: value => { closeText(); send({}, { config: showWhere({ [setting]: value }) }) } },
+      return [selected.key === 'section' ? 'Section, up to the next one' : `${DETAILS[selected.key]}, for the whole talk`, { icon: 'settings', text: 'Where it is shown', title: 'Where it is shown', run: () => post({ canvasKey: 'talk' }) },
         { icon: 'trash', title: 'Remove', run: act.remove }]
     }
+    if (selected.kind === 'citation') return ['Citation', { icon: 'reader', text: 'Work, page and style', title: 'Its settings on the right', run: () => post({ canvasKey: 'settings' }) }, { icon: 'trash', title: 'Remove', run: act.remove }]
     if (selected.kind === 'meta') return ['Text', { icon: 'trash', title: 'Remove', run: act.remove }]
     if (selected.kind === 'picture') return [{ icon: 'picture', text: 'Choose a picture', title: 'Choose a picture', run: () => choosePictures({ prop: 'image' }) }, { icon: 'trash', title: 'Remove the picture', run: act.remove }]
     const block = blockOf(selected)
@@ -767,7 +767,7 @@ export function createCanvas({ post, mount }) {
       const on = type => isMarked(cells, range.from === range.to ? Math.max(0, range.from - 1) : range.from, Math.max(range.to, range.from), type)
       items.push('-', { icon: 'bold', title: 'Bold (⌘B)', run: () => act.mark('strong', '**'), pressed: on('strong') }, { icon: 'italic', title: 'Emphasis (⌘I)', run: () => act.mark('em', '*'), pressed: on('em') },
         { icon: 'code', title: 'Code (⌘E)', run: () => act.mark('code'), pressed: on('code') }, { icon: 'link', title: 'Link (⌘K)', run: act.link, pressed: on('link') },
-        { title: 'Add to the text', options: INSERTS, value: '', run: what => what && act.thing(what) })
+        '-', { icon: 'formula', title: 'Formula in the text', run: () => act.thing('formula') }, { icon: 'reader', title: 'Citation: cite one of your sources here', run: () => post({ canvasKey: 'sources' }) }, { icon: 'footnote', title: 'Footnote', run: () => act.thing('footnote') })
     }
     if (block.kind === 'item') items.push('-', { icon: 'outdent', title: 'One level up (⇧Tab)', run: act.outdent, disabled: block.parent == null }, { icon: 'indent', title: 'One level down (Tab)', run: act.indent, disabled: at === 0 })
     if (block.kind === 'table') items.push('-', { text: '+ Row', title: 'Add a row below', run: () => act.table('add-row') }, { text: '+ Column', title: 'Add a column to the right', run: () => act.table('add-column') },
@@ -856,9 +856,15 @@ export function createCanvas({ post, mount }) {
     const block = session?.code ? read(content).blocks[session.block.index] : !session && blockOf(selected)
     const about = block ? { slide: slideIndex(), region: selected.region, kind: block.kind, name: block.name ?? null, start: block.start, end: block.end, text: content.slice(block.start, block.end), ...(block.kind === 'code' && { prefix: block.prefix, fenced: block.fenced }), pictures: leavesIn(selected)[0]?.kind === 'pictures' && block.kind !== 'list' }
       : selected?.kind === 'picture' ? { slide: slideIndex(), kind: 'layout-picture' }
+      : selected?.kind === 'citation' ? citedNow()
       : selected?.kind === 'detail' ? { slide: slideIndex(), kind: 'deck-details', part: elementOf(selected)?.closest('.slide-header') ? 'header' : 'footer' } : null
     const described = JSON.stringify(about)
     if (described !== told) { told = described; post({ canvasSelection: about }) }
+  }
+
+  function citedNow() {
+    const { region, leaf, nth } = selected, cited = citationsOf(region, leaf)[nth]
+    return cited ? { slide: slideIndex(), region, kind: 'citation', name: null, start: cited.start, end: cited.end, text: cited.raw } : null
   }
 
   // ─── Pictures ───────────────────────────────────────────────────────────
@@ -934,7 +940,12 @@ export function createCanvas({ post, mount }) {
       event.stopPropagation()
       const atom = event.target.closest('.mdeck-atom')
       const index = atom && rich.indexOf(session.host, atom), raw = atom && cellsNow()[index]?.raw
-      const kind = !raw ? null : labelOf(raw) ? 'footnote' : /^\$/.test(raw) ? 'formula' : /^(?:\[.*)?@/.test(raw) ? 'citation' : null
+      if (isCitation(raw)) {
+        const nth = cellsNow().slice(0, index).filter(cell => cell.atom && isCitation(cell.raw)).length
+        event.preventDefault()
+        return select({ kind: 'citation', region: session.region, leaf: session.leaf.index, nth })
+      }
+      const kind = !raw ? null : labelOf(raw) ? 'footnote' : /^\$/.test(raw) ? 'formula' : null
       if (kind) { event.preventDefault(); act.thing(kind, index) }
       return
     }
@@ -947,6 +958,11 @@ export function createCanvas({ post, mount }) {
     if (found.ref.kind === 'rail') { event.preventDefault(); return askRail(found.ref.part) }
     if (found.detail) return openDetail(found.ref.key, found.detail, false)
     if (found.meta) return openMeta(found.ref.key, found.meta, false)
+    const cite = found.leaf && event.target.closest('cite.citation')
+    if (cite) {
+      const { region } = found.ref, nth = citesIn(region, found.leaf.index).indexOf(cite)
+      if (nth >= 0) { event.preventDefault(); return select({ kind: 'citation', region, leaf: found.leaf.index, nth }) }
+    }
     if (found.leaf && found.leaf.kind !== 'pictures') {
       const { region } = found.ref
       const { x, y } = { x: event.clientX, y: event.clientY }
@@ -1135,7 +1151,11 @@ export function createCanvas({ post, mount }) {
   }, true)
   document.addEventListener('input', event => { if (session?.host.contains(event.target)) typing(event) }, true)
   document.addEventListener('compositionend', event => { if (session?.code && session.host.contains(event.target)) codeTyped() }, true)
-  document.addEventListener('selectionchange', () => { if (session && !asking) show() })
+  document.addEventListener('selectionchange', () => {
+    if (!session) return
+    if (session.leaf) session.caret = rich.selection(session.host)?.to ?? session.caret
+    if (!asking) show()
+  })
   document.addEventListener('focusout', () => {
     // Into another window or the editor around the frame: what is typed is
     // sent already, the text only stops being edited.
@@ -1231,14 +1251,41 @@ export function createCanvas({ post, mount }) {
     apply(region, edits.insertFirst(contentOf(region), `# ${EMPTY}`), { edit: true })
   }
 
-  function command({ insert: what, markdown, edit }) {
+  // Opens the text the caret was in, or the slide's last one, or a new one.
+  function backToText() {
+    if (session?.leaf) return true
+    const here = last?.slide === slideIndex() ? docOf(last.region).leaves.find(leaf => leaf.start === last.at) : null
+    const texts = region => docOf(region).leaves.filter(leaf => leaf.block != null && leaf.kind !== 'pictures' && ['paragraph', 'item'].includes(docOf(region).blocks[leaf.block].kind))
+    const region = here ? last.region : [selected?.region, ...Object.keys(docs[slideIndex()] ?? {}).reverse()].find(name => name && texts(name).length)
+    const leaf = here ?? (region && ((blockOf(selected) && leavesIn(selected).findLast(leaf => texts(region).includes(leaf))) || texts(region).at(-1)))
+    if (leaf && openText({ region, leaf }, { caret: here ? last.caret : null })) return true
+    insert(EMPTY, { edit: true })
+    return !!session?.leaf
+  }
+
+  // `inline` goes into the text at the caret; `ask` asks for something to put
+  // there: a formula or a footnote.
+  function command({ insert: what, markdown, edit, inline, ask: thing }) {
     window.focus()
+    if (inline || thing) {
+      if (!backToText()) return
+      if (thing) return act.thing(thing)
+      const cells = cellsNow(), to = rich.selection(session.host)?.to ?? cells.length
+      // Apart from the words around it.
+      const space = cells[to - 1] && (cells[to - 1].atom || !/[\s([]/.test(cells[to - 1].char)) ? [{ char: ' ', marks: [] }] : []
+      const after = cells[to] && (cells[to].atom || /[\p{L}\p{N}(]/u.test(cells[to].char)) ? [{ char: ' ', marks: [] }] : []
+      const added = [...space, { atom: true, raw: inline, marks: [] }, ...after]
+      redrawText([...cells.slice(0, to), ...added, ...cells.slice(to)], { from: to + added.length, to: to + added.length })
+      return
+    }
     if (what === 'heading') insertHeading()
     else if (what === 'text') insert(EMPTY, { edit: true })
     else if (what === 'list') insert(`- ${EMPTY}`, { edit: true })
     else if (what === 'numbers') insert(`1. ${EMPTY}`, { edit: true })
     else if (markdown) insert(markdown, { edit: !!edit })
   }
+
+  post({ canvasParts: Object.keys(deckComponents) })
 
   // ─── The frame's part ───────────────────────────────────────────────────
 
