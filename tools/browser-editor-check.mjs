@@ -82,6 +82,8 @@ try {
     await picture(page, 'failed.png')
     throw new Error(`Condition did not become true: ${expression}`)
   }
+  // Until the page from before is gone, it would answer in place of the new one.
+  const reload = async page => { await page.evaluate('window.__before = true'); await page.reload(); await until(page, '!window.__before') }
   const picture = async (page, name) => { if (pictures) writeFileSync(resolve(pictures, name), await page.screenshot()) }
   // The preview's slide shown; undefined while the frame loads.
   const slide = "document.querySelector('.preview iframe')?.contentDocument?.querySelector('[data-deck-active]')"
@@ -116,11 +118,11 @@ try {
   await until(page, `!!${button('Create')}`)
   await page.evaluate(`${button('Back')}.click()`)
   await until(page, `!!${welcome}`)
-  await page.reload()
+  await reload(page)
   await until(page, `document.readyState === 'complete' && !!${slide} && !!${welcome}`)
   await page.evaluate(`${card('Why is the sky blue?')}.click()`)
   await until(page, "!document.querySelector('.modal')")
-  await page.reload()
+  await reload(page)
   await until(page, `document.readyState === 'complete' && !!${slide}?.textContent.includes('Why is the sky blue?')`)
   assert.equal(await page.evaluate("!!document.querySelector('.modal')"), false, 'it asks only once')
   await begin(page)
@@ -143,7 +145,7 @@ try {
   })()`)
   await until(page, `(() => { const image = ${slide}?.querySelector('img[src*="my-garden"]'); return image?.naturalWidth === 640 })()`)
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
-  await page.reload()
+  await reload(page)
   await until(page, `document.readyState === 'complete' && ${slide}?.querySelector('img[src*="my-garden"]')?.naturalWidth === 640 && ${slide}?.textContent.includes('Our garden')`)
   await picture(page, 'edited.png')
 
@@ -229,7 +231,7 @@ try {
   await shows('layout', "slide.textContent.includes('Own layout') && !slide.querySelector('.own-banner')")
 
   await openZip(deckZip(), 'Open and run its code')
-  await deck.reload()
+  await reload(deck)
   await shows('start', "slide.querySelector('img[src*=bilder]')?.naturalWidth === 1 && slide.querySelectorAll('.slide-ink path').length === 1")
   assert.equal(await deck.evaluate('window.__inlineRan === undefined'), true, 'scripts written into a deck do not run')
   await shows('data', "slide.querySelectorAll('.dataview--bar svg path').length === 2")
@@ -385,7 +387,7 @@ try {
   await until(page, `!!${button('Delete hello.txt')}`)
   await page.evaluate(`${button('Delete hello.txt')}.click()`)
   await until(page, `/Deleted hello/.test(document.querySelector('.files-form').textContent) && !${labelled('Delete hello.txt')}`)
-  await deck.reload()
+  await reload(deck)
   await shows('widget', partSays('Clicks: 7 times'))
   await shows('data', "slide.textContent.includes('9.4')")
 
@@ -399,7 +401,7 @@ try {
   await asMarkdown(page)
   await page.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = area.value.replace('Opened from a zip', 'Aus einem Zip'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
   await until(page, "document.querySelector('.editor-status').classList.contains('is-saved')")
-  await deck.reload()
+  await reload(deck)
   await shows('start', "slide.textContent.includes('Aus einem Zip')")
   await page.evaluate("window.__before = true")
   await openMenu('Files', `!!${button('Edit English slides.en.md')}`)

@@ -1,6 +1,6 @@
 // The browser-only editor without a network, in a real Chrome: it starts,
 // shows a deck with pictures and code of its own and presents it, after one
-// visit; and a new version takes over once its windows are closed.
+// visit; and a new version takes over with a reload when no other window is open.
 //   npm run test:offline [-- screenshot-folder]
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -24,11 +24,16 @@ let online = true
 let release
 const held = new Promise(done => { release = done })
 const files = serveDirectory(dist)
+// What the slide needs last comes slowly; `asked` has what was asked for until then.
+const LAST = /_mdeck\/proposed-.*\.js/
+let asked = [], askedBefore
 const server = createServer((request, response) => {
   if (!online) return request.socket.destroy()
   response.setHeader('Cache-Control', 'no-store')
   request.url = request.url.replace(/^\/(?=\?|$)/, '/index.html')
-  if (/icon-512/.test(request.url)) held.then(() => files.emit('request', request, response))
+  if (!askedBefore) asked.push(request.url)
+  if (LAST.test(request.url) && !askedBefore) setTimeout(() => { askedBefore ??= asked; files.emit('request', request, response) }, 800)
+  else if (/icon-512/.test(request.url)) held.then(() => files.emit('request', request, response))
   else files.emit('request', request, response)
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
@@ -57,6 +62,8 @@ try {
   const first = await browser.open(`${address}editor.html`)
   await until(first, `!!${preview}`)
   assert.ok(!await first.evaluate(isKept), 'the editor opens before all its files are kept')
+  assert.ok(askedBefore, 'the slide needs the file that comes slowly')
+  assert.ok(!askedBefore.some(url => /icon-512/.test(url)), 'the files for later are asked for only once a slide shows')
   release()
   await until(first, isKept)
   await first.evaluate("document.querySelector('.talk-menu').click()")
@@ -99,22 +106,27 @@ try {
   // line: Debian's Chromium 156 at times never fetches the new version.
   await editor.evaluate('navigator.serviceWorker.getRegistration().then(registration => { registration.update().catch(() => {}); return true })')
   await until(editor, 'navigator.serviceWorker.getRegistration().then(registration => !!registration.waiting)')
+  // While another window is open, a reload keeps the version; alone, it takes the new one.
+  const other = await browser.open(`${address}?view=deck`)
+  await until(other, "document.querySelector('deck-stage')?.length > 0")
+  const isNew = "'newVersion' in document.documentElement.dataset"
+  await editor.evaluate('window.__before = true')
   await editor.send('Page.reload')
-  await until(editor, `!!${preview}`)
-  assert.equal(await editor.evaluate("'newVersion' in document.documentElement.dataset"), false, 'an open editor stays at its version')
-  await editor.close()
+  await until(editor, `!window.__before && ${preview}?.textContent.includes('Opened from a zip')`)
+  assert.equal(await editor.evaluate(isNew), false, 'an open window stays at its version')
+  await other.close()
   // Chrome lets go of a closed window only some moments later.
   let taken = false
   for (let tries = 0; tries < 10 && !taken; tries++) {
     await new Promise(done => setTimeout(done, 500))
-    const next = await browser.open(`${address}editor.html`)
-    await until(next, `${preview}?.textContent.includes('Opened from a zip')`)
-    const kept = await next.evaluate(versions)
-    taken = await next.evaluate("'newVersion' in document.documentElement.dataset") && kept.length === 1 && kept[0] !== before
-    await next.close()
+    await editor.evaluate('window.__before = true')
+    await editor.send('Page.reload')
+    await until(editor, `!window.__before && ${preview}?.textContent.includes('Opened from a zip')`)
+    const kept = await editor.evaluate(versions)
+    taken = await editor.evaluate(isNew) && kept.length === 1 && kept[0] !== before
   }
-  assert.ok(taken, 'the new version takes over, and the old one is deleted')
-  console.log('Without a network the browser-only editor starts, shows a deck with its code and presents it; a new version takes over once its windows are closed.')
+  assert.ok(taken, 'a reload takes the new version, and the old one is deleted')
+  console.log('Without a network the browser-only editor starts, shows a deck with its code and presents it; a new version takes over with a reload.')
 } finally {
   await browser.close()
   server.closeAllConnections()

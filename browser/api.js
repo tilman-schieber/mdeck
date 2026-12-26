@@ -6,7 +6,7 @@ import { files } from './node/fs.js'
 import { dirname } from './node/path.js'
 import { builtinExtensionsRoot, deckRoot } from './paths.js'
 import { keepPicture, fileUrl } from './store.js'
-import { underWorker } from './worker.js'
+import { takeNewVersion, underWorker } from './worker.js'
 import { serializeRegistry } from '../src/extensions/discover.js'
 import { installForAll, offeredPackages, removeHere, target } from '../src/extensions/installed.js'
 import { createExtensionStore } from '../src/extensions/store.js'
@@ -24,7 +24,7 @@ export class ConflictError extends Error {
 // Pictures need the service worker. Where there is none (some private
 // windows), the editor works without them.
 const worker = navigator.serviceWorker
-  ? navigator.serviceWorker.register('./files-worker.js').then(() => navigator.serviceWorker.ready).then(underWorker).then(() => true, () => false)
+  ? navigator.serviceWorker.register('./files-worker.js').then(() => navigator.serviceWorker.ready).then(takeNewVersion).then(underWorker).then(() => true, () => false)
   : Promise.resolve(false)
 
 let loaded

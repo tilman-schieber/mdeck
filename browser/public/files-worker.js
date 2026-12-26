@@ -16,10 +16,15 @@ const FONTS = 'mdeck-browser-fonts', FONT_SHEETS = /^https:\/\/fonts\.(googleapi
 const isKept = () => caches.match(new URL('editor.html', SCOPE).href, { cacheName: APP + VERSION })
 const keep = async () => (await caches.open(APP + VERSION)).addAll(FILES.map(file => new Request(new URL(file, SCOPE), { cache: 'no-cache', priority: 'low' })))
 let keeping = null
-const keepOnce = () => keeping ??= (async () => { if (FILES.length && !await isKept()) await keep() })().catch(() => {}).finally(() => { keeping = null })
+const keepOnce = () => keeping ??= (async () => { if (FILES.length && !await isKept()) { writing.begin(); await keep() } })().catch(() => {}).finally(() => { keeping = null; writing = notWriting() })
+// Looking into the cache waits until all of them are written, also a look that
+// began just before. `writing.begun` answers in its place.
+const notWriting = () => { let begin; const begun = new Promise(done => { begin = () => done('writing') }); return { begin, begun } }
+let writing = notWriting()
 
 // A new version waits until no window of the one before is open: an editor and
-// the slides it opens later must be of the same version.
+// the slides it opens later must be of the same version. An editor that is the
+// only window asks for it when it starts, and loads anew (worker.js).
 self.addEventListener('install', event => event.waitUntil((async () => {
   const before = (await caches.keys()).some(name => name.startsWith(APP))
   if (!before) return self.skipWaiting()
@@ -35,9 +40,16 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 let held = null
 self.addEventListener('message', event => {
   if (event.data === 'claim') event.waitUntil(self.clients.claim())
+  if (event.data === 'take over') event.waitUntil(takeOver(event.ports[0]))
   if (event.data === 'keep') event.waitUntil(keepOnce())
   if (event.data?.hold) event.waitUntil(Promise.all(event.data.hold.map(name => caches.open(name))).then(open => { held = open; event.ports[0]?.postMessage('held') }))
 })
+async function takeOver(port) {
+  const windows = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(client => client.frameType !== 'nested')
+  const alone = windows.length === 1
+  port.postMessage(alone)
+  if (alone) await self.skipWaiting()
+}
 self.addEventListener('fetch', event => {
   const { request } = event
   const url = new URL(request.url)
@@ -52,10 +64,9 @@ self.addEventListener('fetch', event => {
 async function own(request, path, search) {
   // The address by itself is the deck's page, as in `mdeck edit`; people want the editor.
   if (!path && !search && request.destination === 'document') return Response.redirect(new URL('editor.html', SCOPE))
-  // Looking into the cache would wait until all of them are written.
-  if (keeping) try { return await fetch(request) } catch { /* no network: maybe they are there already */ }
-  const kept = await caches.match(new URL(path || 'index.html', SCOPE).href, { cacheName: APP + VERSION })
-  return kept ?? fetch(request)
+  const look = caches.match(new URL(path || 'index.html', SCOPE).href, { cacheName: APP + VERSION })
+  if (await Promise.race([look, writing.begun]) === 'writing') try { return await fetch(request) } catch { /* no network: maybe they are there already */ }
+  return await look ?? fetch(request)
 }
 
 // A font file never changes at its address; a list of them may.
