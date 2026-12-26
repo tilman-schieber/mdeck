@@ -206,7 +206,7 @@ export function App() {
     remove: () => change(removeSlides),
     duplicate: () => change(duplicateSlides),
     markdown: () => panel.toggle('markdown'),
-    find: () => { panel.show('find'); setTimeout(() => document.querySelector('.editor-panel input[aria-label="Find"]')?.select()) },
+    find: () => { panel.show('find'); setTimeout(() => { const field = document.querySelector('.editor-panel input[aria-label="Find"]'); if (field !== document.activeElement) field?.select() }) },
     // What the slide's own tools leave to a panel.
     sources: () => panel.show('sources'),
     talk: () => panel.show('talk'),

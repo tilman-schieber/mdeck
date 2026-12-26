@@ -46,7 +46,8 @@ function best(models, role) {
  */
 export function pickModel(connection, models, role) {
   const wanted = connection.models?.[role]
-  if (wanted) return { model: models.find(model => model.id === wanted) ?? { id: wanted }, chosen: true }
+  // One that turned out to be of no use is no choice any more.
+  if (wanted && connection.learned?.[wanted]?.form !== 'none') return { model: models.find(model => model.id === wanted) ?? { id: wanted }, chosen: true }
   const sorted = { quick: [], strong: [], unknown: [], none: [] }
   for (const model of models) sorted[roleOf(model, connection.learned)].push(model)
   const other = role === 'quick' ? 'strong' : 'quick'

@@ -3,6 +3,7 @@ import { store, loadFiles, readAgain, onDeckChange, onFilesChange, embedded } fr
 import { formatReferences, namesNewFile, useReferences } from './references.js'
 import { underWorker } from './worker.js'
 import { prepareCode } from './code.jsx'
+import { readPartScript } from './partScript.js'
 import { liveSession } from './live.js'
 import { isDataFile } from '../src/core/pictureNames.js'
 import { relayed } from '../src/core/devPath.js'
@@ -13,7 +14,7 @@ start()
 async function start() {
   if (embedded) return startEmbedded()
   await Promise.all([loadFiles(), navigator.serviceWorker?.getRegistration().then(underWorker).catch(() => {})])
-  await Promise.all([formatReferences(store.read().source), prepareCode()])
+  await Promise.all([formatReferences(store.read().source), prepareCode(), readPartScript()])
   const { giveSession } = await import('../src/live/client.js')
   giveSession(liveSession())
   await import('./host.js')
@@ -60,7 +61,7 @@ async function keepRest() {
 async function startEmbedded() {
   // A folder to host opens as slides, a file that is sent for reading.
   globalThis.mdeckDefaultView = embedded.view ?? 'reader'
-  await loadFiles()
+  await Promise.all([loadFiles(), readPartScript()])
   useReferences(embedded.references)
   // Readers of a published deck see what was answered; who follows the talk
   // or steers it (relay.js) is connected.

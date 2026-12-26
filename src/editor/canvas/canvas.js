@@ -906,7 +906,18 @@ export function createCanvas({ post, mount }) {
     return { left: rect.left, top: rect.top, height: rect.height, size: parseFloat(style.fontSize) * scale, family: style.fontFamily, weight: style.fontWeight, color: style.color, align: style.textAlign, rtl: style.direction === 'rtl' }
   }
 
+  // A chart, a picture or a component gets its size only some moments after it is drawn.
+  const sized = new ResizeObserver(() => requestAnimationFrame(() => show()))
+  let watched = null
+  function watchSize() {
+    const element = (selected && elementOf(selected)) || null
+    if (element === watched) return
+    sized.disconnect()
+    watched = element
+    if (element) sized.observe(element)
+  }
   function show() {
+    watchSize()
     tools.placeholder(null)
     const rect = selected && rectOf(selected)
     if (!resizing) tools.edges(document.documentElement.hasAttribute('data-canvas-dragging') ? [] : edges())

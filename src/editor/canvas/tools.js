@@ -22,7 +22,7 @@ const STYLE = `
 .bar hr { width: 1px; height: 18px; margin: 0 3px; border: 0; background: #48484c; }
 .bar .name { padding: 0 8px; color: #b8b8bd; }
 .bar .group { display: flex; gap: 1px; }
-.bar input { width: 240px; height: 28px; border: 1px solid #48484c; border-radius: 5px; background: #111; color: #eee; padding: 0 8px; }
+.bar input { width: 240px; max-width: calc(100vw - 60px); box-sizing: border-box; height: 28px; border: 1px solid #48484c; border-radius: 5px; background: #111; color: #eee; padding: 0 8px; }
 .grip { position: fixed; width: 22px; height: 28px; border-radius: 5px; background: #1c1c1e; color: #ccc; display: flex; align-items: center; justify-content: center; cursor: grab; box-shadow: 0 1px 6px rgb(0 0 0 / 0.35); touch-action: none; }
 .grip:hover { background: #3a3a3e; }
 .edge { position: fixed; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ew-resize; }
@@ -44,6 +44,9 @@ const STYLE = `
 const place = (element, { left, top, width, height }, by = 0) => {
   Object.assign(element.style, { left: `${left - by}px`, top: `${top - by}px`, width: `${width + 2 * by}px`, height: `${height + 2 * by}px` })
 }
+
+// On a phone the slide is small, and the frame would run through the line above.
+const small = matchMedia('(max-width: 700px)')
 
 export function createTools({ onGrip, onEdge }) {
   const host = document.createElement('div')
@@ -69,7 +72,7 @@ export function createTools({ onGrip, onEdge }) {
   let shown = '', live = [], answer = null
   return {
     host, bar,
-    hover(rect) { hover.hidden = !rect; if (rect) place(hover, rect, 4) },
+    hover(rect) { hover.hidden = !rect; if (rect) place(hover, rect, small.matches ? 2 : 4) },
     placeholder(at) {
       prompt.hidden = !at
       if (!at) return
@@ -86,7 +89,7 @@ export function createTools({ onGrip, onEdge }) {
       grip.hidden = !rect || !movable
       if (!rect) { shown = ''; return }
       selected.classList.toggle('is-text', text)
-      place(selected, rect, 6)
+      place(selected, rect, small.matches ? 3 : 6)
       live = items
       const described = JSON.stringify(items)
       if (described !== shown) {
