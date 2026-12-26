@@ -52,6 +52,8 @@ async function openDeck(next, trusted) {
     await globalThis.caches?.delete(cacheName(id))
     throw full(error)
   }
+  // The editor then looks for slides that are too full (App.jsx).
+  if (next.imported) history.replaceState(null, '', `${location.pathname}?imported`)
   location.reload()
 }
 async function takeUp(id) {
@@ -119,7 +121,7 @@ export function DeckMenu({ flush, commands }) {
     const { pptxTalk } = await import('../src/import/pptxTalk.js')
     const name = file.name.replace(/\.[^.]+$/, '').trim()
     const { text, slides, pictures, left } = await pptxTalk(name, await bytesOf(file))
-    const next = { source: text, file: `${fileNameFor(name)}.md`, folder: fileNameFor(name), files: Object.fromEntries(pictures.map(({ path, data }) => [path, data])) }
+    const next = { source: text, file: `${fileNameFor(name)}.md`, folder: fileNameFor(name), files: Object.fromEntries(pictures.map(({ path, data }) => [path, data])), imported: true }
     // The page is loaded anew with the deck, so what stayed behind is said first.
     if (left.length) setStep({ name: 'brought', next, slides, left })
     else await open(next, false)

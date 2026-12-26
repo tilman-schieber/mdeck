@@ -27,6 +27,14 @@ A right-click, or the **⋯** on a slide, shows what else you can do:
 
 The button above the list swaps the pictures for titles, which helps in a long talk.
 
+## Slides that are too full
+
+A slide with more on it than fits has a yellow dot in the list, and a line below it says so. Beside it is what you can do:
+
+- **Make it compact** makes text, heading and gaps smaller, as far as needed. It is there only when the text stays large enough to read. **Text size** in the settings on the right changes it back (`compact: 80` in the file).
+- **Split into … slides** shares the text out, at smaller headings or lines in bold where there are any, else between paragraphs and points. The heading is on each of the slides, and your notes stay with the first.
+- **Shorten with AI** opens **Ask AI**, where **Shorten** proposes fewer words. When you accept, your words as they were go into the notes.
+
 ## Start from an outline
 
 **New slide**, then **Paste an outline**, turns notes into slides. Write a line for each slide and its points below it, indented or as a list:
@@ -47,9 +55,10 @@ An outline or a list copied from Word works too, and so does Markdown, where hea
 
 ## Ask an AI
 
-Press **Ask AI** at the top right and say what you want: “two slides on how a vaccine works, for pupils of 14”, “make this shorter”, “explain the second point with a chart”. Four buttons do the most common things:
+Press **Ask AI** at the top right and say what you want: “two slides on how a vaccine works, for pupils of 14”, “make this shorter”, “explain the second point with a chart”. Five buttons do the most common things:
 
 - **Fix spelling** corrects spelling, grammar and punctuation, one word at a time, and leaves your wording alone.
+- **Shorten** says the same in fewer words, for a slide that is too full, and puts your words into the notes.
 - **Other layouts** shows the slide in up to three other arrangements. One of them may be a new layout, which is then yours to use and change.
 - **New slides** writes slides from your description, with notes on what to say.
 - **Interactive part** makes something to try out, such as a curve with a slider. It moves on the audience's screen when you move it.

@@ -77,6 +77,10 @@ const pictureRefs = text => {
   return refs
 }
 
+// A slide's text for its notes: without its heading, blocks, pictures and components.
+const plainWords = slide => Object.values(slide.regions).map(({ content }) => content).join('\n\n').replace(/^\s*# .*\n?/, '')
+  .split('\n').filter(line => !/^\s*(?::::|\+\+\+|<|!\[)/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+
 export class Review {
   // `items` are the changes in the order they came: { id, change, key, was,
   // group, problems, message … }, `state(item)` says where each stands.
@@ -207,6 +211,11 @@ export class Review {
       const notes = old?.blocks.some(block => block.type === 'notes') && old.meta.notes
       // Notes the AI did not see, or left out, are kept.
       if (notes && !found.slide.blocks.some(block => block.type === 'notes')) edit(({ deck, slide }) => setSlideNotes(deck, slide.id, notes))
+      // A shortened slide has room for text of the normal size, and its words as they were go into the notes.
+      if (from.keepWords && old && change.kind === 'slide') {
+        edit(({ deck, slide }) => setSlideMeta(deck, slide.id, { compact: undefined }))
+        edit(({ deck, slide }) => setSlideNotes(deck, slide.id, [old.meta.notes, plainWords(old)].filter(Boolean).join('\n\n')))
+      }
     } else if (found.slide.authoredMeta.id != null && this.texts.some(text => slideOf(text)?.slide.authoredMeta.id === found.slide.authoredMeta.id)) edit(({ deck, slide }) => setSlideMeta(deck, slide.id, { id: undefined }))
     if (change.kind === 'interactive') {
       if (!NAME.test(change.name)) { item.problems.push(`"${change.name}" cannot be the name of a component: letters and digits, starting with a capital`); return }
@@ -270,6 +279,8 @@ export class Review {
     const at = this.keys.indexOf(item.newKey)
     return at >= 0 ? at : item.after ? this.positionOf(item) : -1
   }
+  /** The number of the slide that a moved one would follow now, 0 for the start. */
+  afterOf(item) { return item.after ? this.keys.indexOf(item.after.find(key => this.keys.includes(key))) + 1 : 0 }
   positionOf(item) {
     const anchor = item.after.find(key => this.keys.includes(key))
     let at = anchor === undefined ? 0 : this.keys.indexOf(anchor) + 1

@@ -78,6 +78,36 @@ deck-stage[data-ink-hidden] .slide-ink { display: none; }
   color: var(--ink-soft);
 }
 
+/* ── Compact slides ──────────────────────────────────────────────────────── */
+/* `compact: 80` sets text, headings and gaps at 80 % of the theme's sizes, but
+   text never below 24px (or the theme's own size, where that is smaller). The
+   sizes are worked out on the slide and used in what is on it, because a
+   variable cannot stand for itself. The header, the footer and the notes at
+   the bottom keep theirs. */
+.slide[data-compact] {
+  --compact-display: calc(var(--fs-display) * var(--compact));
+  --compact-title: calc(var(--fs-title) * var(--compact));
+  --compact-focus: calc(var(--fs-focus) * var(--compact));
+  --compact-h: calc(var(--fs-h) * var(--compact));
+  --compact-sub: max(min(24px, var(--fs-sub)), calc(var(--fs-sub) * var(--compact)));
+  --compact-body: max(min(24px, var(--fs-body)), calc(var(--fs-body) * var(--compact)));
+  /* Gaps give way twice as fast as letters. */
+  --compact-gap-title: calc(var(--gap-title) * var(--compact) * var(--compact));
+  --compact-gap-item: calc(var(--gap-item) * var(--compact) * var(--compact));
+}
+.slide[data-compact] > :not(.slide-header, .slide-footer, .slide-footnotes, .slide-citations, .slide-ink) {
+  --fs-display: var(--compact-display);
+  --fs-title: var(--compact-title);
+  --fs-focus: var(--compact-focus);
+  --fs-h: var(--compact-h);
+  --fs-sub: var(--compact-sub);
+  --fs-body: var(--compact-body);
+  --gap-title: var(--compact-gap-title);
+  --gap-item: var(--compact-gap-item);
+}
+.slide[data-compact] :is(.slide-body, .split-left, .split-right, .text-pane, [data-region]) > :is(p, ul, ol),
+.slide[data-compact] :is(.slide-body, .split-left, .split-right, .text-pane, [data-region]) > :is(ul, ol) li { line-height: 1.32; }
+
 /* ── Image + text layout ─────────────────────────────────────────────────── */
 /* Gap default 100px — FHNW and editorial override to 96px in their templates.css */
 .slide--image-text .slide-body {

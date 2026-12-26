@@ -112,7 +112,10 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea, f
 .preview-tools .spacer { flex: 1; }
 .preview.is-canvas .preview-frame { padding: 0; }
 .preview.is-canvas .preview-frame iframe { height: 100%; background: #0b0b0b; box-shadow: none; }
+.full-slide { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; flex: none; padding: 6px 12px; border-top: 1px solid #222; background: #2b2415; color: #f0d9a0; font-size: 13px; }
+.full-slide .spacer { flex: 1; }
 .notes-bar { position: relative; flex: none; border-top: 1px solid #222; background: #111; }
+.notes-bar.is-waiting { margin: 0; padding: 12px; color: #a1a1a6; font-size: 13px; }
 .notes-bar .preview-tools { gap: 14px; padding: 5px 12px 5px 8px; border: 0; }
 .notes-bar textarea { display: block; width: calc(100% - 24px); margin: 0 12px 10px; max-height: min(26vh, 118px); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; resize: none; }
 .notes-toggle { appearance: none; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 5px; border: 0; border-radius: 5px; background: none; color: #d0d0d0; font: inherit; cursor: pointer; white-space: nowrap; }
@@ -151,6 +154,8 @@ details.more > .form { padding: 10px 0 0; }
 .diagnostics li code { opacity: 0.7; margin-right: 6px; }
 .banner { display: flex; gap: 10px; align-items: center; padding: 8px 14px; background: #3a2a1a; color: #f3d9b1; border-bottom: 1px solid #5a3a1a; }
 .banner .spacer { flex: 1; }
+.banner.is-note { background: #17242e; color: #cfe0fb; border-bottom-color: #29455a; }
+.text-link { appearance: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .modal-scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 100; }
 .modal { background: #161616; border: 1px solid #2a2a2a; border-radius: 10px; padding: 18px; width: min(90vw, 560px); max-height: 80vh; overflow: auto; }
 .modal h2 { margin: 0 0 12px; font-size: 14px; color: #eee; }

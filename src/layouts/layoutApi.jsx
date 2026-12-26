@@ -7,6 +7,7 @@ import { scanTags, closeTags } from '../core/tags.js'
 import { expandPollLists } from '../core/pollList.js'
 import { expandDataTags } from '../core/dataTag.js'
 import { textDirection } from '../core/languages.js'
+import { compactSize } from '../core/compact.js'
 import { sourceLines, fenceState } from '../core/source.js'
 import { InkLayer } from '../runtime/ink/InkLayer.jsx'
 import themedSvgs from 'virtual:deck-svgs'
@@ -293,7 +294,9 @@ export function SlideFrame({ meta = {}, props = {}, deckConfig = {}, index = 0, 
   const dir = textDirection(deckConfig.lang) === 'rtl' ? 'rtl' : undefined
   // Its own hotspots setting, if any (runtime/hotspots.js).
   const hotspots = meta.hotspots == null ? undefined : String(meta.hotspots)
-  return <section class={classes} dir={dir} data-slide-id={id} data-label={`${slideNum(index)} ${manifest.title}`} data-hotspots={hotspots}>
+  // Smaller text, headings and gaps (assets/base.css).
+  const compact = compactSize(meta)
+  return <section class={classes} dir={dir} data-compact={compact ?? undefined} style={compact ? { '--compact': String(compact / 100) } : undefined} data-slide-id={id} data-label={`${slideNum(index)} ${manifest.title}`} data-hotspots={hotspots}>
     {frame !== 'none' && <SlideHeader deckConfig={deckConfig} logo={deckConfig.meta?.logo} logoDark={deckConfig.meta?.['logo-dark']} isTitle={title} right={frame === 'chapter' ? meta.part ?? '' : meta.section ?? ''} />}
     {children}
     <SlideFootnotes html={footnotesHtml} />

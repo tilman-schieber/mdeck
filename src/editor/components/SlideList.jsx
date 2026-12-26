@@ -13,7 +13,7 @@ const key = (mac, other) => isMac ? mac : other
 
 // The deck's slides, as pictures or as a list of titles: selected, moved and
 // changed here. `act` has what can be done to the selected ones (App.jsx).
-export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, page, drawn, act, proposed = null }) {
+export function SlideList({ deck, manifests, diagnostics, full = {}, selectedIndex, range, page, drawn, act, proposed = null }) {
   const count = deck.slides.length
   const [titles, setTitles] = useState(() => { try { return localStorage.getItem(VIEW) === 'titles' } catch { return false } })
   const show = next => { setTitles(next); try { localStorage.setItem(VIEW, next ? 'titles' : 'pictures') } catch {} }
@@ -21,19 +21,22 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
   const [gap, setGap] = useState(null)
   const dragged = useRef(null)
   const list = useRef(null)
+  // While a slide that an AI proposed shows, none of the talk's is marked.
+  const onNew = !!proposed?.onNew
   const inList = () => list.current?.contains(document.activeElement)
   const { width = 1920, height = 1080 } = deck.deckConfig
 
   // The slide shown is in view and, when the keys are here, has the focus.
   useEffect(() => {
-    const item = list.current?.querySelector('.is-shown')
+    const item = list.current?.querySelector(onNew ? '.slide-proposed [aria-pressed=true]' : '.is-shown')
     item?.scrollIntoView?.({ block: 'nearest' })
     if (inList() && !document.activeElement.matches('input')) item?.focus({ preventScroll: true })
-  }, [selectedIndex, count, titles])
+  }, [selectedIndex, count, titles, onNew && proposed.shown.id])
 
   const pick = (index, event = {}) => act.select(pickSlides({ range, selectedIndex }, index, { shift: event.shiftKey, mod: event.metaKey || event.ctrlKey }))
   const keys = event => {
-    if (event.target.matches('input')) return
+    // What the keys do to a slide is for those of the talk; the arrows go on to them.
+    if (event.target.matches('input') || event.target.closest('.slide-proposed')) return
     const mod = event.metaKey || event.ctrlKey, name = event.key.toLowerCase()
     const take = work => { event.preventDefault(); event.stopPropagation(); work() }
     if (name === 'delete' || name === 'backspace') return take(act.remove)
@@ -97,7 +100,7 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
 
   // New slides an AI proposed, where they would stand.
   const newAt = place => (proposed?.added ?? []).filter(({ at }) => at === place).map(({ item }) => <li key={item.id} role="presentation" class="slide-proposed">
-    <button type="button" aria-pressed={proposed.shown === item} onClick={() => proposed.show(item)}><Icon name="ai" size={13} /><span>{nameOf(item, place)}</span></button></li>)
+    <button type="button" aria-pressed={onNew && proposed.shown === item} onClick={() => proposed.show(item)}><Icon name="ai" size={13} /><span>{nameOf(item, place)}</span></button></li>)
 
   return <nav class="slide-list" aria-label="Slides">
     <div class="slide-list-head">
@@ -114,12 +117,12 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
             const title = slideTitle(slide, index, manifest)
             const problems = slideDiagnostics(diagnostics, slide)
             const error = problems.some(d => d.severity === 'error')
-            const hidden = slide.meta.hidden === true, shown = index === selectedIndex, section = sectionOf(slide)
-            const classes = ['outline-item', shown && 'is-shown', range.includes(index) && 'is-selected', hidden && 'is-hidden', gap === index && 'is-drop-before', gap === count && index === count - 1 && 'is-drop-after']
+            const hidden = slide.meta.hidden === true, shown = index === selectedIndex, marked = !onNew, section = sectionOf(slide)
+            const classes = ['outline-item', shown && marked && 'is-shown', range.includes(index) && marked && 'is-selected', hidden && 'is-hidden', gap === index && 'is-drop-before', gap === count && index === count - 1 && 'is-drop-after']
             return [
               ...(index === 0 ? newAt(0) : []),
               section != null && <li class="slide-section" role="presentation" key={`s${index}`}><SectionName name={section} onChange={name => act.section(index, name)} /></li>,
-              <li key={index} class={classes.filter(Boolean).join(' ')} role="option" aria-selected={range.includes(index)} aria-label={`${index + 1}: ${title}${hidden ? ', hidden' : ''}${error ? ', has a mistake' : ''}`}
+              <li key={index} class={classes.filter(Boolean).join(' ')} role="option" aria-selected={range.includes(index) && marked} aria-label={`${index + 1}: ${title}${hidden ? ', hidden' : ''}${full[index] ? ', too full' : ''}${error ? ', has a mistake' : ''}`}
                 tabIndex={shown ? 0 : -1} draggable={count > 1}
                 onClick={event => { pick(index, event); event.currentTarget.focus({ preventScroll: true }) }}
                 onContextMenu={event => { event.preventDefault(); const box = event.currentTarget.getBoundingClientRect(); openMenu(index, event.clientX || event.clientY ? { left: event.clientX, top: event.clientY } : { left: box.left + 40, top: box.top + 20 }) }}
@@ -129,6 +132,7 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
                 {titles ? <span class="title">{title}</span> : <span class="slide-spot" style={{ aspectRatio: `${width} / ${height}` }} />}
                 <span class="outline-marks">
                   {problems.length > 0 && <span class={`dot${error ? '' : ' is-warning'}`} title={problems[0].message} />}
+                  {full[index] && !problems.length && <span class="dot is-warning is-full" title="Too full: more on it than fits" />}
                   {proposed?.changed.has(index) && <span class="ai-mark" title="An AI proposed a change here"><Icon name="ai" size={14} /></span>}
                   {hidden && <span class="slide-off" title="Hidden in the talk"><Icon name="eye-off" size={13} /></span>}
                 </span>

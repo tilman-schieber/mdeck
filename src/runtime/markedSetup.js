@@ -150,6 +150,11 @@ const unmarked = (tokens = []) => tokens.filter(token => !(token.type === 'html'
 
 marked.use({
   renderer: {
+    // A list that starts at another number: the themes count by themselves.
+    list(token) {
+      if (!token.ordered || !(token.start > 1)) return false
+      return `<ol start="${token.start}" style="counter-reset: slide-ol ${token.start - 1}">\n${token.items.map(item => this.listitem(item)).join('')}</ol>\n`
+    },
     code({ text: code, lang: infoString }) {
       const [lang = 'text', ...flags] = (infoString || '').split(/\s+/).filter(Boolean)
       // Where the block is in the slide's text, in the editor (editor/canvas).

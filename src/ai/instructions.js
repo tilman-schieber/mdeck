@@ -47,7 +47,7 @@ Answer with one JSON object: {"message": "…", "changes": […]}. Every change 
 - layout: {"kind":"layout","slide":3,"title":"…","source":"…","areas":[],"why":"…"} for another arrangement of a slide. Give three alternatives for the slide that differ clearly: first layouts that exist, then, where none fits, a new one from "areas". The words stay the same.
 - interactive: {"kind":"interactive","name":"GrowthCurve","code":"…","slide":0,"after":3,"source":"…","why":"…"} for something the audience can see move or the speaker can operate and that mdeck has no block for.
 - move: {"kind":"move","slide":5,"after":2,"why":"…"} and remove: {"kind":"remove","slide":5,"why":"…"}.
-Slide numbers are always those of the talk as you got it, whatever else you propose. If there is nothing to change, give no changes and say so in the message. "message" and "why" are for a person who does not know Markdown: plain words, no syntax.
+Slide numbers are always those of the talk as you got it, whatever else you propose. If there is nothing to change, give no changes and say so in the message. "message" and "why" are for a person who does not know Markdown: plain words, no syntax. In them name another slide by its heading, not by its number: the numbers shift as changes are accepted.
 
 # A new layout from areas
 "areas" is a list; x, y, width and height are percent of the slide. Kinds: title (the slide's heading), text (the rest of its own text), slot (another text, filled by :::slot name), picture (the same, for a picture), words (the same text on every slide), box (a coloured field, first in the list so that it lies behind). At most one title and one text. Keep 6% from the edges and leave at least 3% between areas; the title is about 14 high. Pictures and boxes may touch the edges. The slide's source fills the areas; leave its layout setting out.
@@ -84,13 +84,14 @@ export function instructions({ deck, manifests }) {
 
 const TASKS = {
   spelling: 'Correct every mistake in spelling, grammar and punctuation on the slides the request is about, and nothing else. Leave the wording, names, code and formulas alone. Use only changes of the kind "text", one for each mistake.',
+  shorten: 'The slide holds more than fits. Shorten its text so that it fits: keep every point, with the key words and numbers, and say each in fewer words. Use one change of the kind "slide" for each slide. Leave its notes out: mdeck puts the words as they were into them.',
   new: 'Write new slides as the person describes. Use changes of the kind "new"; "interactive" only if they ask for something interactive.',
   layout: 'Propose three other arrangements for the slide, as changes of the kind "layout".',
   interactive: 'Make an interactive part as the person describes, with the slide that shows it: one change of the kind "interactive".',
   free: '',
 }
 /** The kinds of change a task may come back with. */
-export const kindsFor = task => ({ spelling: ['text'], new: ['new', 'interactive'], layout: ['layout'], interactive: ['interactive'] })[task]
+export const kindsFor = task => ({ spelling: ['text'], shorten: ['slide'], new: ['new', 'interactive'], layout: ['layout'], interactive: ['interactive'] })[task]
 
 /**
  * The talk as the AI reads it: `slides` are the texts of all slides in order,
