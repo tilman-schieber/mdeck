@@ -111,6 +111,9 @@ test('a deck that was moved away answers 404 and does not reload the pages', asy
   assert.deepEqual(plugin.hotUpdate({ type: 'delete', file: deck }), [], 'no modules to update, so no full reload')
   assert.equal(plugin.hotUpdate({ type: 'delete', file: resolve(dir, 'other.md') }), undefined)
   assert.equal(plugin.hotUpdate({ type: 'update', file: deck }), undefined)
+  const layout = resolve(dir, 'extensions/layouts/own/layout.jsx')
+  assert.deepEqual(plugin.hotUpdate({ type: 'delete', file: layout }), [], 'a deleted layout does not reload them either')
+  assert.equal(plugin.hotUpdate({ type: 'update', file: layout }), undefined)
 })
 
 test('every change of the deck on disk is announced with its hash, the editor\'s own saves too', async () => {

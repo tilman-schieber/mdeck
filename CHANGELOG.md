@@ -24,6 +24,7 @@ If the web editor is open while it changes from beta.2 to this version, close al
 - The editor marks every slide that has more on it than fits, in the list and below the slide, and offers what helps: **Make it compact**, **Split into … slides** at its smaller headings or between its points, and **Shorten with AI**, which keeps your words in the notes.
 - `compact: 80` in a slide's settings, or **Text size** in the editor, sets the text of one slide smaller.
 - A numbered list that starts at another number, such as `4.`, now shows that number.
+- Fixed: `mdeck edit` stays at the open slide after one of your own layouts is deleted. Often the whole editor loaded again and went to the first slide.
 
 ## 4.0.0-beta.2 — 2026-12-25
 

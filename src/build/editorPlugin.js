@@ -5,8 +5,8 @@
 // Before its first write it copies the file into .mdeck-backups/ beside it.
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, rmSync, unlinkSync } from 'node:fs'
-import { resolve, basename, dirname } from 'node:path'
-import { loadRegistry, serializeRegistry } from '../extensions/discover.js'
+import { resolve, basename, dirname, sep } from 'node:path'
+import { extensionRoots, loadRegistry, serializeRegistry } from '../extensions/discover.js'
 import { PackageError } from '../extensions/packages.js'
 import { installForAll, offeredPackages, removeHere, target } from '../extensions/installed.js'
 import { packedDeck } from './packedDeck.js'
@@ -279,6 +279,7 @@ export function createSampleDeck(abs, source) {
 export function editorPlugin(slidesPath, { source = null, openOther = null, resultsFile = null, inkFile = null } = {}) {
   const abs = resolve(slidesPath)
   const deckFile = source === null ? createDeckFile(abs) : createSampleDeck(abs, source)
+  const extensionDirs = extensionRoots(abs).map(root => root.dir)
   return {
     name: 'vite-plugin-mdeck-editor',
     configureServer(server) {
@@ -308,9 +309,14 @@ export function editorPlugin(slidesPath, { source = null, openOther = null, resu
     },
     // The deck sits in Vite's public folder, so deleting or moving it would
     // reload every page; the editor keeps its text and saves again once the
-    // file is back.
+    // file is back. The same goes for a deleted layout, theme or palette: its
+    // code is loaded in the pages, and they hear of it on
+    // `mdeck:extensions-changed` (slidesPlugin.js).
     hotUpdate({ type, file }) {
-      if (source === null && type === 'delete' && resolve(file) === abs) return []
+      if (type !== 'delete') return
+      const gone = resolve(file)
+      if (source === null && gone === abs) return []
+      if (extensionDirs.some(dir => gone.startsWith(dir + sep))) return []
     },
   }
 }

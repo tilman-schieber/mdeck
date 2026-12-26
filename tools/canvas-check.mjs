@@ -382,7 +382,8 @@ try {
   await click(button('New layout'))
   await enter('Name of the layout', 'Größe')
   await click(button('Done'))
-  await file(/layout: grosse\n:::/)
+  // After the slide that was open: the editor stayed at it while the layout went.
+  await file(/# Fresh\n\nTo the right\n+---\n:::meta\nlayout: grosse\n:::/)
   await click(emptyArea('Title'))
   await page.type('Measured')
   await file(/layout: grosse\n:::\n+# Measured/)
@@ -435,7 +436,7 @@ try {
   // the citation then changes how it reads.
   const rail = words => `[...document.querySelectorAll('.rail button')].find(b => b.textContent === ${JSON.stringify(words)})`
   const write = (label, value) => page.evaluate(`(() => { const e = document.querySelector('.editor-panel [aria-label=${JSON.stringify(label)}]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-  await goTo(3)
+  await goTo(titles().indexOf('What we learned') + 1)
   await click(text('Come and dig with us soon!'))
   await page.press('End')
   await click(rail('Sources'))
