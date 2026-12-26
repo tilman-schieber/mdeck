@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../../components/Icon.jsx'
 import { asKind, DEFAULT_RATIO, named, readDiagram, withBox, withoutBox, writeDiagram } from '../../core/diagram.js'
 import { Field, Fold, TextArea } from './Field.jsx'
@@ -67,7 +67,8 @@ function PointsForm({ diagram, put }) {
   const blank = { text: '', items: [] }
   const [rows, setRows] = useState(() => [...diagram.items, blank])
   const key = items => JSON.stringify(items.filter(item => item.text.trim() || item.items.length).map(item => ({ ...item, text: item.text.trim(), items: item.items.filter(({ text }) => text.trim()) })))
-  useEffect(() => { if (key(diagram.items) !== key(rows)) setRows([...diagram.items, blank]) }, [key(diagram.items)])
+  // At once: the next letter may come before an effect.
+  useLayoutEffect(() => { if (key(diagram.items) !== key(rows)) setRows([...diagram.items, blank]) }, [key(diagram.items)])
   const change = next => {
     if (next.at(-1)?.text !== '' || next.at(-1).items.length) next = [...next, blank]
     setRows(next)

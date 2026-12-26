@@ -187,6 +187,22 @@ test('a change on the slide reaches the deck, unless the text is another by now'
   assert.equal(model.replacePicked(deck, { ...picked, text: 'Tex?' }, 'New'), null)
 })
 
+test('a change on the slide and one in a form at the same time are both kept', () => {
+  const base = '# Plan\n\n:::diagram process\n- First!\n- Second\n:::'
+  const deck = parseSlides(`---\n${base.replace('First!', 'First!\n  - Below')}\n`)
+  const change = content => model.applyCanvasEdit(deck, { index: 0, changes: [{ region: 'body', content, expected: base }] })
+  assert.equal(change(base.replace('First!', 'First')), deck.source.replace('First!', 'First'))
+  assert.equal(change(base.replace('Second', 'Second one')), deck.source.replace('Second', 'Second one'))
+  // The other way round: a form writes in what has changed on the slide since it was selected.
+  const picked = { slide: 0, region: 'body', kind: 'diagram', start: 8, end: 53, text: base.slice(8) }
+  assert.equal(model.isPicked(deck, picked), false)
+  assert.equal(model.pickedNow(deck, picked).text, deck.source.slice(4).trim().slice(8))
+  assert.equal(model.replacePicked(deck, picked, picked.text.replace('Second', 'Second {accent}')), deck.source.replace('Second', 'Second {accent}'))
+  // At the same place, or on what is another slide by now, nothing is guessed.
+  assert.equal(change(base.replace('First!', 'First!\n  - Other')), deck.source)
+  assert.equal(model.applyCanvasEdit(parseSlides('---\n# Else\n'), { index: 0, changes: [{ region: 'body', content: '# Plan and more', expected: '# Plan' }] }), '---\n# Else\n')
+})
+
 test('another layout keeps everything on the slide', () => {
   const layouts = { split: { regions: { body: {}, left: {}, right: {} } }, generic: { regions: { body: {} } } }
   const deck = parseSlides('---\n# T\n\n- a\n- b\n\nText\n\n<poll room="p" options="A|B" />\n')

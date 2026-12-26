@@ -22,7 +22,8 @@ import { areaStarter } from '../../layouts/areas.js'
 import { ConflictBanner } from './ConflictBanner.jsx'
 import { SheetDialog } from './SheetDialog.jsx'
 import { PictureDrop } from './Pictures.jsx'
-import { placePictures, renameTalk, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
+import { mergeText } from '../../core/mergeText.js'
+import { placePictures, renameTalk, applyCanvasEdit, setSlideProp, replacePicked, isPicked, pickedNow } from '../model.js'
 import { savePictureFile, loadDataFile, loadDrawings, DeckMenu } from '../api.js'
 import { readCodeFile } from '../codeFile.js'
 import { writeCode } from '../objects.js'
@@ -135,10 +136,14 @@ export function App() {
       const now = pickedRef.current, { deck } = stateRef.current
       const same = now && canvasSelection && ['slide', 'region', 'kind', 'name', 'start'].every(key => now[key] === canvasSelection[key])
       if (!same || isPicked(deck, canvasSelection) || !isPicked(deck, now)) {
-        setPicked(canvasSelection)
+        // With what a form has written in it meanwhile.
+        setPicked((same && pickedNow(deck, canvasSelection)) || canvasSelection)
         if (canvasSelection?.kind === 'deck-details') panel.about('talk')
         else if (hasPanel(canvasSelection)) panel.picked()
         else if (canvasSelection) panel.leave()
+      } else if (now.part !== canvasSelection.part || now.arrow !== canvasSelection.arrow) {
+        // Which part of a diagram is meant is known only there, whatever its text.
+        setPicked({ ...now, part: canvasSelection.part, arrow: canvasSelection.arrow })
       }
     }
   }
@@ -148,7 +153,8 @@ export function App() {
     const now = pickedRef.current
     if (!now?.region || text === now.text) return
     edit(d => replacePicked(d, now, text) ?? d.source, { group: group ? `picked:${now.slide}:${now.region}:${now.start}:${group}` : undefined })
-    setPicked({ ...now, text, end: now.start + text.length })
+    const merged = mergeText(now.text, text, pickedNow(stateRef.current.deck, now)?.text ?? now.text) ?? text
+    setPicked({ ...now, text: merged, end: now.start + merged.length })
   }
   // An Excel file with several tables: { file, sheets, pick }.
   const [sheets, setSheets] = useState(null)
