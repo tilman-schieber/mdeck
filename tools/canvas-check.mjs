@@ -156,7 +156,7 @@ try {
   // The middle of an element, or a place by its left edge, in the window.
   const place = async (element, at = 0.5) => {
     await shows(element)
-    return page.evaluate(`(() => { const e = ${element}; e.scrollIntoViewIfNeeded?.(); const r = e.getBoundingClientRect(), f = e.ownerDocument === document ? { left: 0, top: 0 } : ${frame}.getBoundingClientRect(); return [f.left + r.left + r.width * ${at}, f.top + r.top + r.height / 2] })()`)
+    return page.evaluate(`(() => { const e = ${element}; e.scrollIntoViewIfNeeded ? e.scrollIntoViewIfNeeded() : e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(), f = e.ownerDocument === document ? { left: 0, top: 0 } : ${frame}.getBoundingClientRect(); return [f.left + r.left + r.width * ${at}, f.top + r.top + r.height / 2] })()`)
   }
   const click = async (element, at) => page.drag([await place(element, at)])
   const choose = (element, value) => page.evaluate(`(() => { const e = ${element}; e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })) })()`)
@@ -487,9 +487,25 @@ try {
   await file('- Draft\n  - On paper\n- Second')
   await fill('Text below it, step 1', 'What to say')
   await file('- First idea\n  - What to say\n- Draft')
+  // The text that was open meanwhile is another one's: the press still opens this one.
   await click(part('Draft'))
+  await shows(`${slide}.querySelector('[data-mdeck-editing]').textContent === 'Draft'`)
   await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'Filled')")
   await file('- Draft {accent}\n  - On paper')
+  // The form follows the point whose text is open. One left empty goes, and the
+  // press that leaves it opens the text it was meant for.
+  const color = words => shows(`document.querySelector('.object-panel [aria-label="Color of the selected step"] [aria-checked=true]').textContent === ${JSON.stringify(words)}`)
+  await click(part('First idea'))
+  await color('Plain')
+  await click(part('Draft'))
+  await color('Filled')
+  await click(part('First idea'))
+  await page.press('End')
+  await page.press('Enter')
+  await shows(`${slide}.querySelector('[data-mdeck-editing]').hasAttribute('data-mdeck-empty')`)
+  await click(part('Third'))
+  await shows(`${slide}.querySelector('[data-mdeck-editing]').textContent === 'Third' && !${part('')}`)
+  await file('- First idea\n  - What to say\n- Draft {accent}\n')
   await click(part('Draft'))
   await page.press('End')
   await page.type(' one')

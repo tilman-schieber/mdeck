@@ -2,7 +2,7 @@
 
 ## 4.0.0-beta.3 — 2026-12-26
 
-The third beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1). This version adds two things to that list: a numbered list that starts at another number, such as `4.`, shows that number, and `talk.md` beside `talk.de.md` now counts as the same talk in two languages, with the language switch.
+The third beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1). This version adds three things to that list: a numbered list that starts at another number, such as `4.`, shows that number; `talk.md` beside `talk.de.md` now counts as the same talk in two languages, with the language switch; and a block that starts with `:::diagram process`, `timeline`, `cycle`, `tree` or `boxes` is drawn as a diagram.
 
 If the web editor is open while it changes from beta.2 to this version, close all its windows once and open it again. Your talks stay. From this version on, a reload is enough.
 
@@ -35,6 +35,7 @@ If the web editor is open while it changes from beta.2 to this version, close al
 - `compact: 80` in a slide's settings, or **Text size** in the editor, sets the text of one slide smaller.
 - A numbered list that starts at another number, such as `4.`, now shows that number.
 - Fixed: `mdeck edit` stays at the open slide after one of your own layouts is deleted. Often the whole editor loaded again and went to the first slide.
+- Fixed: a click on a text of the slide opens that text, also when another one was open and its slide had changed in the panel meanwhile, or when the open point was left empty. A text above or below it could open instead.
 
 ## 4.0.0-beta.2 — 2026-12-25
 

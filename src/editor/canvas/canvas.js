@@ -354,6 +354,8 @@ export function createCanvas({ post, mount }) {
     begin(host, { ref: { kind: 'block', region, index: block.index }, region, leaf, block, restore, notes: cells.map(cell => labelOf(cell.raw)).filter(Boolean), content: contentOf(region), placeholder: PLACEHOLDER[block.kind] ?? 'Text' })
     if (focus) { host.focus({ preventScroll: true }); rich.select(host, caret ?? cells.length) }
     changed()
+    // The form shows the color of this point.
+    if (block.diagram) tell()
     return true
   }
 
@@ -1079,14 +1081,22 @@ export function createCanvas({ post, mount }) {
     }
     const note = event.target.closest?.('.slide-footnotes li')
     if (note && section()?.contains(note)) { event.preventDefault(); event.stopPropagation(); return askNote(note) }
-    const found = under(event.target, event.clientY)
-    if (!found && !section()?.contains(event.target)) return
+    let { target } = event, found = under(target, event.clientY)
+    if (!found && !section()?.contains(target)) return
     event.stopPropagation()
-    if (!found) { addToEmpty(event.target) || select(null); return }
+    // Closing the open text may draw the slide again, with what a form has
+    // changed meanwhile or without a point left empty. The press is for what
+    // is under it then, which may have another number.
+    if (session && found?.ref.kind === 'block' && !(found.boxes && session.ref.index === found.ref.index)) {
+      closeText()
+      if (!target.isConnected) target = document.elementFromPoint(event.clientX, event.clientY) ?? target
+      found = under(target, event.clientY)
+    }
+    if (!found) { addToEmpty(target) || select(null); return }
     if (found.ref.kind === 'rail') { event.preventDefault(); return askRail(found.ref.part) }
     if (found.detail) return openDetail(found.ref.key, found.detail, false)
     if (found.meta) return openMeta(found.ref.key, found.meta, false)
-    const cite = found.leaf && event.target.closest('cite.citation')
+    const cite = found.leaf && target.closest('cite.citation')
     if (cite) {
       const { region } = found.ref, nth = citesIn(region, found.leaf.index).indexOf(cite)
       if (nth >= 0) { event.preventDefault(); return select({ kind: 'citation', region, leaf: found.leaf.index, nth }) }
@@ -1095,13 +1105,12 @@ export function createCanvas({ post, mount }) {
       const { region } = found.ref
       const { x, y } = { x: event.clientX, y: event.clientY }
       if (openText({ region, leaf: found.leaf }, { focus: false })) {
-        // Closing another text may have drawn the slide again, and the press
-        // went to an element that is gone.
+        // The press went to an element that may be gone by now.
         if (!event.target.isConnected || !session.host.contains(event.target)) { session.host.focus({ preventScroll: true }); caretAt(x, y) }
         return
       }
     }
-    if (isCode(found.ref) && event.target.closest('.code-block')) {
+    if (isCode(found.ref) && target.closest('.code-block')) {
       const { clientX: x, clientY: y } = event
       if (openCode(found.ref, { focus: false })) {
         if (!event.target.isConnected || !session.host.contains(event.target)) { event.preventDefault(); session.host.focus({ preventScroll: true }); caretAt(x, y) }

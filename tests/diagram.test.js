@@ -93,6 +93,9 @@ test('in the editor each text has its place, without its settings, and edits kee
   const added = edits.splitBlock(content, doc, draft, 'Draft', '').content
   assert.ok(added.includes(`- ${EMPTY}\n`))
   assert.equal(edits.withoutEmpty(added, readBlocks), content)
+  // A new step comes after what is under this one, too.
+  const under = ':::diagram process\n- First {accent}\n  - Below\n- Last\n:::', whole = readBlocks(under)
+  assert.equal(edits.splitBlock(under, whole, whole.leaves.find(leaf => leaf.text === 'First'), 'First one', '').content, `:::diagram process\n- First one {accent}\n  - Below\n- ${EMPTY}\n- Last\n:::`)
   const diagram = doc.blocks[1], stepped = edits.toggleSteps(content, doc, doc.blocks[3]).content
   assert.equal(stepped, content.replace('process', 'process steps'))
   assert.ok(edits.isStepped(stepped, readBlocks(stepped), readBlocks(stepped).blocks[1]))
