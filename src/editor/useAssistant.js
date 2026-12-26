@@ -93,19 +93,26 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
   const found = items.find(({ id }) => id === shownId) ?? null
   const shown = found && review.state(found) === 'open' ? found : null
   const show = item => { setShownId(item?.id ?? null); setLook('after'); if (item && homeOf(item) >= 0) select(homeOf(item)) }
-  useEffect(() => {
-    if (!active || (shown && homeOf(shown) === state.selectedIndex)) return
-    setShownId(open.find(item => homeOf(item) === state.selectedIndex)?.id ?? null)
+  // A slide of the talk shows as it is, or with a change to it. A new slide is
+  // another one: it shows only when it is chosen itself.
+  const ownChange = index => open.find(item => item.key !== null && review.slideOf(item) === index) ?? null
+  const visit = index => {
+    own.current.lead = false
+    if (shown && shown.key !== null && review.slideOf(shown) === index) return
+    setShownId(ownChange(index)?.id ?? null)
     setLook('after')
-  }, [state.selectedIndex, active])
+  }
+  useEffect(() => { if (active && !(shown && homeOf(shown) === state.selectedIndex)) visit(state.selectedIndex) }, [state.selectedIndex, active])
 
-  // The first change is shown at once, and a new version in the place of the one before it.
+  // The first change of a request is shown at once, unless the person went to
+  // another slide meanwhile, and a new version in the place of the one before it.
   const seeing = useRef(null)
   seeing.current = shownId
   const arrived = item => {
     const { review } = own.current
     const before = review.items.find(({ id }) => id === seeing.current)
-    if (review.state(item) === 'open' && (!before || review.replaced.get(before.id) === item.id)) { seeing.current = item.id; show(item) }
+    const here = !before && item.key !== null && review.slideOf(item) === stateRef.current.selectedIndex
+    if (review.state(item) === 'open' && (before ? review.replaced.get(before.id) === item.id : own.current.lead || here)) { own.current.lead = false; seeing.current = item.id; show(item) }
     redraw()
   }
 
@@ -118,6 +125,7 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
     if (!model || own.current.stop) return
     const stop = own.current.stop = new AbortController()
     const { signal } = stop
+    own.current.lead = true
     setSaid(null)
     const step = now => setRun({ ...now, model: model.id })
     step({ step: 'start' })
@@ -195,7 +203,9 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
   const proposal = shown && active ? { ...review.preview(state.deck, [shown]), overrides: withItem(shown) } : null
   return {
     connect, run, said, ask, other, picked, stop: () => own.current.stop?.abort(),
-    items, open, atOnce, alternatives, stateOf: item => review.state(item), slideOf: item => review.slideOf(item),
+    items, open, atOnce, alternatives, stateOf: item => review.state(item), slideOf: item => review.slideOf(item), afterOf: item => review.afterOf(item), visit,
+    // Whether what shows over the slide is a slide that the talk does not have yet.
+    onNew: active && shown?.key === null && look === 'after',
     shown, show, look, setLook, proposal, accept, reject,
     reopen: item => { review.reopen(item); show(item); redraw() },
     clear: () => { Object.assign(own.current, { review: null, saved: new Set() }); bundles.clear(); setShownId(null); setSaid(null); redraw() },

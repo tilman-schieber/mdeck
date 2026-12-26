@@ -113,6 +113,7 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea, f
 .preview.is-canvas .preview-frame { padding: 0; }
 .preview.is-canvas .preview-frame iframe { height: 100%; background: #0b0b0b; box-shadow: none; }
 .notes-bar { position: relative; flex: none; border-top: 1px solid #222; background: #111; }
+.notes-bar.is-waiting { margin: 0; padding: 12px; color: #a1a1a6; font-size: 13px; }
 .notes-bar .preview-tools { gap: 14px; padding: 5px 12px 5px 8px; border: 0; }
 .notes-bar textarea { display: block; width: calc(100% - 24px); margin: 0 12px 10px; max-height: min(26vh, 118px); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; resize: none; }
 .notes-toggle { appearance: none; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 5px; border: 0; border-radius: 5px; background: none; color: #d0d0d0; font: inherit; cursor: pointer; white-space: nowrap; }

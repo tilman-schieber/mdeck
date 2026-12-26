@@ -190,6 +190,23 @@ async function check(name, page, { address, source, files, secrets }) {
   await shows("document.querySelector('.slide-proposed')?.textContent.includes('Beans')")
   await shows(`${panel}.textContent.includes('Check the facts')`)
   await picture('new')
+  // It has no number and is not the slide before it, which shows as it is when it is chosen.
+  const list = `[...document.querySelectorAll('.outline-item')].map(item => item.querySelector('.num').textContent + (item.classList.contains('is-shown') ? '*' : '')).join(' ')`
+  const chosen = "document.querySelector('.slide-proposed [aria-pressed=true]')"
+  assert.equal(await page.evaluate(list), '1 2 3')
+  await page.evaluate("document.querySelectorAll('.outline-item')[1].click()")
+  await shows(`!document.querySelector('.proposal') && !${chosen} && ${list} === '1 2* 3' && ${slide}.textContent.includes('What we learned')`)
+  await page.evaluate("document.querySelectorAll('.outline-item')[2].click()")
+  await shows(`${list} === '1 2 3*' && ${slide}.textContent.includes('Last')`)
+  await page.evaluate("document.querySelectorAll('.outline-item')[1].click()")
+  await shows(`!document.querySelector('.proposal') && ${list} === '1 2* 3' && ${slide}.textContent.includes('What we learned')`)
+  await page.evaluate("document.querySelector('.slide-proposed button').click()")
+  await shows(`${chosen} && ${list} === '1 2 3' && ${proposed}?.textContent.includes('They feed the soil')`)
+  // The arrow up goes to the slide before it, not past that.
+  await page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))")
+  await shows(`!document.querySelector('.proposal') && ${list} === '1 2* 3'`)
+  await page.evaluate("document.querySelector('.slide-proposed button').click()")
+  await shows(`${proposed}?.textContent.includes('They feed the soil')`)
   await press('Change it…')
   await type('.ai-change form input', 'shorter')
   await press('Ask', "document.querySelector('.ai-change form')")

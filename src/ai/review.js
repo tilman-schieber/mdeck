@@ -253,6 +253,8 @@ export class Review {
     const at = this.keys.indexOf(item.newKey)
     return at >= 0 ? at : item.after ? this.positionOf(item) : -1
   }
+  /** The number of the slide that a moved one would follow now, 0 for the start. */
+  afterOf(item) { return item.after ? this.keys.indexOf(item.after.find(key => this.keys.includes(key))) + 1 : 0 }
   positionOf(item) {
     const anchor = item.after.find(key => this.keys.includes(key))
     let at = anchor === undefined ? 0 : this.keys.indexOf(anchor) + 1

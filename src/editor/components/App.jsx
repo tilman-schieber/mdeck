@@ -108,6 +108,7 @@ export function App() {
   }
   const takenRooms = () => roomsIn(stateRef.current.deck.source).map(({ room }) => room)
 
+  const aiRef = useRef(null)
   const select = index => dispatch({ type: 'select', index })
   // A change to all the selected slides.
   const change = work => { const { deck, range } = stateRef.current; const chosen = range.filter(index => deck?.slides[index]); if (chosen.length) edit(d => work(d, chosen) ?? d.source) }
@@ -115,7 +116,8 @@ export function App() {
   const actions = {
     undo: () => dispatch({ type: 'undo' }),
     redo: () => dispatch({ type: 'redo' }),
-    prev: () => select(stateRef.current.selectedIndex - 1),
+    // From a slide an AI proposed, back to the one before it.
+    prev: () => { const { selectedIndex } = stateRef.current; if (aiRef.current.onNew) aiRef.current.visit(selectedIndex); else select(selectedIndex - 1) },
     next: () => select(stateRef.current.selectedIndex + 1),
     add: () => setPicker(true),
     remove: () => change(removeSlides),
@@ -131,7 +133,7 @@ export function App() {
   // For the slide list.
   const act = {
     ...actions,
-    select: next => dispatch({ type: 'select', ...next }),
+    select: next => { dispatch({ type: 'select', ...next }); ai.visit(next.index) },
     moveBy: by => change((d, chosen) => moveSlides(d, chosen, by < 0 ? chosen[0] - 1 : chosen.at(-1) + 2)),
     move: (chosen, gap) => edit(d => moveSlides(d, chosen, gap) ?? d.source),
     hide: hidden => change((d, chosen) => hideSlides(d, chosen, hidden)),
@@ -158,6 +160,7 @@ export function App() {
   const askAi = task => { setWanted({ task }); panel.show('ai') }
   const reviewing = panel.open && panel.view === 'ai'
   const ai = useAssistant({ state, stateRef, edit, select, overrides, active: reviewing, addLayouts: (registry, ids) => { shownLayouts.current = ids; dispatch({ type: 'setRegistry', registry }) } })
+  aiRef.current = ai
   useEffect(() => installShortcuts(actions), [])
   useEffect(() => panel.leave(), [state.selectedIndex])
   useEffect(() => {
@@ -214,15 +217,15 @@ export function App() {
     {state.notice && <div class="banner" role="alert"><span>{state.notice}</span></div>}
     {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
     <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}${reviewing && ai.items.length ? ' is-reviewing' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
-      <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, show: item => { panel.show('ai'); ai.show(item) } } : null} />
+      <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, onNew: ai.onNew, show: item => { panel.show('ai'); ai.show(item) } } : null} />
       <Preview source={state.source} overrides={overrides} selection={{ index: selectedIndex, slideId: slide?.id ?? null }} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
         cover={<>
-          {ai.proposal && <ProposalStage proposal={ai.proposal} look={ai.look} onLook={ai.setLook} label={nameOf(ai.shown, ai.slideOf(ai.shown))} page={drawing.page} index={ai.shown.key === null ? null : ai.slideOf(ai.shown)}
+          {ai.proposal && <ProposalStage proposal={ai.proposal} look={ai.look} onLook={ai.setLook} label={nameOf(ai.shown, ai.slideOf(ai.shown), ai.afterOf(ai.shown))} page={drawing.page} index={ai.shown.key === null ? null : ai.slideOf(ai.shown)}
             width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080} reloadKey={previewKey}>
             <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
           </ProposalStage>}
           <PictureDrop onFiles={addPictures} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
-        below={<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} />}
+        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} />}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />
       {panel.open && <aside class="editor-panel" aria-label="Settings">

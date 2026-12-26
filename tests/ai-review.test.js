@@ -204,3 +204,12 @@ test('words that changed are told apart', () => {
   assert.equal(runs.filter(run => run.side !== 'new').map(run => run.text).join(''), 'one two three four')
   assert.equal(runs.filter(run => run.side !== 'old').map(run => run.text).join(''), 'one 2 three 4')
 })
+
+test('a slide that moves is named by the numbers the slides have now', () => {
+  const { deck, review } = start()
+  const item = review.add(review.begin(deck), { kind: 'move', slide: 3, after: 1, why: '' })
+  assert.equal(review.afterOf(item), 1)
+  review.follow(parseSlides(insertSlide(deck, 0, '# Before').source))
+  assert.equal(review.afterOf(item), 2)
+  assert.equal(review.slideOf(item), 3)
+})

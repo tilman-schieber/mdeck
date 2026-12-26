@@ -8,15 +8,15 @@ import { wordChanges } from '../../ai/review.js'
 const slideOf = text => text ? parseSlides(`---\ntheme: neue\n---\n\n---\n${text}`).slides[0] : null
 const DONE = { accepted: 'Accepted', rejected: 'Rejected', outdated: 'The slide has changed since', broken: 'Cannot be used' }
 
-/** What a change is, in a few words, and the slide it is about. */
-export function nameOf(item, at) {
+/** What a change is, in a few words, and the slide it is about: `at` (from 0), and `after` for one that moves (from 1), as they are numbered now. */
+export function nameOf(item, at, after = 0) {
   const { change, kind } = item
   const place = at >= 0 ? `Slide ${at + 1}` : 'A slide that is gone'
   if (!change) return 'A change that does not work'
   const title = change.source ? slideTitle(slideOf(change.source), 0) : ''
   return {
     text: `${place}: wording`, slide: `${place}: rewritten`, new: `New slide: ${title}`, layout: `${place}: ${change.title || 'other layout'}`,
-    interactive: item.key === null ? `New slide: ${title}` : `${place}: interactive part`, move: `${place} moves after ${change.after ? `slide ${change.after}` : 'the start'}`, remove: `${place} goes away`,
+    interactive: item.key === null ? `New slide: ${title}` : `${place}: interactive part`, move: `${place} moves ${after ? `after slide ${after}` : 'to the start'}`, remove: `${place} goes away`,
   }[kind]
 }
 
@@ -33,7 +33,7 @@ export function ChangeCard({ ai, item }) {
   const notes = undecided && change?.source ? slideOf(change.source)?.meta.notes ?? '' : '', notesBefore = undecided ? slideOf(item.was)?.meta.notes ?? '' : ''
   const send = event => { event.preventDefault(); if (wish.trim()) { ai.other(item, wish); setWish(null) } }
   return <li ref={card} class={`ai-change is-${state}${shown ? ' is-shown' : ''}`}>
-    <button type="button" class="ai-change-name" aria-pressed={shown} disabled={state !== 'open'} onClick={() => ai.show(item)}>{nameOf(item, at)}</button>
+    <button type="button" class="ai-change-name" aria-pressed={shown} disabled={state !== 'open'} onClick={() => ai.show(item)}>{nameOf(item, at, ai.afterOf(item))}</button>
     {!['open'].includes(state) && <span class="ai-state">{DONE[state]}</span>}
     {kind === 'text' && change && <Words before={change.find} after={change.replace} />}
     {undecided && change?.why && <p>{change.why}</p>}
