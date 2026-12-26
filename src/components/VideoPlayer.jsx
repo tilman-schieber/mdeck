@@ -1,19 +1,8 @@
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { t } from '../core/labels.js'
+import { playerAddress } from '../core/videoAddress.js'
 import './video-player.css'
-
-function getEmbedUrl(rawUrl, autoplay = false) {
-  const ap = autoplay
-  // watch?v=, youtu.be/, shorts/, embed/, live/ and v/ links all name the video the same way.
-  const yt = rawUrl.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|(?:shorts|embed|live|v)\/)|youtu\.be\/)([\w-]+)/)
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}?rel=0${ap ? '&autoplay=1&mute=1' : ''}`
-  const vi = rawUrl.match(/vimeo\.com\/(\d+)/)
-  if (vi) return `https://player.vimeo.com/video/${vi[1]}${ap ? '?autoplay=1&muted=1' : ''}`
-  const sw = rawUrl.match(/tube\.switch\.ch\/(?:videos|embed)\/([\w-]+)/)
-  if (sw) return `https://tube.switch.ch/embed/${sw[1]}${ap ? '?autoplay=1' : ''}`
-  return rawUrl
-}
 
 export default function VideoPlayer({ src, url, play = 'click', aspect, muted, width }) {
   const containerRef = useRef(null)
@@ -32,7 +21,7 @@ export default function VideoPlayer({ src, url, play = 'click', aspect, muted, w
   }, [play, muted])
   // Web video: click mode renders immediately; auto mode starts null and is set by slidechange
   const [iframeSrc, setIframeSrc] = useState(
-    url && play === 'click' ? getEmbedUrl(url, false) : null
+    url && play === 'click' ? playerAddress(url, false) : null
   )
 
   // Local video: pause on slide deactivation for all modes; also play on activation for "auto"
@@ -125,7 +114,7 @@ export default function VideoPlayer({ src, url, play = 'click', aspect, muted, w
     if (play !== 'auto' || !url) return
     const stage = document.querySelector('deck-stage')
     if (!stage) return
-    const embedUrl = getEmbedUrl(url, true)
+    const embedUrl = playerAddress(url, true)
 
     // Check immediately in case we mounted after the init slidechange fired
     const active = stage.querySelector('[data-deck-active]')
@@ -146,7 +135,7 @@ export default function VideoPlayer({ src, url, play = 'click', aspect, muted, w
     if (play !== 'click' || !url) return
     const stage = document.querySelector('deck-stage')
     if (!stage) return
-    const embedUrl = getEmbedUrl(url, false)
+    const embedUrl = playerAddress(url, false)
     function onSlideChange(e) {
       const active = e.detail.slide?.contains(containerRef.current)
       setIframeSrc(current => active ? (current ?? embedUrl) : null)

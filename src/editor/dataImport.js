@@ -12,7 +12,7 @@ export const holdsNumbers = ({ name }) => isDataFile(name) || SPREADSHEET.test(n
 export const dataFilesIn = transfer => [...(transfer?.files ?? [])].filter(holdsNumbers)
 
 // Excel's plain “CSV” is not UTF-8 but the alphabet of Windows; its “Unicode Text” is UTF-16.
-function textOf(bytes) {
+export function textOf(bytes) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes)
   try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }

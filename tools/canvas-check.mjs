@@ -476,6 +476,12 @@ try {
   await shows(`${slide}.querySelector('.code-output').textContent.includes('42')`)
   await file('; return six * 7')
   assert.ok(!source().includes('42'), 'the output is not written into the talk')
+  // A file takes the place of the code, in colors in the form too; what does not run is to read.
+  await page.evaluate(`(() => { const drop = new DataTransfer(); drop.items.add(new File(['fn main() {}\\n'], 'main.rs')); document.querySelector('.object-panel .drop-place').dispatchEvent(new DragEvent('drop', { dataTransfer: drop, bubbles: true, cancelable: true })) })()`)
+  await file('```rust\nfn main() {}\n```')
+  await shows("document.querySelector('.object-panel .code-field .token.keyword').textContent === 'fn'")
+  await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'To change and run')")
+  await file('```python live editable')
   await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'To read')")
   await until('The code is only to read', () => !source().includes('live editable'))
 

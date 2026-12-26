@@ -151,7 +151,7 @@ export function SourcesPanel({ state, edit, command, onListed }) {
 }
 
 /** A citation that is selected on the slide: which work, how, and which page. */
-export function CitationForm({ text, write, state, edit }) {
+export function CitationForm({ text, write, state, edit, onView }) {
   const sources = useReferences({ state, patch: values => edit(d => setDeckConfig(d, values)) })
   const cited = readCitation(text)
   const [more, setMore] = useState(false)
@@ -167,13 +167,13 @@ export function CitationForm({ text, write, state, edit }) {
   ]
   return <>
     {work && <p class="cited-work"><strong>{whoOf(work)}{work.year ? ` ${work.year}` : ''}</strong> {work.title}</p>}
-    {sources.files && !work && <p class="note">No work of your sources has the key {cited.id}. Choose one below.</p>}
+    {sources.files && !work && <p class="note">{works.length ? <>None of your sources has the key {cited.id}. Choose one below.</> : <>This talk has no sources yet. <button type="button" class="text-link" onClick={() => onView('sources')}>Add the work</button> it cites.</>}</p>}
     <Choices label="Shown as" columns={1} options={ways} value={cited.style} onChange={style => set({ style, ...(style === 'brackets' ? {} : { also: '' }) })} />
-    <Field label="Page or chapter" hint="such as 12, 12-15 or ch. 3"><input type="text" aria-label="Page or chapter" value={cited.page.replace(/^p\. /, '')} onInput={event => set({ page: event.currentTarget.value.replace(/[[\];@]/g, '') }, 'page')} /></Field>
-    <Field label={more ? 'Cited together with it' : 'Work'}>
+    <Field label="Page or chapter" hint="Such as 12, 12-15 or ch. 3."><input type="text" aria-label="Page or chapter" value={cited.page.replace(/^p\. /, '')} onInput={event => set({ page: event.currentTarget.value.replace(/[[\];@]/g, '') }, 'page')} /></Field>
+    {works.length > 0 && <Field label={more ? 'Cited together with it' : 'Work'}>
       {also && <div class="row"><span>With {whoOf(also)} {also.year}</span><button type="button" class="btn is-small is-icon" title="Without it" aria-label={`Without ${whoOf(also)}`} onClick={() => set({ also: '' })}><Icon name="close" size={13} /></button></div>}
-      {works.length > 0 && <Works key={String(more)} works={more ? works.filter(({ id }) => id !== cited.id) : works} chosen={more ? cited.also : cited.id} onPick={({ id }) => { set(more ? { also: id } : { id, also: cited.also === id ? '' : cited.also }); setMore(false) }} />}
+      <Works key={String(more)} works={more ? works.filter(({ id }) => id !== cited.id) : works} chosen={more ? cited.also : cited.id} onPick={({ id }) => { set(more ? { also: id } : { id, also: cited.also === id ? '' : cited.also }); setMore(false) }} />
       {cited.style === 'brackets' && works.length > 1 && <div><button type="button" class="btn is-small" onClick={() => setMore(!more)}>{more ? 'Back' : also ? 'Another one in its place' : 'Cite another work with it'}</button></div>}
-    </Field>
+    </Field>}
   </>
 }

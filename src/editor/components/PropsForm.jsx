@@ -9,6 +9,7 @@ import { Field, TextArea } from './Field.jsx'
 import { Check, Choices } from './Choices.jsx'
 import { pictures } from './choicePictures.jsx'
 import { pictureFiles, PictureButton } from './Pictures.jsx'
+import { PictureInfo } from './PictureInfo.jsx'
 
 function PropControl({ name, schema, value, authored, onChange, onPictures, picture }) {
   const kind = fieldKind(schema)
@@ -31,7 +32,7 @@ function PropControl({ name, schema, value, authored, onChange, onPictures, pict
     onDrop={event => { const files = pictureFiles(event.dataTransfer); if (files.length) { event.preventDefault(); onPictures(files) } }}
     onPaste={event => { const files = pictureFiles(event.clipboardData); if (files.length) { event.preventDefault(); onPictures(files) } }}>
     <PictureButton onFiles={onPictures}><Icon name="picture" size={15} />{value ? 'Replace picture' : 'Choose a picture'}</PictureButton>
-    {value && <span class="muted">{String(value).split('/').at(-1)}</span>}
+    {value && <PictureInfo src={String(value)} />}
   </div>
   else if (name === 'position' && picture) control = <FocalPoint picture={picture} value={value} onChange={onChange} />
   else control = <input type="text" value={value ?? ''} onInput={e => commit(e.currentTarget.value)} />

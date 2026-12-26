@@ -55,7 +55,7 @@ export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, w
           : !slide ? <p class="empty">Add a slide to get started.</p>
             : view === 'markdown' ? <SlideMarkdown key={selectedIndex} deck={deck} slide={slide} problems={slideDiagnostics(state.diagnostics, slide)} slideEdit={slideEdit} pickFile={pickFile} takenRooms={takenRooms} />
               : <>
-                {picked && <div class="form"><ObjectPanel picked={picked} write={writePicked} registry={state.registry} pickFile={pickFile} state={state} edit={edit} onView={onView} /></div>}
+                {picked && <div class="form"><ObjectPanel picked={picked} write={writePicked} registry={state.registry} pickFile={pickFile} state={state} edit={edit} onView={onView} page={page} /></div>}
                 {/* Kept meanwhile, so that the pictures of the layouts are there at once afterwards. */}
                 <div class="form" hidden={!!picked}>
                   <Diagnostics items={slideDiagnostics(state.diagnostics, slide)} />

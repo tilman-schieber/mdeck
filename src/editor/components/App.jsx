@@ -24,6 +24,8 @@ import { SheetDialog } from './SheetDialog.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { placePictures, renameTalk, applyCanvasEdit, setSlideProp, replacePicked, isPicked } from '../model.js'
 import { savePictureFile, loadDataFile, loadDrawings, DeckMenu } from '../api.js'
+import { readCodeFile } from '../codeFile.js'
+import { writeCode } from '../objects.js'
 import { dataFileFrom, holdsNumbers, isCancelled, showFor } from '../dataImport.js'
 import { tableOf } from '../../core/tableText.js'
 import { presentHere } from '../present.js'
@@ -151,6 +153,14 @@ export function App() {
       panel.expect()
       canvas.current?.({ markdown: `<data src="${path}" show="${showFor(rows)}" />` })
     } catch (error) { if (!isCancelled(error)) setPictureError(error.message) }
+  }
+  const addCode = async file => {
+    setPictureError(null)
+    try {
+      const read = await readCodeFile(file)
+      panel.expect()
+      canvas.current?.({ markdown: writeCode({ ...read, flags: [] }) })
+    } catch (error) { setPictureError(error.message) }
   }
 
   const insert = what => {
@@ -328,7 +338,7 @@ export function App() {
             width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080} reloadKey={previewKey}>
             <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
           </ProposalStage>}
-          <PictureDrop onFiles={addPictures} onData={addData} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
+          <PictureDrop onFiles={addPictures} onData={addData} onCode={addCode} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
         below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={spread} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} full={full} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />

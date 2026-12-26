@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { svgProblems } from '../src/build/svgCheck.js'
+import { svgProblems } from '../src/core/svgCheck.js'
 import { checkDeck } from '../src/build/check.js'
 import { loadRegistry } from '../src/extensions/discover.js'
 

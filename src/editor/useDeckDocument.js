@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks'
 import { reduce, initialState } from './state.js'
 import { loadDeck, saveSource, onServerEvent } from './api.js'
-import { createSaveQueue } from './saveQueue.js'
+import { changedOnDisk, createSaveQueue } from './saveQueue.js'
 
 // `isLive(file)` says whether a changed extension file is already shown by
 // the page without a reload (the design page's open theme or palette).
@@ -41,8 +41,8 @@ export function useDeckDocument({ isLive = () => false } = {}) {
       await queue.waitForIdle()
       if (hash === stateRef.current.hash || hash === queue.base()) return
       try {
-        const payload = await loadDeck()
-        if (payload.hash === stateRef.current.hash || payload.hash === queue.base() || payload.source === queue.saving()) return
+        const payload = await changedOnDisk(queue, loadDeck)
+        if (!payload || payload.hash === stateRef.current.hash) return
         if (stateRef.current.status === 'saved') queue.setBase(payload.hash)
         else queue.pause()
         dispatch({ type: 'externalChange', source: payload.source, hash: payload.hash })

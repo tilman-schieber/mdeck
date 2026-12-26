@@ -11,7 +11,7 @@ const FOLLOWS = /^(none|transparent|currentcolor|inherit|initial|unset|context-f
 export function svgProblems(markup) {
   markup = markup.replace(/<!--[\s\S]*?-->/g, '')
   const problems = []
-  const themed = /var\(--/.test(markup)
+  const themed = isThemed(markup)
   const steps = [...markup.matchAll(/\sdata-step(?:\s*=\s*(["'])([^"']*)\1)?/g)].map(match => (match[2] ?? '').trim())
   if (!themed) {
     if (steps.length || /\sdata-hotspot\b/.test(markup)) problems.push({ code: 'svg-not-inline', message: 'has data-step or data-hotspot, but uses no palette colour (var(--…)), so it is shown as a picture and they do nothing; give one colour as var(--ink, #222)' })
@@ -19,10 +19,7 @@ export function svgProblems(markup) {
   }
   const bare = [...markup.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].map(match => match[1])
   if (bare.length) problems.push({ code: 'svg-fallback', message: `uses ${unique(bare).map(name => `var(${name})`).join(', ')} without a fallback, which shows nothing where the drawing is opened on its own; write var(${bare[0]}, #…)` })
-  const fixed = [
-    ...[...markup.matchAll(COLOUR_ATTRIBUTE)].map(match => [match[1], match[3].trim()]),
-    ...[...styleText(markup).matchAll(COLOUR_PROPERTY), ...inlineStyles(markup).flatMap(style => [...style.matchAll(COLOUR_PROPERTY)])].map(match => [match[1], match[2].trim()]),
-  ].filter(([, value]) => value && !FOLLOWS.test(value))
+  const fixed = fixedColours(markup)
   if (fixed.length) {
     const examples = unique(fixed.map(([name, value]) => `${name}="${value}"`)).slice(0, 3).join(', ')
     problems.push({ code: 'svg-fixed-colour', message: `has ${fixed.length === 1 ? 'a fixed colour' : `${fixed.length} fixed colours`} (${examples}) that stay${fixed.length === 1 ? 's' : ''} the same in every palette and in dark mode; use var(--ink, …) or another palette colour where it should follow` })
@@ -31,6 +28,18 @@ export function svgProblems(markup) {
   if (unscoped.length) problems.push({ code: 'svg-style', message: `has style rules that reach the whole page (${unscoped.slice(0, 3).join(', ')}), its icons, QR codes and other drawings included; start each with a class of this drawing, such as .flow-` })
   if (steps.some(Boolean) && steps.some(step => !step)) problems.push({ code: 'svg-steps', message: 'has numbered and bare data-step parts: the numbered ones show together in their order, the bare ones in document order. Number all of them' })
   return problems
+}
+
+const isThemed = markup => /var\(--/.test(markup)
+const fixedColours = markup => [
+  ...[...markup.matchAll(COLOUR_ATTRIBUTE)].map(match => [match[1], match[3].trim()]),
+  ...[...styleText(markup).matchAll(COLOUR_PROPERTY), ...inlineStyles(markup).flatMap(style => [...style.matchAll(COLOUR_PROPERTY)])].map(match => [match[1], match[2].trim()]),
+].filter(([, value]) => value && !FOLLOWS.test(value))
+
+/** Whether a drawing takes the theme's colours, and how many of its own stay as they are: { themed, fixed }. */
+export function svgTheme(markup) {
+  markup = markup.replace(/<!--[\s\S]*?-->/g, '')
+  return { themed: isThemed(markup), fixed: fixedColours(markup).length }
 }
 
 const unique = items => [...new Set(items)]

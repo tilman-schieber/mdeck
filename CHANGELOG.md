@@ -5,6 +5,16 @@
 - **Find and replace** in the editor, in the menu or with ⌘F or Ctrl+F: looks through all slides, their settings and your notes, and replaces one place or all of them. Names of files, addresses and tags stay as they are.
 - Charts from a CSV or Excel file in the editor: choose **More** and **Chart from a file**, or drop the file on the slide. A chart that is there takes its numbers from a file under **In a file**. Of an Excel file with several sheets you choose one; its table is copied as CSV. The chart stays linked: numbers changed in the editor are saved in the file, and with `mdeck edit` a file saved from Excel shows at once. **On the slide** copies the file's numbers onto the slide; before, it put in made-up ones. Files that Excel saves in its older alphabet or with thousands separators are read, too.
 - Rows and columns of a chart's numbers have a button to delete them.
+- Settings of what you select on a slide are easier to use:
+  - Code has syntax colors in the field on the right, and **Load a file** puts a code file on the slide. You can also drop the file there or on the slide.
+  - A picture shows its file's name, kind and size, and an SVG drawing whether its colors follow the theme.
+  - The answers of a poll can be moved up, a whole list can be pasted, and Enter goes to the next one.
+  - Charts have the most used kinds first, a smaller place to paste a table, and room for three columns of numbers.
+  - Diagram colors show as they are on the slide. Sizes are words such as Small and Large instead of numbers.
+  - A formula says what is wrong with it, and an address that is not a video's is noticed.
+- Java, C, C++, R, Rust and Go code has syntax colors.
+- Fixed: while you typed quickly in `mdeck edit`, the editor could take its own last save for a change by another program and ask which one to keep.
+- Fixed: the settings of a formula closed while a command such as `\sqrt` was typed.
 - **Run** and **Copy** at a code block work while you edit the slide. Before, they worked only in the talk.
 - A slide whose content stands at the bottom, such as a title slide, is marked as too full when it runs off the top.
 - Esc and the arrow keys work in the editor's menus, and Esc closes every dialog but a file you are writing. On a phone, a press beside a menu closes it; the longest one covered the whole screen.

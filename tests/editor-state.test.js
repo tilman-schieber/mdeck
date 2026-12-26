@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reduce, initialState, selectedSlide } from '../src/editor/state.js'
-import { createSaveQueue } from '../src/editor/saveQueue.js'
+import { changedOnDisk, createSaveQueue } from '../src/editor/saveQueue.js'
 import { fieldKind, parseFieldValue, formatFieldValue } from '../src/editor/schema.js'
 import { slideTitle, propSource, slideDiagnostics } from '../src/editor/model.js'
 import { setRegion, insertSlide, removeSlide } from '../src/core/editDeck.js'
@@ -179,4 +179,18 @@ test('schema and model helpers', () => {
   const broken = reduce(loaded, { type: 'edit', apply: () => source.replace('# Two', ':::meta\nlayout: split\nprops:\n  ratio: [0]\n:::\n# Two') })
   assert.ok(slideDiagnostics(broken.diagnostics, broken.deck.slides[1]).length)
   assert.equal(slideDiagnostics(broken.diagnostics, broken.deck.slides[0]).length, 0)
+})
+
+test('a save that ends while the file is read is no change by someone else', async () => {
+  const queue = createSaveQueue({ save: async source => ({ hash: `h:${source}` }), delay: 100000 })
+  queue.setBase('h:one')
+  let reads = 0
+  const load = async () => {
+    // What was read is the first version; the second one is saved before it arrives.
+    if (reads++ === 0) { queue.push('two'); await queue.flush(); return { source: 'one', hash: 'h:one' } }
+    return { source: 'two', hash: 'h:two' }
+  }
+  assert.equal(await changedOnDisk(queue, load), null)
+  assert.equal(reads, 2, 'it is read again')
+  assert.deepEqual(await changedOnDisk(queue, async () => ({ source: 'theirs', hash: 'h:theirs' })), { source: 'theirs', hash: 'h:theirs' })
 })

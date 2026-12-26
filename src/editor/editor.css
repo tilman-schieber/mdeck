@@ -194,15 +194,30 @@ details.more > .form { padding: 10px 0 0; }
 .spot-field img { display: block; width: 100%; }
 .spot-field svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: rgb(59 130 246 / 0.3); stroke: #3b82f6; stroke-width: 0.6; }
 .spot-field.is-point svg { fill: #3b82f6; stroke: #fff; }
-.several { display: flex; flex-wrap: wrap; gap: 6px 14px; max-height: 160px; overflow: auto; }
+.several { max-height: 160px; overflow: auto; }
 .symbols { display: flex; flex-wrap: wrap; gap: 4px; }
 .picture-entry { display: grid; gap: 8px; }
-.picture-entry > .row, .object-panel > .row { display: flex; gap: 6px; align-items: center; }
-.picture-entry img { width: 64px; height: 44px; object-fit: contain; background: #0c0c0c; border-radius: 4px; }
+.picture-entry > .row, .object-panel > .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.object-panel > .row > .btn { white-space: nowrap; }
+.picture-file { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: start; }
+.picture-file > img { width: 84px; height: 64px; object-fit: contain; background: #0c0c0c; border-radius: 4px; }
+.picture-file > div, .picture-info { display: grid; gap: 3px; min-width: 0; font-size: 12px; }
+.picture-file .row { display: flex; gap: 6px; margin-top: 4px; }
+.picture-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6e6e6; font-size: 13px; }
+.drop-place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* Code in its colors, below a textarea with letters that cannot be seen (CodeField.jsx). */
+.code-field { position: relative; --token-default: #e6e6e6; --token-comment: #8b949e; --token-string: #a5d6a7; --token-number: #f2b880; --token-keyword: #8ab4f8; --token-function: #d7a9f5; --token-operator: #b8c4d0; }
+.code-field > pre, .field .code-field > textarea { box-sizing: border-box; margin: 0; padding: 8px; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 4; white-space: pre; }
+.code-field > pre { position: absolute; inset: 0; overflow: hidden; border: 1px solid transparent; border-radius: 5px; background: #1b1b1b; color: var(--token-default); pointer-events: none; }
+.code-field > pre code { font: inherit; }
+.field .code-field > textarea { position: relative; display: block; overflow: auto; background: none; color: transparent; caret-color: #fff; }
+.code-field > textarea::selection { background: rgb(96 165 250 / 0.35); color: transparent; }
+.field .row.field-actions > * { flex: 0 0 auto; }
 .diagram-points { display: grid; gap: 6px; }
 .diagram-points .btn.is-icon, .diagram-arrow .btn.is-icon { flex: none; }
 .diagram-points > .diagram-point { display: grid; gap: 3px; padding-bottom: 5px; }
-.diagram-point textarea { min-height: 0; margin-inline-start: 12px; width: calc(100% - 12px); box-sizing: border-box; font-size: 12px; }
+.object-panel textarea[aria-label="Text in the selected box"], .diagram-point textarea { min-height: 0; font: 12.5px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.diagram-point textarea { margin-inline-start: 12px; width: calc(100% - 12px); box-sizing: border-box; }
 .diagram-arrow { display: grid; gap: 4px; padding-bottom: 6px; }
 .diagram-arrow select { min-width: 0; }
 .diagram-arrow select.is-ends { flex: 0 0 52px; }
@@ -225,10 +240,10 @@ details.more > .form { padding: 10px 0 0; }
 .insert-answers { display: grid; gap: 6px; }
 .field .insert-answers .row > input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; accent-color: #81c995; }
 .field label.insert-check { align-items: center; gap: 8px; color: #e0e0e0; font-size: 13px; text-transform: none; letter-spacing: 0; }
-.table-paste { resize: none; }
+.table-paste { resize: none; min-height: 0; height: 32px; padding: 6px 8px; overflow: hidden; font: 12.5px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .insert-grid { max-height: 40vh; overflow: auto; }
 .insert-grid table { border-spacing: 4px; margin: -4px; width: calc(100% + 8px); }
-.insert-grid td { padding: 0; min-width: 90px; }
+.insert-grid td { padding: 0; min-width: 64px; }
 .insert-grid .is-name { font-weight: 600; background: #232a33; }
 .insert-grid .grid-tools, .insert-grid .grid-tools td { min-width: 0; text-align: center; line-height: 0; }
 .insert-grid td.grid-tools { position: sticky; right: 0; width: 22px; background: #111; }
@@ -496,6 +511,7 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
 .choice:focus-visible, .is-tile:focus-visible, .chip:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .choice-picture { display: block; width: 100%; height: auto; background: #12302e; }
 .choice-text { display: grid; place-items: center; min-height: 34px; padding: 4px 6px; background: #12302e; color: #e6fffb; font-size: 12.5px; overflow-wrap: anywhere; }
+.choice-color { display: block; height: 26px; margin: 6px 6px 0; border: 1.5px solid; border-radius: 4px; }
 .choice-name { padding: 5px 3px 6px; overflow-wrap: anywhere; hyphens: auto; }
 .choice.is-word .choice-name { padding: 6px 3px; }
 /* On or off, as a switch. */

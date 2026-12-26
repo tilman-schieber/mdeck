@@ -37,8 +37,10 @@ const NAMES = { poll: 'Poll', scale: 'Scale question', numeric: 'Number question
 /** What a tag is called, by its name and its text. */
 export function nameOf(name, text) {
   if (name === 'data') return (readTag(text)?.attrs.show || 'table') === 'table' ? 'Table of numbers' : 'Chart'
-  return NAMES[name] ?? `<${name}>`
+  return NAMES[name] ?? asWords(name)
 }
+/** A name from the Markdown as people write: "start-value" is "Start value". */
+export const asWords = name => name.replace(/[-_]+/g, ' ').replace(/^./, first => first.toUpperCase())
 
 // ─── Polls ───────────────────────────────────────────────────────────────
 
@@ -145,8 +147,9 @@ export function writeCode({ language, flags, code }) {
 // ─── Formulas ────────────────────────────────────────────────────────────
 
 export const readFormula = text => text.trim().replace(/^\$\$\s*/, '').replace(/\s*\$\$$/, '')
-// An empty line would end the formula.
-export const writeFormula = tex => `$$\n${tex.replace(/\n\s*\n/g, '\n').trim()}\n$$`
+// An empty line would end the formula, and a backslash at its end, where a
+// command is being typed, would take the end of the line with it.
+export const writeFormula = tex => `$$\n${tex.replace(/\n\s*\n/g, '\n').trim().replace(/(?<!\\)(?:\\\\)*\\$/, '$& ')}\n$$`
 
 // ─── Boxes and columns ───────────────────────────────────────────────────
 
@@ -177,9 +180,10 @@ export function columnShares(text) {
 }
 export const setColumnShares = (text, shares) => text.replace(/^:::[^\n]*/, `:::columns${shares && new Set(shares).size > 1 ? ` ${shares.join(' ')}` : ''}`)
 export const addColumn = text => setColumnShares(text, null).replace(/\n:::[ \t]*$/, '\n+++\nText\n:::')
-/** Takes the last column away; what is in it goes into the one before. */
+/** Takes the last column away; what is in it goes into the one before, but not the word a new one starts with. */
 export function removeColumn(text) {
   const last = columnLines(text).at(-1)
+  if (last != null && /^\s*(?:Text)?\s*:::\s*$/.test(text.split('\n').slice(last + 1).join('\n'))) return setColumnShares(text, null).split('\n').toSpliced(last).concat(':::').join('\n')
   return last == null ? text : setColumnShares(text, null).split('\n').map((line, i) => i === last ? '' : line).join('\n')
 }
 

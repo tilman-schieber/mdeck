@@ -22,7 +22,7 @@ import { connected, drawingDrags } from './drawing.js'
 import { named, readDiagram, withBox, withoutBox, writeDiagram } from '../../core/diagram.js'
 import * as objects from '../objects.js'
 import { shownKeys } from '../keys.js'
-import { hl } from '../../components/CodeBlock.jsx'
+import { hl } from '../../components/highlight.js'
 import './canvas.css'
 
 const opaque = new Set([...Object.keys(registry), 'svg', 'style', 'script', 'iframe', 'video', 'audio', 'table'])
@@ -159,7 +159,8 @@ export function createCanvas({ post, mount }) {
     if (direct) return direct
     if (block.kind === 'blockKatex') {
       const all = docOf(ref.region).blocks.filter(other => other.kind === 'blockKatex')
-      return [...slide.querySelectorAll('.katex-display')].filter(element => !element.closest('p, li'))[all.indexOf(block)] ?? null
+      // One that is only half written is drawn as its text.
+      return [...slide.querySelectorAll('.katex-display, .katex-error')].filter(element => !element.closest('p, li, :is(h1, h2, h3, h4, h5, h6), td, th'))[all.indexOf(block)] ?? null
     }
     const leaf = leavesIn(ref).map(leaf => textAt(ref.region, leaf.index)).find(Boolean)
     const element = session && leavesIn(ref).some(leaf => leaf.index === session.leaf?.index) && session.ref.region === ref.region ? session.host : leaf?.element

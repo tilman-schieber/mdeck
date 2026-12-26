@@ -182,11 +182,12 @@ Your layouts are kept in the deck's `extensions` folder and go along when you sh
 
 Click a chart, a poll, a box or a video, and its settings open on the right. The slide shows each change as you make it.
 
-- **Charts and tables of numbers**: paste a whole table under **Paste a table**, as CSV or as cells copied from Excel or Google Sheets, and it takes the place of the old numbers. Or type into the grid, which grows to fit; the small crosses delete a row or a column. Choose how the numbers are shown, what to pick out, the order, a unit and a title. [Show data](data.html) explains the choices.
+- **Charts and tables of numbers**: paste a whole table under **Paste a table**, as CSV or as cells copied from Excel or Google Sheets, and it takes the place of the old numbers. Or type into the grid, which grows to fit; the small crosses delete a row or a column. Choose how the numbers are shown, what to highlight, the order, a unit and a title. [Show data](data.html) explains the choices.
 - **Numbers from a file**: choose **More** and **Chart from a file**, or drop a CSV or Excel file (`.xlsx`) on the slide. For a chart that is there, press **In a file** and choose the file. The chart stays linked to it: what you change in the grid is saved in the file, and every chart that uses the file shows it. **Put the file back as it was** takes your changes back. **On the slide** copies the numbers onto the slide and leaves the file alone. A new file is copied into `data/` beside the slides. From an Excel file, the table on one sheet is copied as CSV: formulas come with their last result, and hidden rows stay out. After a change in Excel, choose the file again. With `mdeck edit`, a file that is in the talk's folder already stays where it is, so a CSV file you save there shows at once, and before the first change the editor keeps a copy in `.mdeck-backups/`.
-- **Questions**: the words, the answers and which are right, and what your audience sees when. For a tap on a picture, drag over the right spot.
-- **Code**: whether it is to read, to run, or to change and run on the slide, the language, and a button to copy it. Python and JavaScript run, in the browser, also for readers.
-- **Formulas**: written in LaTeX, with buttons for the common symbols.
+- **Questions**: the words, the answers, their order and which are right, and what your audience sees when. For a tap on a picture, drag over the right spot.
+- **Code**: whether it is to read, to run, or to change and run on the slide, the language, and a button to copy it. **Load a file** puts the text of a code file on the slide, with the language its name says; you can also drop the file there, or on the slide for a new block. It is a copy: later changes to the file do not follow. Python and JavaScript run, in the browser, also for readers.
+- **Pictures**: the file's name, kind and size, and for an SVG drawing whether its colors follow the theme. You can replace the picture, describe it and set its width.
+- **Formulas**: written in LaTeX, with buttons for the common symbols. A mistake is explained below the field.
 - **Videos**: a file from your computer, or an address from YouTube, Vimeo or SwitchTube.
 - **Boxes** and **columns**: the kind and title of a box, one column more or less. **Take apart** keeps the content without the frame.
 

@@ -64,3 +64,17 @@ export function createSaveQueue({ save, delay = 400, setTimeout = globalThis.set
     pending: () => Boolean(latest != null || inflight || timer),
   }
 }
+
+/**
+ * The deck as it is on disk, by `load()`, or null when it is what this page
+ * saved. A save that ends while the file is read makes what was read old: that
+ * would look like a change by someone else, so it is read again.
+ */
+export async function changedOnDisk(queue, load) {
+  for (;;) {
+    await queue.waitForIdle()
+    const before = queue.base(), payload = await load()
+    if (payload.hash === queue.base() || payload.source === queue.saving()) return null
+    if (queue.base() === before && !queue.saving()) return payload
+  }
+}

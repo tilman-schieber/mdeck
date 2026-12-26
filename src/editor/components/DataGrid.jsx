@@ -19,7 +19,7 @@ const cellsIn = data => pastedCells(data.getData('text/plain'), { copied: /<tabl
 export function TablePaste({ onTable }) {
   const [error, setError] = useState(null)
   return <>
-    <textarea class="table-paste" rows={3} value="" aria-label="Paste a table" placeholder="Click here and paste CSV, or cells from Excel or Google Sheets"
+    <textarea class="table-paste" rows={1} value="" aria-label="Paste a table" title="Paste CSV, or cells copied from Excel or Google Sheets. They take the place of all the numbers." placeholder="Paste a table from Excel or CSV here"
       onInput={event => { event.currentTarget.value = '' }}
       onPaste={event => {
         event.preventDefault()
