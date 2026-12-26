@@ -14,6 +14,9 @@ const CANDIDATES = {
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.woff': 'font/woff', '.pdf': 'application/pdf' }
 
+/** What Chrome answers when a page loads anew while it is asked something. */
+export const NAVIGATED = /target navigated|context was destroyed|Cannot find context/i
+
 export function findChrome() {
   if (process.env.MDECK_CHROME) return existsSync(process.env.MDECK_CHROME) ? process.env.MDECK_CHROME : null
   return (CANDIDATES[process.platform] ?? []).find(existsSync) ?? null
@@ -139,7 +142,8 @@ export async function launchChrome({ dir, chrome = findChrome(), timeout = 90000
         },
         async waitFor(expression, { attempts = 600, interval = 100 } = {}) {
           for (let attempt = 0; attempt < attempts; attempt++) {
-            if (await page.evaluate(expression)) return true
+            // The page may load anew while it is waited for.
+            if (await page.evaluate(expression).catch(error => { if (!NAVIGATED.test(error.message)) throw error })) return true
             await delay(interval)
           }
           return false
