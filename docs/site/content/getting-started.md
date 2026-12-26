@@ -54,7 +54,9 @@ Run `mdeck` in the folder where you keep your talks and choose your `.pptx` file
 - **Stays behind:** the design. Colors, fonts and positions come from mdeck's theme, which you can change, and animations are left out.
 - **Needs a look:** drawings made of shapes keep only their words, in one line, and SmartArt becomes a list. Other charts become tables. Videos, sounds, background pictures and pictures in the Windows formats WMF and EMF are left out, and a cropped picture shows all of it again. mdeck lists the slides where this happened.
 
-Slides that were full in PowerPoint may be too full here. `mdeck check --render my-talk/my-talk.md` finds them. Old `.ppt` files and files with a password need to be saved as `.pptx` without a password first; Keynote and Google Slides can save as `.pptx` too.
+Slides that were full in PowerPoint may be too full here. When the talk opens in the editor, mdeck gives those slides smaller text where that is enough, and tells you which ones; one undo takes it back. Slides that are still too full are marked, and [you can split or shorten them](editing.html#slides-that-are-too-full). `mdeck import` does the same if Chrome is installed.
+
+Old `.ppt` files and files with a password need to be saved as `.pptx` without a password first; Keynote and Google Slides can save as `.pptx` too.
 
 ## Prefer to start without an assistant?
 

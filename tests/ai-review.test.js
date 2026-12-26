@@ -213,3 +213,14 @@ test('a slide that moves is named by the numbers the slides have now', () => {
   assert.equal(review.afterOf(item), 2)
   assert.equal(review.slideOf(item), 3)
 })
+
+test('a shortened slide keeps its words as they were in its notes', () => {
+  const { deck, review } = start(source.replace('- Tomatoes need', '![](a.png)\n\n- Tomatoes need').replace('# Our gardn', ':::meta\ncompact: 70\n:::\n# Our gardn'))
+  const from = Object.assign(review.begin(deck, { notes: false }), { keepWords: true })
+  const item = review.add(from, slide(1, ':::meta\ncompact: 70\n:::\n# Our garden\n\n- Sun\n- Beans'))
+  assert.deepEqual(item.problems, [])
+  const [first] = parseSlides(review.accept(deck, [item]).source).slides
+  assert.equal(first.meta.compact, undefined)
+  assert.equal(first.content.trim(), '# Our garden\n\n- Sun\n- Beans')
+  assert.equal(first.meta.notes.trim(), 'Say hello.\n\n- Tomatoes need sun\n- Beans grow fast')
+})

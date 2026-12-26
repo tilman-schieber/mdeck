@@ -1,11 +1,9 @@
 // Draws a proposed slide out of sight, at its real size, and says what is
 // wrong with how it looks: text that does not fit, an interactive part that
 // fails. One page does all of them, one after the other.
-import { MEASURE } from '../build/measureSlide.js'
+import { FITS, MEASURE } from '../build/measureSlide.js'
 
 const pause = time => new Promise(done => setTimeout(done, time))
-// What an author can change: the theme answers for the colours.
-const FITS = /taller than its place|cut off at the edge/
 
 export function createFitCheck({ width, height }) {
   const frame = Object.assign(document.createElement('iframe'), { className: 'off-stage', title: '', tabIndex: -1, src: './?editor=1&embedded=1' })

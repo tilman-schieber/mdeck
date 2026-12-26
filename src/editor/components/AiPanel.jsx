@@ -8,6 +8,7 @@ import { Field } from './Field.jsx'
 
 const TASKS = {
   spelling: { label: 'Fix spelling', icon: 'check', now: true, title: 'Spelling, grammar and punctuation of the slides chosen below' },
+  shorten: { label: 'Shorten', icon: 'remove', now: true, title: 'Fewer words on the slides chosen below; your words go into the notes' },
   layout: { label: 'Other layouts', icon: 'columns', now: true, title: 'Three other arrangements of this slide' },
   new: { label: 'New slides', icon: 'add', placeholder: 'What are the new slides about? For example: two slides on how a vaccine works, for pupils of 14' },
   interactive: { label: 'Interactive part', icon: 'finger', placeholder: 'What should one be able to try? For example: a curve of growth, with a slider for the rate' },

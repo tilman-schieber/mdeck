@@ -205,6 +205,7 @@ description: A short description shown under the title.
 | `hotspots` | This slide's own hotspots: `auto`, `marked`, `off` or `false` (see the deck field) |
 | `time` | How long to spend on the slide: `90s`, `2m`, `1m30s`, `1.5m` or `1h30`. The presenter view counts it down; `mdeck rehearse` measures and saves it |
 | `hidden` | `true` leaves the slide out of the talk: the deck, presenter view, reader and PDF skip it, and the page numbers count without it. It stays in the file and in the editor, where the menu of the slide in the list hides or shows it. Built files and PDFs keep nothing of it |
+| `compact` | Text, headings and gaps at this percentage of the theme's sizes, from `50` to `95`, for a slide that holds more than fits: `compact: 80`. Text never gets smaller than 24 pixels on a slide 1920 wide (or the theme's own size, where that is smaller). The header, footer and footnotes keep their size |
 
 ### Section labels
 

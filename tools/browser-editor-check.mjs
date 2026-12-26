@@ -418,6 +418,15 @@ try {
   await until(page, `!!${button('Open the deck')} || !window.__before`)
   if (await page.evaluate(`!!${button('Open the deck')}`)) { await picture(page, 'powerpoint.png'); await page.evaluate(`${button('Open the deck')}.click()`) }
   await until(page, `!window.__before && document.querySelector('.editor-topbar h1')?.textContent === 'our-plan' && ${slide}?.textContent.includes('Our Plan')`)
+  // Full slides are made compact where that is enough; the others say so and can be split.
+  const planned = "JSON.parse(localStorage['mdeck-browser-deck']).source"
+  await until(page, `/^1 full slide got smaller text to fit: slide 2\\. 1 slide is still too full: slide 3\\./.test(document.querySelector('.banner.is-note')?.textContent) && /compact: \\d+\\n:::\\n# Beans/.test(${planned})`)
+  assert.equal(await page.evaluate('location.search'), '')
+  await page.evaluate("[...document.querySelectorAll('.banner.is-note .text-link')].at(-1).click()")
+  await until(page, "/Split into \\d slides/.test(document.querySelector('.full-slide')?.textContent)")
+  await picture(page, 'too-full.png')
+  await page.evaluate("[...document.querySelectorAll('.full-slide button')].find(b => b.textContent.startsWith('Split')).click()")
+  await until(page, `(${planned}.match(/^# More beans$/gm) ?? []).length > 1 && !document.querySelector('.full-slide') && !document.querySelector('.outline-item .is-full')`)
   await decks(() => page.evaluate(`${listed('Übung')}.click()`))
   await until(page, `${slide}?.textContent.includes('Opened from a zip')`)
 

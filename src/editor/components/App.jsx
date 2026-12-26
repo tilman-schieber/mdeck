@@ -26,6 +26,10 @@ import { usePanel } from '../usePanel.js'
 import { useAssistant } from '../useAssistant.js'
 import { ProposalStage } from './ProposalStage.jsx'
 import { nameOf } from './ChangeCard.jsx'
+import { FullSlide, ImportNote } from './FullSlide.jsx'
+import { useFullSlides } from '../useFullSlides.js'
+import { splitSlide, splitTexts } from '../splitSlide.js'
+import { compactSlides } from '../../core/compact.js'
 import { roomsIn } from '../../live/roomTag.js'
 import { designUrl, launchPageUrl } from '../designLink.js'
 
@@ -33,6 +37,15 @@ const GUIDES = 'https://mdeck.tilmans.ch/docs/'
 // Slides that were copied, also for another talk in another tab.
 const COPIED = 'mdeck-copied-slides'
 const copied = () => { try { return localStorage.getItem(COPIED) } catch { return null } }
+
+// A talk that was just made from a PowerPoint file opens with ?imported.
+function takeImported() {
+  const url = new URL(location.href)
+  if (!url.searchParams.has('imported')) return false
+  url.searchParams.delete('imported')
+  history.replaceState(history.state, '', url)
+  return true
+}
 
 export function App() {
   // Layouts the layout page has just saved: the preview shows them already.
@@ -161,6 +174,19 @@ export function App() {
   const reviewing = panel.open && panel.view === 'ai'
   const ai = useAssistant({ state, stateRef, edit, select, overrides, active: reviewing, addLayouts: (registry, ids) => { shownLayouts.current = ids; dispatch({ type: 'setRegistry', registry }) } })
   aiRef.current = ai
+  // Slides with more on them than fits. Those of a talk that was just imported
+  // are made compact where that is enough, in one change.
+  const { full, known } = useFullSlides({ page: drawing.page, drawn: drawing.count, count: state.deck?.slides.length ?? 0 })
+  const [imported, setImported] = useState(takeImported)
+  const [importNote, setImportNote] = useState(false)
+  useEffect(() => {
+    if (!imported || !known) return
+    setImported(false)
+    const found = Object.entries(full).map(([index, { size }]) => [Number(index), size])
+    const sizes = new Map(found.filter(([, size]) => size))
+    if (sizes.size) edit(d => ({ source: compactSlides(d, sizes), index: null }))
+    setImportNote(found.length > 0)
+  }, [imported, known])
   useEffect(() => installShortcuts(actions), [])
   useEffect(() => panel.leave(), [state.selectedIndex])
   useEffect(() => {
@@ -205,6 +231,8 @@ export function App() {
     web && { icon: 'phone', label: 'Phones and polls…', run: open('polls') },
     web && { icon: 'check', label: 'Check, answers and drawings…', run: open('talk') },
   ]
+  const tooFull = slide && !slide.include ? full[selectedIndex] : null
+  const parts = tooFull ? splitTexts(deck, selectedIndex, tooFull.fill)?.length ?? 0 : 0
   const shown = hasPanel(picked) && picked.slide === selectedIndex ? picked : null
 
   if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} onAsk={() => { setStudio(null); askAi('layout') }} />
@@ -215,9 +243,10 @@ export function App() {
       onDesign={() => panel.toggle('design')} onAi={() => panel.toggle('ai')} aiOpen={ai.open.length} onPanel={panel.flip} />
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
     {state.notice && <div class="banner" role="alert"><span>{state.notice}</span></div>}
+    {importNote && <ImportNote compact={deck.slides.flatMap(({ meta }, index) => meta.compact ? [index] : [])} full={Object.keys(full).map(Number).filter(index => !full[index].size)} onSelect={select} onClose={() => setImportNote(null)} />}
     {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
     <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}${reviewing && ai.items.length ? ' is-reviewing' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
-      <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, onNew: ai.onNew, show: item => { panel.show('ai'); ai.show(item) } } : null} />
+      <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} full={full} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, onNew: ai.onNew, show: item => { panel.show('ai'); ai.show(item) } } : null} />
       <Preview source={state.source} overrides={overrides} selection={{ index: selectedIndex, slideId: slide?.id ?? null }} reloadKey={previewKey} onCanvas={onCanvas} canvasRev={state.canvasRev} commandRef={canvas}
         cover={<>
           {ai.proposal && <ProposalStage proposal={ai.proposal} look={ai.look} onLook={ai.setLook} label={nameOf(ai.shown, ai.slideOf(ai.shown), ai.afterOf(ai.shown))} page={drawing.page} index={ai.shown.key === null ? null : ai.slideOf(ai.shown)}
@@ -225,7 +254,7 @@ export function App() {
             <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
           </ProposalStage>}
           <PictureDrop onFiles={addPictures} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
-        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} />}
+        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={parts} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />
       {panel.open && <aside class="editor-panel" aria-label="Settings">

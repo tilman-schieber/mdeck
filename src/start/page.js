@@ -45,13 +45,15 @@ const importFile = (file, trusted = false) => busy(async () => {
       for (const button of document.querySelectorAll('button')) button.disabled = false
       return $('code-title').focus()
     }
-    if (!left.length) return location.replace(url)
+    // The editor looks for slides that are too full (App.jsx).
+    const target = isDeck(file) ? url : `${url}${url.includes('?') ? '&' : '?'}imported`
+    if (!left.length) return location.replace(target)
     // What needs a look is shown before the editor takes this page's place.
     only('done')
     if (isDeck(file)) $('done-text').textContent = 'Have a look at this:'
     $('done-title').textContent = `Your talk is ready, with ${slides} ${slides === 1 ? 'slide' : 'slides'}`
     $('left').append(...left.map(line => { const li = document.createElement('li'); li.textContent = line; return li }))
-    $('edit').href = url
+    $('edit').href = target
     $('done-title').focus()
   } finally { $('pptx').textContent = 'Choose a file' }
 })

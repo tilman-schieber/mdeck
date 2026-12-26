@@ -66,6 +66,7 @@ function answerTo(question) {
   if (question.includes('You proposed this change')) return { message: '', changes: [{ kind: 'new', after: 2, source: '# Beans, shorter\n\n- They climb\n', why: 'Shorter' }] }
   if (question.includes('Correct every mistake')) return { message: 'Two words were wrong.', changes: [
     { kind: 'text', slide: 2, find: 'Tomatos', replace: 'Tomatoes', why: 'Spelling' }, { kind: 'text', slide: 2, find: 'mising', replace: 'missing', why: 'Spelling' }] }
+  if (question.includes('Shorten its text')) return { message: '', changes: [{ kind: 'slide', slide: 2, source: '# What we learned\n\n- Sun, beans, tools\n', why: 'Fewer words' }] }
   if (question.includes('three other arrangements')) return { message: '', changes: [
     { kind: 'layout', slide: 2, title: 'Two columns', source: ':::meta\nlayout: split\n:::\n# What we learned\n\n:::slot left\n- Tomatoes need sun\n- Beans grow fast\n:::\n\n:::slot right\n- Tools go missing\n:::\n', areas: [], why: 'Side by side' },
     { kind: 'layout', slide: 2, title: 'Heading aside', source: '# What we learned\n\n- Tomatoes need sun\n- Beans grow fast\n- Tools go missing\n', why: 'Room for the points', areas: [
@@ -180,6 +181,17 @@ async function check(name, page, { address, source, files, secrets }) {
 
   // The list starts again, and so do the files of what is accepted from then on.
   if (await page.evaluate(`!!${button('Reject all')}`)) await press('Reject all')
+  await press('Clear the list')
+
+  // Shorter, with the words as they were in the notes; undone again.
+  await press('Shorten')
+  await shows(`${proposed}?.textContent.includes('Sun, beans, tools')`)
+  await press('Accept', "document.querySelector('.ai-changes')")
+  await has('- Sun, beans, tools')
+  assert.match(await source(), /:::notes\n[^:]*Tomatoes need sun[^:]*:::/)
+  await page.evaluate("document.querySelector('[aria-label=Undo]').click()")
+  await until('Undo', async () => !(await source()).includes('Sun, beans, tools'))
+  await press('Reject', "document.querySelector('.ai-changes')")
   await press('Clear the list')
 
   // A new slide that did not fit goes back once; then another version of it.

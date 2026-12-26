@@ -13,7 +13,7 @@ const key = (mac, other) => isMac ? mac : other
 
 // The deck's slides, as pictures or as a list of titles: selected, moved and
 // changed here. `act` has what can be done to the selected ones (App.jsx).
-export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, page, drawn, act, proposed = null }) {
+export function SlideList({ deck, manifests, diagnostics, full = {}, selectedIndex, range, page, drawn, act, proposed = null }) {
   const count = deck.slides.length
   const [titles, setTitles] = useState(() => { try { return localStorage.getItem(VIEW) === 'titles' } catch { return false } })
   const show = next => { setTitles(next); try { localStorage.setItem(VIEW, next ? 'titles' : 'pictures') } catch {} }
@@ -122,7 +122,7 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
             return [
               ...(index === 0 ? newAt(0) : []),
               section != null && <li class="slide-section" role="presentation" key={`s${index}`}><SectionName name={section} onChange={name => act.section(index, name)} /></li>,
-              <li key={index} class={classes.filter(Boolean).join(' ')} role="option" aria-selected={range.includes(index) && marked} aria-label={`${index + 1}: ${title}${hidden ? ', hidden' : ''}${error ? ', has a mistake' : ''}`}
+              <li key={index} class={classes.filter(Boolean).join(' ')} role="option" aria-selected={range.includes(index) && marked} aria-label={`${index + 1}: ${title}${hidden ? ', hidden' : ''}${full[index] ? ', too full' : ''}${error ? ', has a mistake' : ''}`}
                 tabIndex={shown ? 0 : -1} draggable={count > 1}
                 onClick={event => { pick(index, event); event.currentTarget.focus({ preventScroll: true }) }}
                 onContextMenu={event => { event.preventDefault(); const box = event.currentTarget.getBoundingClientRect(); openMenu(index, event.clientX || event.clientY ? { left: event.clientX, top: event.clientY } : { left: box.left + 40, top: box.top + 20 }) }}
@@ -132,6 +132,7 @@ export function SlideList({ deck, manifests, diagnostics, selectedIndex, range, 
                 {titles ? <span class="title">{title}</span> : <span class="slide-spot" style={{ aspectRatio: `${width} / ${height}` }} />}
                 <span class="outline-marks">
                   {problems.length > 0 && <span class={`dot${error ? '' : ' is-warning'}`} title={problems[0].message} />}
+                  {full[index] && !problems.length && <span class="dot is-warning is-full" title="Too full: more on it than fits" />}
                   {proposed?.changed.has(index) && <span class="ai-mark" title="An AI proposed a change here"><Icon name="ai" size={14} /></span>}
                   {hidden && <span class="slide-off" title="Hidden in the talk"><Icon name="eye-off" size={13} /></span>}
                 </span>

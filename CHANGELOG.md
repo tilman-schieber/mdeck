@@ -6,6 +6,10 @@
 - The first slide in the editor on the web shows sooner on the very first visit: the files for offline use are fetched only after it.
 - The editor on the web changes to a new version when you reload it, unless another window of it is open. Before, every window had to be closed first.
 - The editor on the web asks what you would like to present when you open it for the first time: start a new talk, open an mdeck file, import a PowerPoint file or a folder, or take one of the examples, each with a picture. The same dialog is in the menu, under **New, open, your talks…**. The folder now says what it is for: talks made with the command line.
+- A PowerPoint file with crowded slides fits better. Slides that are too full get smaller text, a smaller heading and smaller gaps, down to a size still readable from the back of a room, and the editor says which ones and which are still too full. `mdeck import` does the same when Chrome is installed.
+- The editor marks every slide that has more on it than fits, in the list and below the slide, and offers what helps: **Make it compact**, **Split into … slides** at its smaller headings or between its points, and **Shorten with AI**, which keeps your words in the notes.
+- `compact: 80` in a slide's settings, or **Text size** in the editor, sets the text of one slide smaller.
+- A numbered list that starts at another number, such as `4.`, now shows that number.
 
 ## 4.0.0-beta.2 — 2026-12-25
 
