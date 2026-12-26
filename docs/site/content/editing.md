@@ -130,9 +130,23 @@ The author, date and organization in the header and footer are written the same 
 
 A click on something else selects it, and Escape selects what is around it. The same bar then moves it up or down, copies it or removes it. Drag the handle on its left to put it anywhere else on the slide, also into the other column. The double arrow, **One by one**, makes points appear step by step while you present; what appears later is paler here.
 
-New things come from the bar at the top and go below what you selected. **More** has headings, lists, columns, boxes such as tips and warnings, quotes, charts and key figures, code to read or to run, formulas, theorems, citations, footnotes, the list of references, videos and QR codes. Components that the talk brings along are there too. **Poll** has everything you can ask your audience: multiple choice, scales, numbers, word clouds, open questions and a tap on a picture, and the code to join. [Ask your audience](audience.html) explains how people answer on their phones.
+New things come from the bar at the top and go below what you selected. **More** has headings, lists, columns, boxes such as tips and warnings, quotes, diagrams, charts and key figures, code to read or to run, formulas, theorems, citations, footnotes, the list of references, videos and QR codes. Components that the talk brings along are there too. **Poll** has everything you can ask your audience: multiple choice, scales, numbers, word clouds, open questions and a tap on a picture, and the code to join. [Ask your audience](audience.html) explains how people answer on their phones.
 
 A new chart or poll starts with an example. Its settings open on the right, where you put in your own numbers or answers.
+
+### Diagrams
+
+**More** has five kinds: **Steps**, **Timeline**, **Cycle**, **Tree**, and **Boxes and arrows**. Click a text in the diagram and type; **Enter** adds the next step, and **Tab** puts a text below the one before. The settings on the right have the same texts in a list, the color of the selected part, and the other kinds: your words stay when you change from one to another. **One at a time while presenting** shows the parts one after the other.
+
+With **Boxes and arrows** you decide where things stand:
+
+- Drag a box to move it, or its corner to change its size. The arrow keys move the selected box, with Shift in larger steps.
+- Click a selected box again to write in it.
+- Drag from the round handle beside a box to another box for an arrow, or press **Arrow to…** and click the other box.
+- Click an arrow for its words, its ends, a dashed line or one with corners.
+- **+ Box** adds a box beside the selected one. On the right, choose its shape and color, and how high the drawing is.
+
+A drawing that starts as steps, a cycle or a tree can become boxes and arrows at any time, with everything where it was.
 
 ### Change sizes
 

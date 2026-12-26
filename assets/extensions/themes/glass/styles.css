@@ -761,3 +761,6 @@ strong { font-weight: 650; color: var(--ink); }
   }
   .slide-header > span::before, .focus-eyebrow::before, .slide-body .callout-title::before, .slide-body blockquote::before, .slide .poll-fill { box-shadow: none !important; }
 }
+
+/* ── Diagrams (components/diagram.css) ── */
+.slide .diagram { --diagram-radius: 26px; }

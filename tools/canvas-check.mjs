@@ -82,6 +82,9 @@ Jul, 80
 \`\`\`python
 if sun
 \`\`\`
+
+---
+# Plans
 `
 writeFileSync(resolve(folder, 'dots.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400"><circle cx="400" cy="200" r="150" fill="#1f3fd1"/></svg>')
 writeFileSync(file, deck)
@@ -462,6 +465,80 @@ try {
   await file('```python live editable')
   await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'To read')")
   await until('The code is only to read', () => !source().includes('live editable'))
+
+  // A diagram: steps written on the slide and in the form beside it, then as
+  // boxes that are dragged, sized and connected.
+  await goTo(titles().indexOf('Plans') + 1)
+  await click("document.querySelector('.insert-tools [title=\"More to add\"]')")
+  await click(tile('Steps'))
+  await file(':::diagram process\n- First\n- Second\n- Third\n:::')
+  await shows("document.querySelector('.object-panel[aria-label=Diagram] [aria-label=\"Step 1\"]')")
+  const part = words => `[...${slide}.querySelectorAll('.diagram-label')].find(e => e.textContent.trim() === ${JSON.stringify(words)})`
+  await click(part('First'))
+  await page.press('End')
+  await page.type(' idea')
+  await page.press('Enter')
+  await page.type('Draft')
+  await file('- First idea\n- Draft\n- Second')
+  await shows("document.querySelector('.object-panel [aria-label=\"Step 2\"]').value === 'Draft'")
+  await page.press('Enter')
+  await page.type('On paper')
+  await page.press('Tab')
+  await file('- Draft\n  - On paper\n- Second')
+  await fill('Text below it, step 1', 'What to say')
+  await file('- First idea\n  - What to say\n- Draft')
+  await click(part('Draft'))
+  await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'Filled')")
+  await file('- Draft {accent}\n  - On paper')
+  await click(part('Draft'))
+  await page.press('End')
+  await page.type(' one')
+  await file('- Draft one {accent}\n  - On paper')
+  await click(tool('One by one'))
+  await file(':::diagram process steps\n')
+  await click(tool('One by one'))
+  await file(':::diagram process\n')
+  await picture('diagram-steps.png')
+  const kind = words => `[...document.querySelectorAll('.object-panel[aria-label=Diagram] .choice')].find(b => b.textContent === ${JSON.stringify(words)})`
+  for (const [words, id] of [['Timeline', 'timeline'], ['Cycle', 'cycle'], ['Tree', 'tree']]) { await click(kind(words)); await file(`:::diagram ${id}\n- First idea\n  - What to say\n- Draft one {accent}`); await picture(`diagram-${id}.png`) }
+  await click(kind('Steps'))
+  await file(':::diagram process\n')
+  await click(kind('Boxes and arrows'))
+  await file(/- First idea<br>What to say \{#a at=[\d.,]+ size=[\d.,]+\}\n[\s\S]*\n\na -> b\nb -> c\nc -> d\n:::/)
+
+  const boxAt = index => `${slide}.querySelectorAll('.diagram-area > .diagram-item')[${index}]`
+  const lineOf = id => source().split('\n').find(line => line.includes(`{#${id} `)), atOf = id => /at=([\d.]+),([\d.]+)/.exec(lineOf(id)).slice(1).map(Number)
+  const before = atOf('b')
+  await by(boxAt(1), 40, 90)
+  await until('The box is moved', () => atOf('b')[1] > before[1] + 8 && atOf('b')[0] > before[0])
+  await by(`${tools}.querySelector('.edge.is-xy')`, 30, 20)
+  await until('The box is larger', () => Number(/size=([\d.]+)/.exec(lineOf('b'))[1]) > 18)
+  // A press on the selected box opens its text; an arrow is drawn from its dot.
+  await click(boxAt(1))
+  await page.press('End')
+  await page.type('!')
+  await file(/- Draft one<br>On paper! \{#b /)
+  await page.press('Escape')
+  const [dotX, dotY] = await place(`${tools}.querySelector('.edge.is-arrow')`), [goalX, goalY] = await place(boxAt(3))
+  await page.drag([[dotX, dotY], [dotX + 20, dotY + 30], [goalX - 20, goalY], [goalX, goalY]])
+  await file('c -> d\nb -> d\n:::')
+  await click(tool('A dashed line'))
+  await file('b -> d {dashed}')
+  await click(tool('Words at the arrow'))
+  await page.type('later')
+  await page.press('Enter')
+  await file('b -> d: later {dashed}')
+  await picture('diagram-boxes.png')
+  await click(boxAt(2))
+  await click(tool('Then click the box'))
+  await click(boxAt(0))
+  await file('\nc -> a\n:::')
+  // A box goes with its arrows, and one undo brings all of it back.
+  await click(boxAt(2))
+  await page.press('Delete')
+  await until('The box is gone', () => !/^c -> |-> c$/m.test(source()) && !lineOf('c') && source().includes('b -> d: later'))
+  await page.press('z', ['Control'])
+  await file('\nc -> a\n:::')
 
   // Drawing: the slide opens with the pen in hand, and is listed afterwards.
   await click(rail('Draw'))

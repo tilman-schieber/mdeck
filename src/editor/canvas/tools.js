@@ -31,6 +31,11 @@ const STYLE = `
 .edge.is-y { cursor: ns-resize; }
 .edge i { width: 6px; height: 100%; border-radius: 3px; background: #3b82f6; box-shadow: 0 0 0 1.5px #fff, 0 1px 5px rgb(0 0 0 / 0.4); }
 .edge.is-y i { width: 100%; height: 6px; }
+.edge.is-xy { cursor: nwse-resize; }
+.edge.is-xy i { width: 12px; height: 12px; }
+.edge.is-arrow { cursor: crosshair; }
+.edge.is-arrow i { width: 16px; height: 16px; border-radius: 50%; }
+.edge.is-arrow i::after { content: ''; display: block; width: 6px; height: 6px; margin: 5px 0 0 3.5px; border: solid #fff; border-width: 2px 2px 0 0; rotate: 45deg; }
 .edge.is-quiet:not(:hover) i { background: rgb(59 130 246 / 0.45); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.6); }
 .size { position: fixed; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: #1c1c1e; color: #eee; white-space: nowrap; transform: translate(14px, 14px); }
 /* The prompt in a text that is still empty: in the text's own type, where its first letter will be. */
@@ -154,8 +159,8 @@ export function createTools({ onGrip, onEdge }) {
       while (edges.children.length < list.length) edges.append(Object.assign(document.createElement('div'), { innerHTML: '<i></i>' }))
       list.forEach((edge, index) => {
         const element = edges.children[index]
-        const long = Math.max(18, edge.length), [width, height] = edge.axis === 'x' ? [18, long] : [long, 18]
-        element.className = `edge${edge.axis === 'y' ? ' is-y' : ''}${edge.quiet ? ' is-quiet' : ''}`
+        const long = Math.max(18, edge.length), [width, height] = edge.axis === 'x' ? [18, long] : edge.axis === 'y' ? [long, 18] : [edge.length, edge.length]
+        element.className = `edge${edge.axis === 'x' ? '' : ` is-${edge.axis}`}${edge.quiet ? ' is-quiet' : ''}`
         element.title = edge.title
         place(element, { left: edge.x - width / 2, top: edge.y - height / 2, width, height })
       })

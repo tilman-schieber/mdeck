@@ -18,6 +18,9 @@ If the web editor is open while it changes from beta.2 to this version, close al
 - **Audience** in the editor takes you through setting up a poll in four steps, and shows the answers kept with the slides, question by question, to save for Excel or remove.
 - **Draw** in the editor draws on a slide without presenting, and lists all drawings of the talk.
 - **More** and **Poll** in the editor show a small drawing of everything you can put on a slide. New there: line charts, key figures, code to run, theorems, formulas in the text, citations and footnotes, and the components that a talk brings along.
+- Diagrams: **More** in the editor has steps, a timeline, a cycle, a tree, and boxes with arrows. Click to write in them, drag boxes where you want them, and pull an arrow from one box to another. They take the look of the talk's design, can appear one part at a time, and change from one kind to another without losing their words. In Markdown they are a list in `:::diagram process`; a block of your own that you called `diagram` is drawn as one only if one of the five kinds follows the name.
+- Steps, boxes and arrows in a PowerPoint file now come along as a diagram, and so do SmartArt processes, timelines, cycles and trees. Before, only their words did. Arrows that cannot come along are listed.
+- **Ask AI** can make diagrams.
 - Settings in the editor that were lists of words are pictures to choose from: where author, logo and slide numbers stand, the slide shape, zoom, how code is used, how a chart is shown, the kind of a box, and more.
 - A citation in a sentence, such as `@smith2020.`, is recognized at the end of bold or other marked text.
 - **Ask AI** knows the works under **Sources** and can cite them, but no others. It also knows how to write code that runs on a slide, and every kind of question for the audience, including a tap on a picture.

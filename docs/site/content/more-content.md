@@ -71,6 +71,21 @@ For two or more equal-width columns within a slide, use a columns block. The `++
 
 You can put a tip inside a column. Give each opening block its own closing `:::` line. For unequal widths, write a number for each column: `:::columns 2 1` makes the first twice as wide as the second.
 
+## Draw steps, a timeline or boxes with arrows
+
+In the editor, choose **Steps**, **Timeline**, **Cycle**, **Tree** or **Boxes and arrows** under **More**: see [Diagrams](editing.html#diagrams). In Markdown, a diagram is a list:
+
+```markdown
+:::diagram process
+- Sow
+  - In March
+- Water {accent}
+- Harvest
+:::
+```
+
+The other kinds are `timeline`, `cycle`, `tree` and `boxes`. The points below a point are its text, `{accent}` fills a box with the accent color, and `:::diagram process steps` shows one step at a time. The [authoring reference](https://github.com/tilman-schieber/mdeck/blob/main/docs/reference/authoring.md#diagrams) explains how boxes are placed and connected.
+
 ## Cite a source
 
 A footnote puts a short reference near the bottom of the slide:

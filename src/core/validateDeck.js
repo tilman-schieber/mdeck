@@ -2,6 +2,7 @@ import { COMPACT_RANGE, compactSize } from './compact.js'
 import { diagnostic, scanDirectives } from './source.js'
 import { isPlainObject, DECK_KEYS, SLIDE_KEYS, RENAMED_DECK_KEYS } from './parseSlides.js'
 import { palettesFor } from '../extensions/tokens.js'
+import { diagramProblems } from './diagram.js'
 import { LABEL_KEYS, CALLOUT_TYPES } from './labels.js'
 import { resolveLayoutProps, propertyErrors } from '../layouts/layoutProps.js'
 import { movedHint } from '../extensions/moved.js'
@@ -114,6 +115,7 @@ export function validateDeck(deck, { layouts = null, themes = null, palettes = n
     if (slide.meta.time != null && parseTime(slide.meta.time) == null) add('invalid-metadata', TIME_HINT(slide.meta.time), offset)
     for (const node of directivesIn(deck.source.slice(slide.source.start, slide.source.end))) {
       if (node.name === 'include' && !slide.include) add('misplaced-include', ':::include stands alone on its slide, with no settings or other content: :::include ./part.md, or :::include ./part.md slides=2-5', slide.source.start + node.start, 'warning')
+      if (node.name === 'diagram' && !calloutTypes.includes('diagram')) for (const problem of diagramProblems(node.argument, node.end == null ? '' : deck.source.slice(slide.source.start + node.bodyStart, slide.source.start + node.bodyEnd))) add('diagram', problem, slide.source.start + node.start, 'warning')
       if (DIRECTIVES.includes(node.name) || calloutTypes.includes(node.name.toLowerCase())) continue
       const near = closest(node.name.toLowerCase(), [...DIRECTIVES, ...calloutTypes])
       add('unknown-callout', `Unknown block "${node.name}"${near ? `; did you mean "${near}"?` : ''} It shows as a plain callout. Known: ${CALLOUT_TYPES.join(', ')}; name your own under callouts: in the settings`, slide.source.start + node.start, 'warning')
@@ -152,7 +154,7 @@ export function validateDeck(deck, { layouts = null, themes = null, palettes = n
 }
 
 // The `:::` blocks mdeck reads itself; any other name is a callout type.
-const DIRECTIVES = ['meta', 'notes', 'slot', 'steps', 'columns', 'include']
+const DIRECTIVES = ['meta', 'notes', 'slot', 'steps', 'columns', 'diagram', 'include']
 
 function directivesIn(source) {
   const all = []

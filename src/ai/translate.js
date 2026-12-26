@@ -8,6 +8,7 @@ import { askAgain, instructions, slidesToTranslate, translating, wholeTalk } fro
 import { partsOf } from './request.js'
 import { hidePictures, slideTexts } from './review.js'
 import { roomsIn } from '../live/roomTag.js'
+import { readDiagram } from '../core/diagram.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { openTagsIn } from '../core/tags.js'
 import { detailLines, newLines } from '../core/translations.js'
@@ -68,11 +69,13 @@ function detailsPatch(from, to, texts, changed) {
 
 // ─── The slides ───────────────────────────────────────────────────────────
 
-const blocksOf = text => [...text.matchAll(/^:::[ \t]*([a-z]+)(?:[ \t]+(\S+))?/gm)].map(([, name, rest]) => name === 'slot' ? `slot ${rest}` : name).filter(name => name !== 'meta').join(', ')
+const blocksOf = text => [...text.matchAll(/^:::[ \t]*([a-z]+)(?:[ \t]+(\S+))?/gm)].map(([, name, rest]) => ['slot', 'diagram'].includes(name) ? `${name} ${rest}` : name).filter(name => name !== 'meta').join(', ')
 const slideOf = text => parseSlides(`---\ntheme: neue\n---\n\n---\n${text}`).slides[0]
 const FRAME = [
   ['The layout', text => slideOf(text)?.authoredMeta.layout ?? 'none'],
   ['The blocks', blocksOf],
+  ['The boxes and arrows of a diagram', text => [...text.matchAll(/^:::[ \t]*diagram\b[\s\S]*?^:::[ \t]*$/gm)].map(([block]) => readDiagram(block)).filter(Boolean)
+    .map(({ items, arrows }) => `${items.map(({ id, at }) => id ? `#${id}${at ? ` at=${at}` : ''}` : 'a point').join(' ')}${arrows.length ? `, ${arrows.length} arrows` : ''}`).join('; ')],
   ['The room names', text => roomsIn(text).map(({ room }) => room).join(', ')],
   ['The tags', text => openTagsIn(text).map(({ name }) => name).filter(name => !['b', 'i', 'em', 'strong', 'br', 'span', 'sup', 'sub'].includes(name)).join(', ')],
 ]

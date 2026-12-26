@@ -1,6 +1,7 @@
 // Changes to the blocks of a slide's Markdown. Each takes the text and what
 // readBlocks says about it, and returns { content, at, caret? }: the new text
 // and where in it the block or text to go on with is. Null: nothing to change.
+import { readDiagram, writeDiagram } from '../../core/diagram.js'
 import { EMPTY, tableCells } from './source.js'
 
 const siblings = (doc, block) => doc.blocks.filter(other => other.group === block.group)
@@ -45,7 +46,7 @@ export function withoutEmpty(content, read) {
     const block = leaf?.block != null ? doc.blocks[leaf.block] : null
     const alone = leaf?.text === EMPTY && block && ['heading', 'paragraph'].includes(block.kind)
     // An item with items under it stays, with nothing in front of them.
-    const item = leaf?.text === EMPTY && block?.kind === 'item' && !content.slice(leaf.end, block.end).trim()
+    const item = leaf?.text === EMPTY && block?.kind === 'item' && block.diagram !== 'boxes' && !content.slice(leaf.end + (leaf.tail?.length ?? 0), block.end).trim()
     content = alone || item ? removeBlock(content, doc, block).content : content.slice(0, at) + content.slice(at + 1)
   }
   return content
@@ -100,9 +101,11 @@ export function splitBlock(content, doc, leaf, before, after) {
     const marker = nextMarker(block.marker)
     const lead = `\n${block.loose ? '\n' : ''}${' '.repeat(block.indent)}${marker}${block.task ? '[ ] ' : ''}`
     // What is under the item goes on under the new one, whose number may be longer.
-    const [line, ...under] = lines(content.slice(leaf.end, block.end))
+    // A step of a diagram keeps its settings, such as its color.
+    const tail = leaf.tail ?? ''
+    const [line, ...under] = lines(content.slice(leaf.end + tail.length, block.end))
     const below = [line, ...(under.length ? [indentBy(under.join('\n'), marker.length - block.marker.length)] : [])].join('\n')
-    const head = content.slice(0, leaf.start) + (before || EMPTY) + lead
+    const head = content.slice(0, leaf.start) + (before || EMPTY) + tail + lead
     return { content: head + (after || EMPTY) + below + content.slice(block.end), at: before ? head.length : leaf.start, caret: 0 }
   }
   if (!before && !after) return null
@@ -124,7 +127,7 @@ export function joinBlock(content, doc, leaf, text, size) {
   if (!near) return block.kind === 'item' ? setKind(content, doc, { ...leaf, text }, 'p') : null
   if (!['heading', 'paragraph', 'item'].includes(above.kind)) return null
   const joined = `${before.text === EMPTY ? '' : before.text}${text}`
-  const children = block.kind === 'item' ? content.slice(leaf.end, block.end) : ''
+  const children = block.kind === 'item' ? content.slice(leaf.end + (leaf.tail?.length ?? 0), block.end) : ''
   const rest = content.slice(before.end, block.start).replace(/\s+$/, '')
   const tail = content.slice(block.end)
   const kept = content.slice(0, before.start)
@@ -138,7 +141,7 @@ export const kindOf = block => block.kind === 'heading' ? `h${block.depth}` : bl
 export function setKind(content, doc, leaf, kind) {
   const block = leaf.block == null ? null : doc.blocks[leaf.block]
   const now = block && kindOf(block)
-  if (!now || now === kind || leaf.kind === 'pictures') return null
+  if (!now || now === kind || leaf.kind === 'pictures' || block.diagram) return null
   const text = leaf.text.replace(/\s*\n\s*/g, /^h/.test(kind) ? ' ' : '\n')
   const list = kind === 'ul' || kind === 'ol'
   if (block.kind === 'item' && list) {
@@ -305,8 +308,22 @@ const around = (block, inner) => block.start <= inner.start && block.end >= inne
 /** The `:::steps` a block is in, if any. */
 export const stepsOf = (doc, block) => doc.blocks.filter(other => other.kind === 'steps' && around(other, block)).at(-1) ?? null
 
+/** The diagram a block is, or is in. */
+export const diagramOf = (doc, block) => block ? doc.blocks.filter(other => other.kind === 'diagram' && around(other, block)).at(-1) ?? null : null
+/** Whether a block appears step by step. */
+export const isStepped = (content, doc, block) => {
+  const drawing = diagramOf(doc, block)
+  return drawing ? !!readDiagram(content.slice(drawing.start, drawing.end))?.steps : !!stepsOf(doc, block)
+}
+
 /** One by one: the block, or the whole list an item is in, appears step by step; or all at once again. */
 export function toggleSteps(content, doc, block) {
+  const drawing = diagramOf(doc, block)
+  if (drawing) {
+    const text = content.slice(drawing.start, drawing.end), diagram = readDiagram(text)
+    const [first] = lines(writeDiagram({ ...diagram, steps: !diagram.steps })), before = lines(text)[0]
+    return { content: content.slice(0, drawing.start) + first + content.slice(drawing.start + before.length), at: block === drawing ? block.start : block.start + first.length - before.length }
+  }
   const steps = stepsOf(doc, block)
   if (steps) return unwrap(content, steps)
   const whole = block.kind === 'item' ? doc.blocks.find(other => other.kind === 'list' && around(other, block)) : block
@@ -317,6 +334,12 @@ export function toggleSteps(content, doc, block) {
 
 /** What is in a box, in columns or in steps, without them. */
 export function unwrap(content, block) {
+  if (block.kind === 'diagram') {
+    // Its points as a list, without what only a diagram has.
+    const list = items => items.map(({ text, items: below }) => ({ text, items: list(below) }))
+    const diagram = readDiagram(content.slice(block.start, block.end))
+    return replaceBlock(content, block, lines(writeDiagram({ ...diagram, items: list(diagram.items), arrows: [] })).slice(1, -1).join('\n'))
+  }
   let depth = 0
   const inner = lines(content.slice(block.start, block.end)).slice(1, -1).map(line => {
     if (/^:::\s*[\w-]+/.test(line)) depth++

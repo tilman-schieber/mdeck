@@ -667,3 +667,6 @@ strong { color: var(--ink); font-weight: 700; }
   font-style: italic;
   color: var(--ink-soft);
 }
+
+/* ── Diagrams (components/diagram.css) ── */
+.slide .diagram { --diagram-radius: 4px; }

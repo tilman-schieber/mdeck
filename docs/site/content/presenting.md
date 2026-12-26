@@ -147,7 +147,7 @@ To see the whole slide again, press the same number again, **0** or **Escape**, 
 
 | Setting | What gets a key |
 |---|---|
-| `hotspots: auto` | Pictures, code blocks, tables, formulas, videos, callouts, columns and polls, and anything marked `data-hotspot` |
+| `hotspots: auto` | Pictures, code blocks, tables, formulas, diagrams, videos, callouts, columns and polls, and anything marked `data-hotspot` |
 | `hotspots: marked` | Only what you marked with `data-hotspot`; nothing is found by itself |
 | `hotspots: off` | Nothing. This is the default: the number keys do nothing |
 

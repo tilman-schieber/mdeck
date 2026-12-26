@@ -1,0 +1,153 @@
+/* Diagrams (components/diagram.js), in the palette's colours. A theme sets
+   --diagram-radius for the corners of the boxes. */
+.diagram {
+  --diagram-line: color-mix(in oklab, var(--accent) 60%, var(--ink-soft));
+  --diagram-fill: color-mix(in oklab, var(--accent) 9%, var(--surface, var(--bg)));
+  --diagram-edge: color-mix(in oklab, var(--accent) 45%, var(--surface, var(--bg)));
+  container-type: inline-size;
+  flex: none;
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: calc(var(--fs-body) * 0.92);
+  line-height: 1.25;
+  color: var(--ink);
+}
+.slide-body > * + .diagram, .slide-body > .diagram + * { margin-top: var(--gap-item); }
+.diagram-label { min-width: 0; font-weight: 600; overflow-wrap: break-word; }
+.diagram-label:empty:not([contenteditable]) { display: none; }
+.diagram-more { display: flex; flex-direction: column; gap: 0.3em; font-size: 0.86em; line-height: 1.3; color: var(--ink-soft); }
+.diagram-more .diagram-label { font-weight: 400; }
+.diagram-more .diagram-more { margin-top: 0.3em; font-size: 0.92em; }
+.diagram-more > p { margin: 0; font-size: inherit; line-height: inherit; }
+.diagram-box {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45em;
+  padding: 0.75em 0.8em;
+  border: 2px solid var(--diagram-edge);
+  border-radius: var(--diagram-radius, 10px);
+  background: var(--diagram-fill);
+  text-align: center;
+}
+.diagram-item.is-accent > .diagram-box { --ink: var(--on-accent); --ink-soft: var(--on-accent); --accent: var(--on-accent); color: var(--on-accent); }
+.diagram .diagram-item.is-accent > .diagram-box { background: var(--diagram-accent); border-color: var(--diagram-accent); }
+.diagram { --diagram-accent: var(--accent); }
+.diagram-item.is-accent-2 > .diagram-box { --diagram-fill: color-mix(in oklab, var(--accent-2) 20%, var(--surface, var(--bg))); --diagram-edge: var(--accent-2); }
+.diagram-item.is-accent-3 > .diagram-box { --diagram-fill: color-mix(in oklab, var(--accent-3) 20%, var(--surface, var(--bg))); --diagram-edge: var(--accent-3); }
+
+/* ── Steps, with an arrow in front of each but the first ─────────────────── */
+.diagram-process .diagram-parts { --gap: 68px; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 44px var(--gap); }
+/* Of several rows, each starts with the arrow that leads into it. */
+.diagram-process .diagram-parts[data-rows] { padding-inline-start: var(--gap); }
+.diagram-process .diagram-parts > .diagram-item { position: relative; display: flex; }
+.diagram-process .diagram-parts > .diagram-item > .diagram-box { flex: 1; min-height: 4.6em; }
+.diagram-process .diagram-parts > .diagram-item + .diagram-item::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 17px);
+  inset-inline-start: calc(-0.5 * var(--gap) - 22px);
+  width: 44px;
+  height: 34px;
+  background: var(--diagram-line);
+  clip-path: polygon(0 40%, 58% 40%, 58% 0, 100% 50%, 58% 100%, 58% 60%, 0 60%);
+}
+[dir="rtl"] .diagram-process .diagram-item + .diagram-item::before { scale: -1 1; }
+
+/* ── Timeline ────────────────────────────────────────────────────────────── */
+.diagram-timeline .diagram-parts { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto auto auto; }
+.diagram-timeline .diagram-parts > .diagram-item { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 20px; padding-inline: 12px; text-align: center; position: relative; }
+.diagram-timeline .diagram-parts > .diagram-item > .diagram-label { align-self: end; font-size: 1.12em; font-weight: 700; color: color-mix(in oklab, var(--accent) 70%, var(--ink)); }
+.diagram-timeline .diagram-parts > .diagram-item.is-accent-2 > .diagram-label { color: color-mix(in oklab, var(--accent-2) 60%, var(--ink)); }
+.diagram-timeline .diagram-parts > .diagram-item.is-accent-3 > .diagram-label { color: color-mix(in oklab, var(--accent-3) 45%, var(--ink)); }
+.diagram-timeline .diagram-more { font-size: 0.88em; }
+.diagram-dot { grid-row: 2; position: relative; display: flex; align-items: center; justify-content: center; height: 26px; margin-inline: -12px; }
+.diagram-dot::before { content: ''; position: absolute; inset-inline: 0; top: 11px; height: 4px; background: var(--diagram-edge); }
+.diagram-item:first-child > .diagram-dot::before { inset-inline-start: 50%; }
+.diagram-item:last-child > .diagram-dot::before { inset-inline-end: 50%; }
+.diagram-dot::after { content: ''; position: relative; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); }
+.is-accent > .diagram-dot::after { box-shadow: 0 0 0 7px color-mix(in oklab, var(--accent) 35%, transparent); }
+.is-accent-2 > .diagram-dot::after { background: var(--accent-2); }
+.is-accent-3 > .diagram-dot::after { background: var(--accent-3); }
+
+/* ── Cycle ───────────────────────────────────────────────────────────────── */
+/* The ring and a drawing of boxes give way like a picture when there is
+   little room, as a whole and with their letters. */
+.diagram-cycle, .diagram-boxes { container-type: size; flex: 0 1 auto; min-height: 260px; }
+.diagram-cycle { aspect-ratio: 1200 / 640; max-width: 1200px; margin-inline: auto; }
+.diagram-ring, .diagram-area { position: relative; container-type: inline-size; margin-inline: auto; }
+.diagram-ring { width: min(100cqw, 187.5cqh); aspect-ratio: 1200 / 640; }
+.diagram-ring > .diagram-item { font-size: min(1em, 2.7cqw); }
+.diagram-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.diagram-ring ellipse { fill: none; stroke: var(--diagram-edge); stroke-width: 6; }
+.diagram-ring > .diagram-item { position: absolute; width: 26%; translate: -50% -50%; }
+.diagram-ring .diagram-box { padding: 0.55em 0.6em; }
+.diagram-ring[data-count="7"] > .diagram-item, .diagram-ring[data-count="8"] > .diagram-item { width: 22%; }
+.diagram-head { fill: var(--diagram-line); }
+
+/* ── Tree ────────────────────────────────────────────────────────────────── */
+.diagram-roots, .diagram-branch { display: flex; justify-content: center; }
+.diagram-roots { font-size: clamp(0.62em, calc(12cqw / var(--wide)), 1em); --line: 3px solid var(--diagram-edge); }
+.diagram-tree .diagram-item { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding-inline: 10px; position: relative; }
+.diagram-tree .diagram-box { width: 100%; max-width: 13em; padding: 0.6em 0.7em; }
+.diagram-branch { position: relative; align-self: stretch; padding-top: 28px; }
+.diagram-branch::before { content: ''; position: absolute; top: 0; inset-inline-start: calc(50% - 1.5px); height: 28px; border-inline-start: var(--line); }
+.diagram-branch > .diagram-item { padding-top: 28px; }
+/* Half of the line above each child, to its left and right, and the one down to it. */
+.diagram-branch > .diagram-item::before, .diagram-branch > .diagram-item::after { content: ''; position: absolute; top: 0; height: 28px; box-sizing: border-box; width: 50%; border-top: var(--line); }
+.diagram-branch > .diagram-item::before { inset-inline-start: 0; }
+.diagram-branch > .diagram-item::after { inset-inline-start: calc(50% - 1.5px); width: calc(50% + 1.5px); border-inline-start: var(--line); }
+.diagram-branch > .diagram-item:first-child::before, .diagram-branch > .diagram-item:last-child::after { border-top-color: transparent; }
+.diagram-branch > .diagram-item:last-child::before { width: calc(50% + 1.5px); }
+.diagram-branch > .diagram-item:only-child::before { display: none; }
+.diagram-branch.is-below { flex-direction: column; align-items: stretch; gap: 14px; width: 100%; max-width: 13em; margin-inline: auto; align-self: center; padding: 14px 0 0; padding-inline-start: 30px; box-sizing: border-box; }
+.diagram-branch.is-below::before { display: none; }
+.diagram-branch.is-below > .diagram-item { flex: none; padding: 0; }
+.diagram-branch.is-below > .diagram-item::before { display: block; inset-inline-start: -20px; top: -14px; width: 20px; height: calc(50% + 14px); border-top: 0; border-inline-start: var(--line); border-bottom: var(--line); }
+.diagram-branch.is-below > .diagram-item::after { inset-inline-start: -20px; top: 50%; width: 0; height: 50%; border-top: 0; border-inline-start: var(--line); }
+.diagram-branch.is-below > .diagram-item:last-child::after { display: none; }
+
+/* ── Boxes and arrows: one drawing, whose letters grow and shrink with it ── */
+.diagram-area { width: min(100cqw, calc(100cqh * var(--ratio))); aspect-ratio: var(--ratio); }
+.diagram-area > * { font-size: var(--letters); }
+.diagram-area > .diagram-item { position: absolute; }
+.diagram-area > .diagram-item > .diagram-box { width: 100%; height: 100%; padding: 0.3em 0.5em; gap: 0.2em; }
+.diagram-area > .is-round > .diagram-box { border-radius: 2em; }
+.diagram-area > .is-ellipse > .diagram-box { border-radius: 50%; }
+.diagram-area > .is-text > .diagram-box { border-color: transparent; background: none; }
+.diagram-area > .is-text.is-accent > .diagram-box { color: color-mix(in oklab, var(--diagram-accent) 70%, light-dark(#000, #fff)); }
+/* A border cannot follow a cut corner: the edge is a larger diamond behind the fill. */
+.diagram-area > .is-diamond > .diagram-box { position: relative; isolation: isolate; border-color: transparent; background: none; }
+.diagram .diagram-area > .is-diamond.is-accent > .diagram-box { background: none; border-color: transparent; --diagram-fill: var(--diagram-accent); --diagram-edge: var(--diagram-accent); }
+.is-diamond > .diagram-box::before, .is-diamond > .diagram-box::after { content: ''; position: absolute; z-index: -1; inset: -2px; background: var(--diagram-edge); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.is-diamond > .diagram-box::after { inset: 1px; background: var(--diagram-fill); }
+.diagram-arrows { position: absolute; inset: 0; }
+.diagram-arrows > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.diagram-line, .diagram-press { fill: none; stroke: var(--diagram-line); stroke-width: 2.6; stroke-linejoin: round; }
+.diagram-line.is-dashed { stroke-dasharray: 8 6; }
+.diagram-press { stroke: transparent; stroke-width: 16; }
+.diagram-word { position: absolute; z-index: 1; translate: -50% -50%; max-width: 24%; padding: 0.05em 0.4em; font-size: max(0.8em, 1.2cqw); line-height: 1.2; text-align: center; color: var(--ink-soft); background: color-mix(in srgb, var(--bg) 88%, transparent); border-radius: 0.3em; }
+
+/* ── In a narrow place, such as a column ─────────────────────────────────── */
+@container (max-width: 1250px) { .diagram-timeline [data-columns="6"], .diagram-timeline [data-columns="7"], .diagram-timeline [data-columns="8"], .diagram-timeline [data-columns="9"] { font-size: 0.8em; } }
+@container (max-width: 1080px) {
+  .diagram-process .diagram-parts:is([data-columns="4"], [data-columns="5"]) { grid-template-columns: minmax(0, 1fr); row-gap: 46px; padding: 0; }
+  .diagram-process .diagram-parts:is([data-columns="4"], [data-columns="5"]) > .diagram-item > .diagram-box { min-height: 0; }
+  .diagram-process .diagram-parts:is([data-columns="4"], [data-columns="5"]) > .diagram-item + .diagram-item::before { top: -40px; inset-inline-start: calc(50% - 22px); rotate: 90deg; scale: 0.8; }
+}
+@container (max-width: 760px) {
+  .diagram-process .diagram-parts:is([data-columns="2"], [data-columns="3"]) { grid-template-columns: minmax(0, 1fr); row-gap: 50px; }
+  .diagram-process .diagram-parts:is([data-columns="2"], [data-columns="3"]) > .diagram-item > .diagram-box { min-height: 0; }
+  .diagram-process .diagram-parts:is([data-columns="2"], [data-columns="3"]) > .diagram-item + .diagram-item::before { top: -42px; inset-inline-start: calc(50% - 22px); rotate: 90deg; scale: 0.9; }
+}
+/* A timeline runs down, with its line at the side. */
+@container (max-width: 900px) {
+  .diagram-timeline .diagram-parts { display: block; }
+  .diagram-timeline .diagram-parts > .diagram-item { grid-template: auto auto / 26px 1fr; column-gap: 22px; row-gap: 2px; padding: 0 0 20px; text-align: start; }
+  .diagram-timeline .diagram-parts > .diagram-item > :is(.diagram-label, .diagram-more) { grid-column: 2; }
+  .diagram-timeline .diagram-item > .diagram-dot { grid-area: 1 / 1 / 3 / 2; align-items: flex-start; height: auto; margin: 4px 0 -24px; }
+  .diagram-timeline .diagram-item > .diagram-dot::before { inset: 0 11px; width: 4px; height: auto; }
+  .diagram-timeline .diagram-item:last-child > .diagram-dot::before { display: none; }
+}

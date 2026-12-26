@@ -18,6 +18,8 @@ import * as edits from './edits.js'
 import { createRichText } from './richText.js'
 import { createTools } from './tools.js'
 import { betweenColumns, componentEdges, pictureEdges } from './resize.js'
+import { connected, drawingDrags } from './drawing.js'
+import { named, readDiagram, withBox, withoutBox, writeDiagram } from '../../core/diagram.js'
 import * as objects from '../objects.js'
 import { shownKeys } from '../keys.js'
 import { hl } from '../../components/CodeBlock.jsx'
@@ -28,9 +30,12 @@ const read = content => readBlocks(content, { opaque })
 const unix = text => String(text ?? '').replace(/\r\n?/g, '\n')
 const KINDS = [['h1', 'Heading'], ['h2', 'Subheading'], ['h3', 'Small heading'], ['p', 'Text'], ['ul', 'Bullets'], ['ol', 'Numbers']]
 const ALIGN = [['left', 'Left'], ['center', 'Centred'], ['right', 'Right']]
-const NAMES = { component: '', table: 'Table', code: 'Code', quote: 'Quote', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', blockKatex: 'Formula', hr: 'Line' }
+const NAMES = { component: '', table: 'Table', code: 'Code', quote: 'Quote', callout: 'Box', columns: 'Columns', diagram: 'Diagram', steps: 'One by one', list: 'List', blockKatex: 'Formula', hr: 'Line' }
 // The talk's details in the header and footer of its slides.
 const DETAILS = { author: 'Author', date: 'Date', organization: 'Organization', section: 'Section' }
+// What a part of a diagram is called.
+const PARTS = { process: 'Step', timeline: 'Date', cycle: 'Step', tree: 'Box', boxes: 'Box' }
+const ENDS = [['end', '→'], ['both', '↔'], ['none', '–']]
 const PLACEHOLDER = { heading: 'Heading', item: 'Point', paragraph: 'Text' }
 
 export function createCanvas({ post, mount }) {
@@ -46,6 +51,7 @@ export function createCanvas({ post, mount }) {
   let resume = null
   let hovered = null
   let asking = false
+  let connecting = null // the box an arrow is to start from: { region, index }
 
   const stage = () => document.querySelector('deck-stage')
   const slideIndex = () => stage()?.index ?? 0
@@ -145,10 +151,11 @@ export function createCanvas({ post, mount }) {
     if (ref.kind === 'rail') return slide.querySelector(`:scope > .slide-${ref.part}`)
     if (ref.kind === 'picture') return slide.querySelector('[data-layout-picture]')
     if (ref.kind === 'part') return slide.querySelectorAll('.slide-area')[ref.index] ?? null
+    if (ref.kind === 'arrow') return slide.querySelector(`[data-diagram-i="${ref.region}:${ref.index}"] g[data-arrow="${ref.arrow}"]`)
     if (ref.kind === 'citation') return citesIn(ref.region, ref.leaf)[ref.nth] ?? null
     const block = blockOf(ref)
     if (!block) return null
-    const direct = slide.querySelector(`[data-mdeck-i="${ref.region}:${ref.index}"]`)
+    const direct = slide.querySelector(`[data-mdeck-i="${ref.region}:${ref.index}"], [data-diagram-i="${ref.region}:${ref.index}"]`)
     if (direct) return direct
     if (block.kind === 'blockKatex') {
       const all = docOf(ref.region).blocks.filter(other => other.kind === 'blockKatex')
@@ -156,7 +163,7 @@ export function createCanvas({ post, mount }) {
     }
     const leaf = leavesIn(ref).map(leaf => textAt(ref.region, leaf.index)).find(Boolean)
     const element = session && leavesIn(ref).some(leaf => leaf.index === session.leaf?.index) && session.ref.region === ref.region ? session.host : leaf?.element
-    const around = { item: 'li', list: 'ul, ol', table: 'table', quote: 'blockquote', callout: '.callout', columns: '.columns', steps: '.steps-container' }[block.kind]
+    const around = { item: 'li, .diagram-item', list: 'ul, ol', table: 'table', quote: 'blockquote', callout: '.callout', columns: '.columns', steps: '.steps-container' }[block.kind]
     if (!element) return [...slide.querySelectorAll('[data-mdeck-i]')].map(inner => around && leafless(ref, inner) && inner.closest(around)).find(Boolean) ?? null
     return around ? element.closest(around) : element
   }
@@ -207,6 +214,8 @@ export function createCanvas({ post, mount }) {
     const detail = target.closest('[data-deck], [data-section]')
     if (detail) return { ref: { kind: 'detail', key: detail.dataset.deck ?? 'section' }, detail }
     for (const part of ['footer', 'header']) if (target.closest(`.slide-${part}`)) return { ref: { kind: 'rail', part } }
+    const part = partUnder(target)
+    if (part && (part.boxes || part.ref.kind === 'arrow')) return part
     let best = null
     for (const [id, { element, nodes }] of texts.get(slide) ?? []) {
       if (!element.contains(target) || (best && !best.element.contains(element))) continue
@@ -220,10 +229,11 @@ export function createCanvas({ post, mount }) {
       if (leaf?.block != null) return { ref: { kind: 'block', region, index: leaf.block }, leaf }
       return null
     }
+    if (part) return part
     if (target.closest('[data-layout-picture]')) return { ref: { kind: 'picture' } }
     // What the layout itself puts on its slides (layouts/AreaLayout.jsx).
-    const part = target.closest('.slide-area--words, .slide-area--image')
-    if (part) return { ref: { kind: 'part', index: [...slide.querySelectorAll('.slide-area')].indexOf(part) } }
+    const area = target.closest('.slide-area--words, .slide-area--image')
+    if (area) return { ref: { kind: 'part', index: [...slide.querySelectorAll('.slide-area')].indexOf(area) } }
     for (const [region, { doc }] of Object.entries(docs[slideIndex()] ?? {})) {
       for (const block of [...doc.blocks].reverse()) {
         if (!['callout', 'table', 'quote', 'blockKatex', 'steps', 'columns'].includes(block.kind)) continue
@@ -237,6 +247,45 @@ export function createCanvas({ post, mount }) {
       if (ref) return { ref }
     }
     return slide.querySelector('.slide-bg[data-layout-picture]') ? { ref: { kind: 'picture' } } : null
+  }
+
+  // The part of a diagram under a place: one of its points, an arrow, or all
+  // of it. `boxes`: in a drawing, where a press takes the box and not its text.
+  function partUnder(target) {
+    const element = target.closest('[data-diagram-i]')
+    if (!element) return null
+    const [region, number] = element.dataset.diagramI.split(':'), index = Number(number)
+    const arrow = target.closest('[data-arrow]')
+    if (arrow) return { ref: { kind: 'arrow', region, index, arrow: Number(arrow.dataset.arrow) } }
+    const { blocks } = docOf(region), diagram = blocks[index], item = target.closest('.diagram-item')
+    const block = item && blocks.find(other => other.kind === 'item' && other.start >= diagram.start && other.end <= diagram.end && elementOf({ kind: 'block', region, index: other.index }) === item)
+    return { ref: { kind: 'block', region, index: block?.index ?? index }, boxes: !!block && diagram.diagram === 'boxes' }
+  }
+  // The diagram that something selected is, or is in: { region, block, item, arrow },
+  // `item` counting its points of the first level.
+  function diagramAt(ref) {
+    if (ref?.kind === 'arrow') return { region: ref.region, block: docOf(ref.region).blocks[ref.index], item: null, arrow: ref.arrow }
+    const doc = docOf(ref?.region), block = edits.diagramOf(doc, blockOf(ref))
+    return block && { region: ref.region, block, item: pointsOf(doc, block).findIndex(point => point.start <= blockOf(ref).start && blockOf(ref).end <= point.end), arrow: null }
+  }
+  const pointsOf = (doc, diagram) => doc.blocks.filter(other => other.kind === 'item' && other.parent == null && other.start >= diagram.start && other.end <= diagram.end)
+  const drawingText = ({ region, block }) => contentOf(region).slice(block.start, block.end)
+  // Another diagram in its place, with one of its points or arrows selected.
+  function writeDrawing({ region, block }, diagram, { item = null, arrow = null, edit = false } = {}) {
+    const content = contentOf(region)
+    if (!apply(region, { content: content.slice(0, block.start) + writeDiagram(diagram) + content.slice(block.end), at: block.start }, { kind: 'diagram' })) return
+    const whole = blockOf(selected)
+    if (!whole) return
+    if (arrow != null) selected = { kind: 'arrow', region, index: whole.index, arrow }
+    else if (item != null) selected = { kind: 'block', region, index: pointsOf(docOf(region), whole)[item].index }
+    show()
+    tell()
+    if (edit) openPart(true)
+  }
+  // The text of the selected box, to write in it.
+  function openPart(all = false) {
+    const block = blockOf(selected), leaf = block && docOf(selected.region).leaves.find(leaf => leaf.block === block.index)
+    if (leaf && openText({ region: selected.region, leaf }) && all) rich.select(session.host, 0, cellsNow().length)
   }
 
   // ─── Sending changes ────────────────────────────────────────────────────
@@ -515,6 +564,7 @@ export function createCanvas({ post, mount }) {
     session.latest = content
     send({ [session.region]: content }, { group: `${session.region}:${session.leaf.start}` })
     changed()
+    if (session?.block.diagram) tell()
   }
 
   // "- ", "1. " and "# " typed at the start of a text make it one.
@@ -581,6 +631,7 @@ export function createCanvas({ post, mount }) {
 
   function select(ref) {
     closeText()
+    connecting = null
     selected = ref
     show()
     tell()
@@ -608,7 +659,7 @@ export function createCanvas({ post, mount }) {
   const act = {
     up: () => run((c, d, b) => edits.moveBlock(c, d, b, -1), { edit: false }),
     down: () => run((c, d, b) => edits.moveBlock(c, d, b, 1), { edit: false }),
-    copy: () => run((c, d, b) => edits.duplicateBlock(c, d, b), { edit: false }),
+    copy: () => blockOf(selected)?.kind === 'item' && blockOf(selected).diagram === 'boxes' ? act.addPart(true) : run((c, d, b) => edits.duplicateBlock(c, d, b), { edit: false }),
     remove: () => {
       if (session?.code) closeText()
       if (selected?.kind === 'part') return
@@ -620,6 +671,22 @@ export function createCanvas({ post, mount }) {
       }
       if (selected?.kind === 'meta') { const { key } = selected; closeText(); return send({}, { meta: { [key]: null } }) }
       if (selected?.kind === 'detail') { const { key } = selected; closeText(); return sendDetail(key, null) }
+      if (selected?.kind === 'arrow') {
+        const at = diagramAt(selected), diagram = readDiagram(drawingText(at))
+        return writeDrawing(at, { ...diagram, arrows: diagram.arrows.filter((_, i) => i !== at.arrow) })
+      }
+      const drawing = blockOf(selected)?.kind === 'item' && diagramAt(selected)
+      if (drawing) {
+        // An empty point goes as soon as nobody writes in it.
+        const gone = session && !cellsNow().length && drawing.block.diagram !== 'boxes'
+        closeText()
+        if (gone) return tell()
+        const at = diagramAt(selected), diagram = at && readDiagram(drawingText(at))
+        if (!at) return
+        // The last part takes the diagram with it, and a box its arrows.
+        if (at.item >= 0 && blockOf(selected).parent == null && diagram.items.length < 2) selected = { kind: 'block', region: at.region, index: at.block.index }
+        else if (at.block.diagram === 'boxes' && at.item >= 0) return writeDrawing(at, withoutBox(diagram, at.item))
+      }
       const { region } = selected
       const block = blockOf(selected), content = session ? typed().content : contentOf(region)
       const doc = read(content)
@@ -627,6 +694,30 @@ export function createCanvas({ post, mount }) {
       closeText({ redraw: false })
       apply(region, result)
       if (!own?.regions[region]) select(null)
+    },
+    // One more part of a diagram: after the selected one, or beside it.
+    addPart(copy = false) {
+      closeText()
+      const at = diagramAt(selected)
+      if (!at) return
+      const diagram = readDiagram(drawingText(at)), like = diagram.items[at.item]
+      if (diagram.kind === 'boxes') return writeDrawing(at, withBox(diagram, copy ? { text: like.text, shape: like.shape, color: like.color } : {}, at.item >= 0 ? at.item : diagram.items.length - 1), { item: diagram.items.length, edit: !copy })
+      const place = at.item >= 0 ? at.item + 1 : diagram.items.length
+      writeDrawing(at, { ...diagram, items: diagram.items.toSpliced(place, 0, { text: 'Text', items: [] }) }, { item: place, edit: true })
+    },
+    arrow(change) {
+      const at = diagramAt(selected), diagram = readDiagram(drawingText(at))
+      writeDrawing(at, { ...diagram, arrows: diagram.arrows.map((arrow, i) => i === at.arrow ? { ...arrow, ...change(arrow) } : arrow) }, { arrow: at.arrow })
+    },
+    arrowWords() {
+      const at = diagramAt(selected), { label } = readDiagram(drawingText(at)).arrows[at.arrow]
+      asking = true
+      tools.ask({ fields: [{ label: 'Words at the arrow', value: label, size: 260 }], done(values) { asking = false; if (values && values[0] !== label && selected?.kind === 'arrow') act.arrow(() => ({ label: values[0] })); else show() } })
+    },
+    connect() {
+      closeText()
+      connecting = selected
+      show()
     },
     kind: kind => run((c, d, b, leaf) => leaf && edits.setKind(c, d, leaf, kind)),
     indent: () => run((c, d, b) => edits.indentItem(c, d, b)),
@@ -743,6 +834,15 @@ export function createCanvas({ post, mount }) {
 
   function barItems() {
     const both = [{ icon: 'copy', title: `Duplicate (${shownKeys('⌘D')})`, run: act.copy }, { icon: 'trash', title: 'Remove', run: act.remove }]
+    if (connecting) return ['Click the box the arrow goes to', { icon: 'close', text: 'Cancel', title: 'No arrow', run: () => { connecting = null; show() } }]
+    if (selected.kind === 'arrow') {
+      const arrow = readDiagram(drawingText(diagramAt(selected))).arrows[selected.arrow]
+      return ['Arrow', { title: 'Its ends', options: ENDS, value: arrow.start && arrow.end ? 'both' : arrow.start || arrow.end ? 'end' : 'none', run: value => act.arrow(({ from, to, start, end }) => value === 'end' && start && !end ? {} : { start: value === 'both', end: value !== 'none' }) },
+        { text: 'Turn round', title: 'Let it point the other way', run: () => act.arrow(({ from, to }) => ({ from: to, to: from })) },
+        { text: 'Words', title: 'Words at the arrow', run: act.arrowWords }, '-',
+        { text: 'Dashed', title: 'A dashed line', run: () => act.arrow(({ dashed }) => ({ dashed: !dashed })), pressed: arrow.dashed },
+        { text: 'Corners', title: 'With corners instead of straight', run: () => act.arrow(({ elbow }) => ({ elbow: !elbow })), pressed: arrow.elbow }, '-', { icon: 'trash', title: 'Remove', run: act.remove }]
+    }
     if (selected.kind === 'part') return ['On every slide with this layout', { text: 'Edit layout', title: 'Change the layout of this slide', run: () => post({ canvasKey: 'editLayout' }) }]
     if (selected.kind === 'detail') {
       return [selected.key === 'section' ? 'Section, up to the next one' : `${DETAILS[selected.key]}, for the whole talk`, { icon: 'settings', text: 'Where it is shown', title: 'Where it is shown', run: () => post({ canvasKey: 'talk' }) },
@@ -760,7 +860,8 @@ export function createCanvas({ post, mount }) {
     if (block.within) return [NAMES[block.kind], '-', both[1]]
     const items = []
     const kind = edits.kindOf(block)
-    if (kind) items.push({ title: 'Kind of text', options: block.depth > 3 ? [...KINDS, [kind, 'Smallest heading']] : KINDS, value: kind, run: act.kind })
+    if (block.diagram && block.kind === 'item') items.push(PARTS[block.diagram])
+    else if (kind) items.push({ title: 'Kind of text', options: block.depth > 3 ? [...KINDS, [kind, 'Smallest heading']] : KINDS, value: kind, run: act.kind })
     else items.push(block.kind === 'component' ? objects.nameOf(block.name, contentOf(selected.region).slice(block.start, block.end)) : NAMES[block.kind] ?? 'Block')
     if (session?.leaf) {
       const range = rich.selection(session.host) ?? { from: 0, to: 0 }
@@ -770,14 +871,17 @@ export function createCanvas({ post, mount }) {
         { icon: 'code', title: `Code (${shownKeys('⌘E')})`, run: () => act.mark('code'), pressed: on('code') }, { icon: 'link', title: `Link (${shownKeys('⌘K')})`, run: act.link, pressed: on('link') },
         '-', { icon: 'formula', title: 'Formula in the text', run: () => act.thing('formula') }, { icon: 'reader', title: 'Citation: cite one of your sources here', run: () => post({ canvasKey: 'sources' }) }, { icon: 'footnote', title: 'Footnote', run: () => act.thing('footnote') })
     }
-    if (block.kind === 'item') items.push('-', { icon: 'outdent', title: 'One level up (⇧Tab)', run: act.outdent, disabled: block.parent == null }, { icon: 'indent', title: 'One level down (Tab)', run: act.indent, disabled: at === 0 })
+    if (block.diagram) items.push('-', { icon: 'add', text: PARTS[block.diagram], title: `Add a ${PARTS[block.diagram].toLowerCase()}`, run: () => act.addPart() })
+    if (block.diagram === 'boxes' && block.kind === 'item') items.push({ text: 'Arrow to…', title: 'Then click the box it goes to', run: act.connect })
+    else if (block.kind === 'item') items.push('-', { icon: 'outdent', title: 'One level up (⇧Tab)', run: act.outdent, disabled: block.parent == null }, { icon: 'indent', title: 'One level down (Tab)', run: act.indent, disabled: at === 0 })
     if (block.kind === 'table') items.push('-', { text: '+ Row', title: 'Add a row below', run: () => act.table('add-row') }, { text: '+ Column', title: 'Add a column to the right', run: () => act.table('add-column') },
       { text: '− Row', title: 'Remove this row', run: () => act.table('remove-row') }, { text: '− Column', title: 'Remove this column', run: () => act.table('remove-column') })
     if (block.kind === 'table' && session?.leaf.column != null) items.push({ title: 'Alignment of this column', options: ALIGN, value: edits.alignOf(session.content, block, session.leaf.column), run: act.align })
-    if (['callout', 'columns'].includes(block.kind)) items.push('-', { text: 'Take apart', title: 'Keep what is in it, without the frame around it', run: act.unwrap })
+    if (['callout', 'columns'].includes(block.kind) || (block.kind === 'diagram' && block.diagram !== 'boxes')) items.push('-', { text: 'Take apart', title: block.kind === 'diagram' ? 'Keep its points as a list' : 'Keep what is in it, without the frame around it', run: act.unwrap })
     if (items.at(-1) !== '-') items.push('-')
-    if (!['heading', 'hr'].includes(block.kind)) items.push({ icon: 'steps', title: 'One by one: appears step by step while presenting', run: act.steps, pressed: !!edits.stepsOf(docOf(selected.region), block) })
-    return [...items, ...move, ...both]
+    if (!['heading', 'hr'].includes(block.kind)) items.push({ icon: 'steps', title: 'One by one: appears step by step while presenting', run: act.steps, pressed: edits.isStepped(contentOf(selected.region), docOf(selected.region), block) })
+    // Boxes stand where they are put, not one after the other.
+    return [...items, ...(block.kind === 'item' && block.diagram === 'boxes' ? [] : move), ...both]
   }
 
   // Where the first letter will stand. The theme may draw a number or a sign in
@@ -798,7 +902,8 @@ export function createCanvas({ post, mount }) {
     if (asking) return
     if (!rect || document.documentElement.hasAttribute('data-canvas-dragging')) return tools.select(null)
     tools.placeholder(session?.host.hasAttribute('data-mdeck-empty') ? { text: session.placeholder, ...emptyPlace() } : null)
-    tools.select(rect, barItems(), { text: !!session, movable: selected.kind === 'block' })
+    const box = selected.kind === 'block' && blockOf(selected).kind === 'item' && blockOf(selected).diagram === 'boxes'
+    tools.select(rect, barItems(), { text: !!session, movable: selected.kind === 'block' && !box })
   }
 
   // What can be made wider, narrower or taller by its edge: the columns of the
@@ -813,6 +918,11 @@ export function createCanvas({ post, mount }) {
     const { region } = selected
     const text = contentOf(region).slice(block.start, block.end)
     const write = next => { const content = contentOf(region); apply(region, { content: content.slice(0, block.start) + next + content.slice(block.end), at: block.start }, { kind: block.kind }) }
+    if (block.kind === 'item' && block.diagram === 'boxes') {
+      const at = diagramAt(selected), rect = element.getBoundingClientRect(), drags = () => drawingDrags(elementOf({ kind: 'block', region, index: at.block.index }), drawingText(at), (diagram, more) => writeDrawing(at, diagram, more))
+      list.push({ x: rect.right, y: rect.bottom, axis: 'xy', length: 18, title: 'Drag to change the size', start: () => drags().size(at.item) },
+        { x: rect.right + 24, y: rect.top + rect.height / 2, axis: 'arrow', length: 22, title: 'Drag to another box for an arrow to it', start: () => drags().connect(at.item) })
+    }
     if (block.kind === 'columns') list.push(...betweenColumns([...element.querySelectorAll(':scope > .column')], { write: shares => write(objects.setColumnShares(text, shares)) }))
     else if (block.kind === 'component') list.push(...componentEdges(element, block.name, text, write))
     else if (block.kind === 'paragraph' && leavesIn(selected)[0]?.kind === 'pictures') list.push(...pictureEdges(element, text, write))
@@ -834,14 +944,15 @@ export function createCanvas({ post, mount }) {
         drag = edge.start()
       }
       tools.size(drag.to(event), event.clientX, event.clientY)
-      tools.edges([{ ...edge, ...(edge.axis === 'x' ? { x: event.clientX } : { y: event.clientY }) }])
+      tools.edges([{ ...edge, ...(edge.axis !== 'y' && { x: event.clientX }), ...(edge.axis !== 'x' && { y: event.clientY }) }])
       show()
     }
     const end = event => {
       for (const [name, listener] of listeners) window.removeEventListener(name, listener, true)
       tools.size(null)
       resizing = false
-      drag?.stop(event.type === 'pointerup')
+      if (drag) drag.stop(event.type === 'pointerup')
+      else if (event.type === 'pointerup') edge.click?.()
       show()
     }
     const cancel = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); end(event) } }
@@ -854,13 +965,29 @@ export function createCanvas({ post, mount }) {
   function tell() {
     // While code is typed, its form stays there and shows it.
     const content = session?.latest ?? (selected?.region && contentOf(selected.region))
+    if (diagramAt(session?.ref ?? selected)) return tellAbout(drawingNow())
     const block = session?.code ? read(content).blocks[session.block.index] : !session && blockOf(selected)
     const about = block ? { slide: slideIndex(), region: selected.region, kind: block.kind, name: block.name ?? null, start: block.start, end: block.end, text: content.slice(block.start, block.end), ...(block.kind === 'code' && { prefix: block.prefix, fenced: block.fenced }), pictures: leavesIn(selected)[0]?.kind === 'pictures' && block.kind !== 'list' }
       : selected?.kind === 'picture' ? { slide: slideIndex(), kind: 'layout-picture' }
       : selected?.kind === 'citation' ? citedNow()
       : selected?.kind === 'detail' ? { slide: slideIndex(), kind: 'deck-details', part: elementOf(selected)?.closest('.slide-header') ? 'header' : 'footer' } : null
+    tellAbout(about)
+  }
+  function tellAbout(about) {
     const described = JSON.stringify(about)
     if (described !== told) { told = described; post({ canvasSelection: about }) }
+  }
+  // The form of a diagram stays while something in it is selected or written.
+  function drawingNow() {
+    const at = diagramAt(session?.ref ?? selected), { region } = at
+    let content = contentOf(region), { block } = at
+    if (session || content.includes(EMPTY)) {
+      const which = docOf(region).blocks.filter(other => other.kind === 'diagram').indexOf(block)
+      content = edits.withoutEmpty(session?.latest ?? session?.content ?? content, read).trim()
+      block = read(content).blocks.filter(other => other.kind === 'diagram')[which]
+      if (!block) return null
+    }
+    return { slide: slideIndex(), region, kind: 'diagram', name: null, start: block.start, end: block.end, text: content.slice(block.start, block.end), part: at.item >= 0 ? at.item : null, arrow: at.arrow }
   }
 
   function citedNow() {
@@ -891,7 +1018,7 @@ export function createCanvas({ post, mount }) {
     for (const [region, { doc }] of Object.entries(docs[slideIndex()] ?? {})) {
       for (const other of doc.blocks) {
         const within = region === source.region && other.start >= block.start && other.end <= block.end
-        if (within || other.within || (block.kind === 'item') !== (other.kind === 'item')) continue
+        if (within || other.within || (block.kind === 'item' && block.diagram !== other.diagram) || (block.kind === 'item') !== (other.kind === 'item')) continue
         const rect = rectOf({ kind: 'block', region, index: other.index })
         if (rect?.height) targets.push({ region, block: other, rect })
       }
@@ -981,6 +1108,16 @@ export function createCanvas({ post, mount }) {
         return
       }
     }
+    // An arrow that was asked for ends here.
+    if (connecting) {
+      event.preventDefault()
+      const from = diagramAt(connecting), to = found.boxes && diagramAt(found.ref)
+      connecting = null
+      if (!to || to.region !== from.region || to.block !== from.block || to.item === from.item) return show()
+      const diagram = connected(readDiagram(drawingText(from)), from.item, to.item)
+      return writeDrawing(from, diagram, { arrow: diagram.arrows.length - 1 })
+    }
+    if (found.boxes) return pressBox(found.ref, event)
     select(found.ref)
     // A thing is dragged by itself; a text has the grip.
     const from = { x: event.clientX, y: event.clientY }
@@ -988,6 +1125,17 @@ export function createCanvas({ post, mount }) {
     const stop = () => { window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', stop, true) }
     if (selected?.kind === 'block') { window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', stop, true) }
   }, true)
+  // A box: a drag moves it, and a press on the one that is selected opens its text.
+  function pressBox(ref, down) {
+    down.preventDefault()
+    const again = !session && selected?.kind === 'block' && selected.region === ref.region && selected.index === ref.index
+    if (session?.ref.index === ref.index) return
+    select(ref)
+    startResize({ axis: 'xy', start() {
+      const at = diagramAt(selected)
+      return drawingDrags(elementOf({ kind: 'block', region: at.region, index: at.block.index }), drawingText(at), (diagram, more) => writeDrawing(at, diagram, more)).move(at.item, down)
+    }, click: () => { if (again) openPart() } }, down)
+  }
   document.addEventListener('mousedown', event => {
     if (ours(event) || session?.host.contains(event.target) || !section()?.contains(event.target)) return
     event.preventDefault()
@@ -1059,7 +1207,9 @@ export function createCanvas({ post, mount }) {
     if (session) return event.stopPropagation()
     if (mod && name === 'enter') return key('add')(event)
     if (selected) {
-      if (name === 'escape') return take(() => select(containerOf(selected)))
+      if (name === 'escape') return take(() => { if (connecting) { connecting = null; show() } else select(selected.kind === 'arrow' ? { kind: 'block', region: selected.region, index: selected.index } : containerOf(selected)) })
+      const nudge = blockOf(selected)?.kind === 'item' && blockOf(selected).diagram === 'boxes' && !mod && { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[name]
+      if (nudge) return take(() => nudgeBox(nudge, event.shiftKey ? 5 : 1))
       if (name === 'delete' || name === 'backspace') return take(act.remove)
       if (mod && name === 'd') return take(act.copy)
       if (event.altKey && name === 'arrowup') return take(act.up)
@@ -1073,6 +1223,10 @@ export function createCanvas({ post, mount }) {
     if (mod && name === 'backspace') return key('remove')(event)
   }, true)
 
+  function nudgeBox(by, step) {
+    const at = diagramAt(selected), diagram = named(readDiagram(drawingText(at)))
+    writeDrawing(at, { ...diagram, items: diagram.items.map((item, i) => i === at.item ? { ...item, at: item.at.map((value, axis) => Math.min(100 - item.size[axis], Math.max(0, value + by[axis] * step))) } : item) }, { item: at.item })
+  }
   function neighbour(delta) {
     if (selected.kind !== 'block') return
     const all = docOf(selected.region).blocks.filter(block => block.group === blockOf(selected).group)
@@ -1099,14 +1253,14 @@ export function createCanvas({ post, mount }) {
     if (event.altKey && (name === 'arrowup' || name === 'arrowdown')) { take(name === 'arrowup' ? act.up : act.down); return true }
     if (name === 'tab') {
       take(() => {
-        if (leaf.kind === 'cell') { if (!go(event.shiftKey ? -1 : 1)) act.table('add-row') } else if (block.kind === 'item') (event.shiftKey ? act.outdent : act.indent)()
+        if (leaf.kind === 'cell') { if (!go(event.shiftKey ? -1 : 1)) act.table('add-row') } else if (block.kind === 'item' && block.diagram !== 'boxes') (event.shiftKey ? act.outdent : act.indent)()
       })
       return true
     }
     if (name === 'enter') {
       take(() => {
         const cells = cellsNow()
-        const splits = ['heading', 'paragraph', 'item'].includes(block.kind) && !event.shiftKey
+        const splits = ['heading', 'paragraph', 'item'].includes(block.kind) && !event.shiftKey && block.diagram !== 'boxes'
         if (!splits) {
           if (leaf.kind === 'cell' && !event.shiftKey) return go(1) || closeText()
           const breakCell = { atom: true, raw: '<br>', marks: [] }
@@ -1192,7 +1346,7 @@ export function createCanvas({ post, mount }) {
     const cells = cellsNow(), at = rich.selection(session.host) ?? { from: cells.length, to: cells.length }
     const lines = text.split('\n').map(line => line.trim()).filter(Boolean)
     const plain = line => line.split('').map(char => ({ char, marks: cells[at.from - 1]?.marks ?? [] }))
-    if (session.meta || lines.length < 2 || !['heading', 'paragraph', 'item'].includes(session.block.kind)) {
+    if (session.meta || lines.length < 2 || session.block.diagram === 'boxes' || !['heading', 'paragraph', 'item'].includes(session.block.kind)) {
       const added = plain(lines.join(' ').length === text.trim().length ? text.replace(/\n/g, ' ') : lines.join(' '))
       if (session.meta) { document.execCommand('insertText', false, lines.join(' ')); return }
       return redrawText([...cells.slice(0, at.from), ...added, ...cells.slice(at.to)], { from: at.from + added.length, to: at.from + added.length })

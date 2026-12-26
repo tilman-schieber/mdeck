@@ -524,3 +524,6 @@ strong { color: var(--ink); font-weight: 600; }
   max-width: 1200px;
   color: var(--ink);
 }
+
+/* ── Diagrams (components/diagram.css) ── */
+.slide .diagram { --diagram-radius: 0; }

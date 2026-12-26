@@ -125,6 +125,17 @@ The cosets partition the group into parts of equal size.
 :::
 
 ---
+# Steps, and what belongs to them
+
+:::diagram process
+- Ask
+  - What do we want to know?
+- Measure {accent}
+  - In three gardens
+- Compare
+:::
+
+---
 # Two columns
 
 :::columns

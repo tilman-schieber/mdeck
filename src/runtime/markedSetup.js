@@ -8,6 +8,8 @@ import { CALLOUT_LABELS, labelSetFor } from '../core/labels.js'
 import { expandPollLists } from '../core/pollList.js'
 import { expandDataTags } from '../core/dataTag.js'
 import { pictureSizes } from '../core/sizes.js'
+import { readHeader, splitArrows } from '../core/diagram.js'
+import { drawDiagram, itemsOf } from '../components/diagram.js'
 
 function readDirective(src, name) {
   if (!/^:::\s*[\w-]+/.test(src)) return null
@@ -140,6 +142,30 @@ marked.use({
         }
       }
       return `<div class="steps-container">\n${parts.join('\n')}\n</div>\n`
+    },
+  }],
+})
+
+// `:::diagram process`: a list drawn as a diagram (core/diagram.js). Without a
+// kind it knows, it is a callout of the deck's own.
+marked.use({
+  extensions: [{
+    name: 'diagram',
+    level: 'block',
+    start(src) { return src.match(/^:::[ \t]*diagram\b/m)?.index },
+    tokenizer(src) {
+      const m = readDirective(src, 'diagram')
+      const header = m && readHeader(m.argument)
+      if (!header) return
+      const { list, arrows } = header.kind === 'boxes' ? splitArrows(m.body) : { list: m.body, arrows: [] }
+      const token = { type: 'diagram', raw: m.raw, ...header, mark: /(?:^|\s)mdeck-mark=(\S+)/.exec(m.argument)?.[1], arrows, tokens: [] }
+      this.lexer.blockTokens(list, token.tokens)
+      return token
+    },
+    renderer({ tokens, ...diagram }) {
+      const draw = { parse: inner => this.parser.parse(inner), inline: inner => this.parser.parseInline(inner) }
+      const lists = tokens.filter(token => token.type === 'list')
+      return drawDiagram({ ...diagram, items: lists.flatMap(list => itemsOf(list, draw)), rest: draw.parse(tokens.filter(token => token.type !== 'list' && token.type !== 'space')) })
     },
   }],
 })

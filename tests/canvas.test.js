@@ -47,7 +47,7 @@ test('every text of the examples is found where it is and is written as it was',
 
 test('the marks around texts change nothing of what is drawn', () => {
   for (const [name, content] of regions) {
-    const drawn = marked.parse(withMarks(content, read(content), 'body')).replace(/<\/?mdeck-t[^>]*>/g, '').replace(/ data-mdeck-i="[^"]*"/g, '')
+    const drawn = marked.parse(withMarks(content, read(content), 'body')).replace(/<\/?mdeck-t[^>]*>/g, '').replace(/ data-(?:mdeck|diagram)-i="[^"]*"/g, '')
     assert.equal(drawn, marked.parse(content).replace(/<codeblock lang="">/g, '<codeblock lang="text">'), name)
   }
 })

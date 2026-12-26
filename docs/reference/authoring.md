@@ -69,7 +69,7 @@ Each `---` line starts a new slide. Frontmatter is only needed when you want a s
 | `nocite` | — | References to list without citing them; `['*']` lists the whole file |
 | `show.citations` | `true` | `false` leaves out each slide's own references above the footer |
 | `time` | — | How long the talk takes, such as `20m`: slides without their own `time` share what is left (see [Time your talk](../site/content/presenting.md#time-your-talk)) |
-| `hotspots` | `off` | Number keys zoom in on parts of a slide while presenting: `auto` (pictures, code, tables, formulas, videos, callouts, columns, polls and `data-hotspot` elements), `marked` (only `data-hotspot` elements) or `off` (the number keys do nothing) |
+| `hotspots` | `off` | Number keys zoom in on parts of a slide while presenting: `auto` (pictures, code, tables, formulas, diagrams, videos, callouts, columns, polls and `data-hotspot` elements), `marked` (only `data-hotspot` elements) or `off` (the number keys do nothing) |
 | `reactions` | — | Reaction buttons on the phones' answer page; a tap floats up on the presenter's screen only, and is not kept: `true` (👍 👏 ❤️ 😮 🤔) or a list of 1 to 8 emoji or words of up to 16 characters |
 
 ### Theme params
@@ -797,6 +797,55 @@ A third column, if needed.
 ```
 
 Columns have equal widths, so three `+++` separators give four equal columns. One number per column after the name sets their relative widths: `:::columns 2 1`; with any other count they stay equal. Use `:::columns` inside any layout that has a body area — `GenericSlide`, `focus`, etc.
+
+---
+
+## Diagrams
+
+A list between `:::diagram <kind>` and `:::` is drawn as a diagram, in the colours of the theme:
+
+```markdown
+:::diagram process
+- Idea
+  - What it is about
+- Draft {accent}
+- Talk
+:::
+```
+
+| Kind | What it draws |
+|---|---|
+| `process` | Steps from left to right with arrows between them; more than five go on in a second row |
+| `timeline` | Dates along a line, with what happened below each |
+| `cycle` | Steps in a ring, with arrows round it |
+| `tree` | Boxes under boxes, by the levels of the list |
+| `boxes` | Boxes where you put them, and arrows between any of them |
+
+A point is a part of the diagram, and the points under it are the text below it (in a `tree`, the boxes below it). Bold text, links, formulas and citations work in them. `{accent}`, `{accent-2}` or `{accent-3}` at the end of a point fills it with that colour. `steps` after the kind, as in `:::diagram process steps`, shows the parts one at a time while you present.
+
+In `boxes`, a point also has a name, a place and a size, and the lines below the list are arrows:
+
+```markdown
+:::diagram boxes ratio=3
+- Sun {#sun at=5,20 size=22,50 ellipse accent}
+- Leaf {#leaf at=40,20 size=22,50 round}
+- Sugar {#sugar at=75,20 size=22,50}
+
+sun -> leaf: light
+leaf -> sugar {dashed}
+:::
+```
+
+| In the braces | Meaning |
+|---|---|
+| `#sun` | The name arrows use. Without one, an arrow can use the words of the box |
+| `at=5,20` | Its left and top edge, in percent of the drawing's width and height |
+| `size=22,50` | Its width and height, in percent |
+| `round`, `ellipse`, `diamond`, `text` | Its shape; `text` has no outline. Without one it is a box with corners |
+
+Boxes without a place stand in rows. An arrow is `->`, `<-`, `<->` or `--` (a line without a head) with a space on both sides; words for it follow after a colon, and `{dashed}` or `{elbow}` (a line with corners) at the end. An end can also be a place, such as `50,90`. `ratio` after `boxes` is the drawing's width divided by its height (2.4 without it, from 0.5 to 6).
+
+In a narrow column, steps and dates stand below each other. In the editor, all of this is done by clicking and dragging: **More**, then **Diagrams**. `mdeck check` names an arrow whose box does not exist and a kind it does not know. For a drawing of another kind, use an [SVG](#images).
 
 ---
 

@@ -1,6 +1,7 @@
 // Where the parts of a slide's Markdown are: its blocks (a heading, a list
 // item, a poll …) and the texts in them that can be edited on the slide.
 import { marked } from 'marked'
+import { readTail } from '../../core/diagram.js'
 import { scanTags } from '../../core/tags.js'
 import { placeCode, plainCode } from '../objects.js'
 
@@ -85,7 +86,15 @@ export function readBlocks(source, { opaque = new Set() } = {}) {
     const inner = token.raw.indexOf(token.text)
     if (inner < 0 || !token.text) return
     // The words of a footnote can stand right below the text.
-    const own = token.text.replace(/\n\[\^[^\]\n]+\]:[\s\S]*$/, '')
+    let own = token.text.replace(/\n\[\^[^\]\n]+\]:[\s\S]*$/, '')
+    // A part of a diagram may end in its settings, which are not for typing.
+    const tail = block?.diagram ? readTail(own) : null
+    if (tail) {
+      own = own.slice(0, tail.index)
+      const start = absolute(map, at + inner)
+      if (!own.trim()) { leaves.push({ index: leaves.length, block: block.index, kind: 'text', start, end: start, text: '', tail: tail.raw }); return }
+      return addLeaf(block, 'text', start, start + own.length, own, { tail: tail.raw })
+    }
     const start = absolute(map, at + inner), end = absolute(map, at + inner + own.length - 1) + 1
     const pictures = token.tokens?.some(t => t.type === 'image') && token.tokens.every(t => t.type === 'image' || t.type === 'br' || (t.type === 'text' && !t.raw.trim()))
     addLeaf(block, pictures ? 'pictures' : token.type === 'heading' ? 'heading' : 'text', start, end, own)
@@ -109,7 +118,7 @@ export function readBlocks(source, { opaque = new Set() } = {}) {
 
   // `edited`: whether the blocks here can be moved: not inside a list item or
   // a quotation, where only the text can be edited.
-  const walk = (tokens, text, map, { group, owner = null, parentItem = null }) => {
+  const walk = (tokens, text, map, { group, owner = null, parentItem = null, diagram = null }) => {
     let cursor = 0
     let open = null // a component whose closing tag is in a later token
     for (const token of tokens) {
@@ -140,7 +149,7 @@ export function readBlocks(source, { opaque = new Set() } = {}) {
       else if (token.type === 'list') {
         const listGroup = `${group}/${groups++}`
         // The list as a whole, which other blocks can move past.
-        if (!owner) addBlock('list', lineStart(source, start), end, group, { ordered: !!token.ordered })
+        if (!owner && !diagram) addBlock('list', lineStart(source, start), end, group, { ordered: !!token.ordered })
         let itemAt = at
         for (const item of token.items) {
           const itemStart = absolute(map, itemAt)
@@ -150,9 +159,9 @@ export function readBlocks(source, { opaque = new Set() } = {}) {
           // An item behind another one's bullet ("- - a") has no line of its own.
           const own = !source.slice(first, itemStart).trim() && marker && (!owner || parentItem)
           const entry = own ? addBlock('item', first, itemEnd, listGroup, { parent: parentItem?.index ?? null, ordered: !!token.ordered, task: !!item.task, loose: !!token.loose,
-            indent: marker[0].length - marker[1].length, marker: marker[1], outer: group }) : owner ?? parentItem
+            indent: marker[0].length - marker[1].length, marker: marker[1], outer: group, ...(diagram && { diagram }) }) : owner ?? parentItem
           const inside = insideLines(item.raw, item.text, map, itemAt)
-          if (inside) walk(item.tokens.filter(t => t.type !== 'checkbox'), item.text, inside, { group: listGroup, owner: entry, parentItem: own ? entry : null })
+          if (inside) walk(item.tokens.filter(t => t.type !== 'checkbox'), item.text, inside, { group: listGroup, owner: entry, parentItem: own ? entry : null, diagram })
           itemAt += item.raw.length
         }
       } else if (token.type === 'table') readTable(token, at, map, block('table'))
@@ -160,6 +169,11 @@ export function readBlocks(source, { opaque = new Set() } = {}) {
         const inside = insideLines(token.raw, token.text, map, at)
         const entry = block('quote')
         if (inside) walk(token.tokens, token.text, inside, { group, owner: entry })
+      } else if (token.type === 'diagram') {
+        const entry = block('diagram', { diagram: token.kind })
+        const inner = token.tokens.map(child => child.raw).join(''), from = token.raw.indexOf('\n') + 1
+        const found = inner ? token.raw.indexOf(inner, from) : -1
+        if (found >= 0) walk(token.tokens, inner, [{ at: 0, from: absolute(map, at + found) }], { group: `${group}/${groups++}`, owner: owner && entry, diagram: token.kind })
       } else if (token.type === 'columns' || token.tokens?.length && token.raw.startsWith(':::')) {
         // The blocks inside keep their places relative to each other.
         const entry = block(token.type === 'callout' ? 'callout' : token.type)
@@ -196,6 +210,7 @@ export function withMarks(source, { blocks, leaves }, region) {
     inserts.push([leaf.start, `<${MARK} data-i="${region}:${leaf.index}">`], [leaf.end, `</${MARK}>`])
   }
   for (const block of blocks) {
+    if (block.kind === 'diagram') inserts.push([/^:::[^\n]*/.exec(source.slice(block.start))[0].length + block.start, ` mdeck-mark=${region}:${block.index}`])
     if (block.kind === 'component') inserts.push([block.tagEnd, ` data-mdeck-i="${region}:${block.index}"`])
     // Indented code has no place for a mark: it is drawn as fenced code.
     if (block.kind === 'code' && !block.fenced) {

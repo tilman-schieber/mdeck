@@ -178,6 +178,13 @@ details.more > .form { padding: 10px 0 0; }
 .picture-entry { display: grid; gap: 8px; }
 .picture-entry > .row, .object-panel > .row { display: flex; gap: 6px; align-items: center; }
 .picture-entry img { width: 64px; height: 44px; object-fit: contain; background: #0c0c0c; border-radius: 4px; }
+.diagram-points { display: grid; gap: 6px; }
+.diagram-points .btn.is-icon, .diagram-arrow .btn.is-icon { flex: none; }
+.diagram-points > .diagram-point { display: grid; gap: 3px; padding-bottom: 5px; }
+.diagram-point textarea { min-height: 0; margin-inline-start: 12px; width: calc(100% - 12px); box-sizing: border-box; font-size: 12px; }
+.diagram-arrow { display: grid; gap: 4px; padding-bottom: 6px; }
+.diagram-arrow select { min-width: 0; }
+.diagram-arrow select.is-ends { flex: 0 0 52px; }
 .word-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
 /* A list of things to do, below its button or where the slide was pressed. */
 .menu { position: fixed; z-index: 90; min-width: 210px; max-height: calc(100vh - 12px); overflow: auto; box-sizing: border-box; padding: 5px; border: 1px solid #3a3a3a; border-radius: 9px; background: #1e1e20; box-shadow: 0 12px 40px rgb(0 0 0 / 0.55); }

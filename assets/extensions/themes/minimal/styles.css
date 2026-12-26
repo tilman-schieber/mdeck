@@ -361,3 +361,6 @@ strong { color: var(--ink); font-weight: 600; }
   border-inline-start: 3px solid var(--muted);
   color: var(--ink-soft);
 }
+
+/* ── Diagrams (components/diagram.css) ── */
+.slide .diagram { --diagram-radius: 6px; }

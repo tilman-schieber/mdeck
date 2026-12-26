@@ -26,3 +26,8 @@ deck-stage[data-canvas] iframe { pointer-events: none; }
 deck-stage[data-canvas] .slide-area.is-empty { display: flex; outline: 3px dashed color-mix(in srgb, #3b82f6 60%, transparent); outline-offset: -3px; cursor: text; }
 deck-stage[data-canvas] .slide-area.is-empty::before { content: attr(data-prompt); margin: auto; padding: 0.15em 0.6em; border-radius: 0.3em; font: 500 28px/1.3 system-ui, sans-serif; background: #2563eb; color: #fff; }
 deck-stage[data-canvas] .slide-area--picture.is-empty { cursor: pointer; background: color-mix(in srgb, #3b82f6 8%, transparent); }
+/* In a drawing of boxes, a box is taken as a whole first, and its text by another press. */
+deck-stage[data-canvas] .diagram-area > .diagram-item:not(:has([data-mdeck-editing])) { cursor: grab; touch-action: none; }
+deck-stage[data-canvas] .diagram-area [data-arrow] { cursor: pointer; }
+.diagram-area > .diagram-item[data-goal] > .diagram-box { outline: 3px solid #3b82f6; outline-offset: 3px; }
+deck-stage[data-canvas] .diagram-empty { min-height: 120px; border: 2px dashed var(--rule); }

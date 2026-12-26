@@ -149,10 +149,62 @@ test('tables, and charts from their numbers', async () => {
   assert.match(slides[2], /\| Beans \| 12\.3% \|/)
 })
 
-test('a drawing keeps its words in one line, and a text box on top is the heading', async () => {
-  const { slides: [slide], left } = await read([{ shapes: shape('', para('How it works', 'algn="ctr"'), [100, 20, 800, 80]) + [1, 2, 3, 4, 5, 6].map(n => shape('', para(`Step ${n}`), [n * 140, 300, 120, 80])).join('') }])
-  assert.equal(slide, '# How it works\n\nStep 1 · Step 2 · Step 3 · Step 4 · Step 5 · Step 6\n')
-  assert.match(left[0], /drawing/)
+// A shape of a drawing, and a line between two of them.
+const drawn = (id, text, box, geometry = 'rect', more = '') => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="x"/><p:cNvSpPr${geometry === 'words' ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr><p:spPr>${more ? xfrm(box).replace('<a:xfrm', `<a:xfrm ${more}`) : xfrm(box)}<a:prstGeom prst="${geometry === 'words' ? 'rect' : geometry}"/></p:spPr><p:txBody><a:bodyPr/>${text ? [text].flat().map(line => para(line)).join('') : '<a:p/>'}</p:txBody></p:sp>`
+const connector = (from, to, box, { head = '<a:tailEnd type="triangle"/>', kind = 'straightConnector1', turned = '', dash = '' } = {}) => `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${90 + from}" name="x"/><p:cNvCxnSpPr>${from ? `<a:stCxn id="${from}" idx="3"/><a:endCxn id="${to}" idx="1"/>` : ''}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>${xfrm(box).replace('<a:xfrm', `<a:xfrm ${turned}`)}<a:prstGeom prst="${kind}"/><a:ln>${dash}${head}</a:ln></p:spPr></p:cxnSp>`
+const DRAWING = 'a drawing made of shapes is now a diagram in the design of the talk'
+
+test('steps in a row with arrows become a diagram of steps, with what stands in and under them', async () => {
+  const at = n => [n * 240 - 200, 300, 160, 80]
+  const boxes = [1, 2, 3].map(n => drawn(n + 1, n === 2 ? ['Draft', 'On paper'] : `Step ${n} {accent}`, at(n))).join('')
+  const expected = '# Plan\n\n:::diagram process\n- Step 1 {accent\\}\n- Draft\n  - On paper\n- Step 3 {accent\\}\n:::\n'
+  // Tied to the shapes, only drawn between them, or as block arrows.
+  const [tied, near, block, chevrons] = (await read([
+    { shapes: title('Plan') + boxes + connector(2, 3, [200, 340, 80, 0]) + connector(3, 4, [440, 340, 80, 0]) },
+    { shapes: title('Plan') + boxes + connector(0, 0, [205, 340, 70, 0]) + connector(0, 0, [445, 340, 70, 0], { head: '<a:headEnd type="arrow"/>', turned: 'flipH="1"' }) },
+    { shapes: title('Plan') + boxes + drawn(8, '', [210, 320, 60, 40], 'rightArrow') + drawn(9, '', [450, 320, 60, 40], 'leftArrow', 'rot="10800000"') },
+    { shapes: title('Plan') + [1, 2, 3].map(n => drawn(n, `Phase ${n}`, at(n), 'chevron') + drawn(n + 5, `What ${n}`, [n * 240 - 200, 420, 160, 60], 'words')).join('') },
+  ])).slides
+  assert.deepEqual([tied, near, block], [expected, expected, expected])
+  assert.equal(chevrons, '# Plan\n\n:::diagram process\n- Phase 1\n  - What 1\n- Phase 2\n  - What 2\n- Phase 3\n  - What 3\n:::\n')
+  assert.deepEqual((await read([{ shapes: title('Plan') + boxes + connector(2, 3, [200, 340, 80, 0]) + connector(3, 4, [440, 340, 80, 0]) }])).left, [DRAWING])
+})
+
+test('any other drawing keeps its boxes where they are, with their arrows', async () => {
+  const { slides: [slide], left } = await read([{ shapes: title('Garden')
+    + drawn(2, 'Sun', [100, 200, 200, 100], 'ellipse') + drawn(3, 'Leaf', [700, 200, 200, 100], 'roundRect') + drawn(4, 'Any &lt;b&gt; fruit?', [100, 500, 200, 100], 'diamond')
+    + drawn(5, 'light', [450, 225, 80, 20], 'words')
+    + connector(2, 3, [300, 250, 400, 0]) + connector(3, 4, [300, 300, 500, 250], { kind: 'bentConnector2', turned: 'flipH="1"', dash: '<a:prstDash val="dash"/>', head: '<a:headEnd type="arrow"/><a:tailEnd type="arrow"/>' }) }])
+  assert.equal(slide, '# Garden\n\n:::diagram boxes ratio=2\n- Sun {#b1 at=0,0 size=25,25 ellipse}\n- Leaf {#b2 at=75,0 size=25,25 round}\n- Any &lt;b> fruit? {#b3 at=0,75 size=25,25 diamond}\n\nb1 -> b2: light\nb2 <-> b3 {dashed elbow}\n:::\n')
+  assert.deepEqual(left, [DRAWING])
+  // One under the other, the first of them not taken for the heading.
+  const { slides: [column] } = await read([{ shapes: drawn(2, 'Top', [400, 50, 200, 100]) + drawn(3, 'Below', [400, 300, 200, 100]) + connector(2, 3, [500, 150, 0, 150]) }])
+  assert.match(column, /^:::diagram boxes ratio=0\.6\n- Top \{#b1 at=[\d.]+,0 size=[\d.]+,28\.6\}\n- Below .*\n\nb1 -> b2\n:::/)
+})
+
+test('a drawing without arrows keeps its places, and arrows that join nothing are reported', async () => {
+  const { slides: [slide], left } = await read([{ shapes: shape('', para('How it works', 'algn="ctr"'), [100, 20, 800, 80]) + [1, 2, 3, 4, 5, 6].map(n => drawn(n, `Part ${n}`, [n * 140, 300, 120, 80])).join('') }])
+  assert.match(slide, /^# How it works\n\n:::diagram boxes ratio=6\n(?:- Part \d \{#b\d at=[\d.]+,\d+(?:\.\d)? size=[\d.,]+\}\n){6}:::\n$/)
+  assert.deepEqual(left, [DRAWING])
+  const lone = await read([{ shapes: title('T') + shape('idx="1"', para('Text')) + picture('p1', [600, 300, 300, 300]) + connector(0, 0, [100, 720, 60, 0]), links: image }])
+  assert.deepEqual(lone.left, ['arrows that join no texts are left out'])
+  // Names on a picture mean nothing without it; they stay words.
+  const onPicture = await read([{ shapes: title('T') + picture('p1', [50, 200, 900, 500]) + [1, 2, 3, 4, 5, 6].map(n => drawn(n, `Name ${n}`, [n * 120, 300, 100, 40], 'words')).join(''), links: image }])
+  assert.match(onPicture.slides[0], /Name 1 · Name 2/)
+})
+
+test('SmartArt becomes the diagram it is like, else a list', async () => {
+  const model = '<dgm:dataModel><dgm:ptLst><dgm:pt modelId="0" type="doc"/><dgm:pt modelId="1"><dgm:t><a:p><a:r><a:t>Sow</a:t></a:r></a:p></dgm:t></dgm:pt><dgm:pt modelId="2"><dgm:t><a:p><a:r><a:t>Water</a:t></a:r></a:p></dgm:t></dgm:pt><dgm:pt modelId="3"><dgm:t><a:p><a:r><a:t>daily</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst><dgm:cxnLst><dgm:cxn srcId="0" destId="1" srcOrd="0"/><dgm:cxn srcId="0" destId="2" srcOrd="1"/><dgm:cxn srcId="2" destId="3" srcOrd="0"/></dgm:cxnLst></dgm:dataModel>'
+  const art = async layout => read([{ shapes: title('T') + frame([0, 200, 900, 400], '<a:graphicData uri="http://x/diagram"><dgm:relIds r:dm="d" r:lo="o"/></a:graphicData>'), links: { d: ['diagramData', '../diagrams/data1.xml'], o: ['diagramLayout', '../diagrams/layout1.xml'] } }],
+    { 'ppt/diagrams/data1.xml': model, 'ppt/diagrams/layout1.xml': `<dgm:layoutDef uniqueId="urn:microsoft.com/office/officeart/2005/8/layout/${layout}"/>` })
+  for (const [layout, kind] of [['process1', 'process'], ['chevron2', 'process'], ['cycle2', 'cycle'], ['hierarchy1', 'tree'], ['orgChart1', 'tree'], ['hProcess11', 'timeline']]) {
+    const { slides: [slide], left } = await art(layout)
+    assert.equal(slide, `# T\n\n:::diagram ${kind}\n- Sow\n- Water\n  - daily\n:::\n`)
+    assert.deepEqual(left, ['a SmartArt drawing is now a diagram in the design of the talk'])
+  }
+  const list = await art('venn1')
+  assert.equal(list.slides[0], '# T\n\n- Sow\n- Water\n  - daily\n')
+  assert.deepEqual(list.left, ['a SmartArt drawing is now a list of its words'])
 })
 
 test('files that are no .pptx, or damaged, are refused without leaving a folder', async () => {

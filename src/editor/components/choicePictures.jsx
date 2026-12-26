@@ -39,6 +39,11 @@ export const pictures = {
   quote: slide(<><Words x={17} y={27} size={26} family="Georgia, serif" fill={TEAL}>“</Words><Lines x={25} y={13} widths={[25, 21]} /><Bar x={25} y={26} w={12} opacity={0.3} /></>),
   chart: slide(<>{[[14, 10], [23, 15], [32, 12], [41, 20]].map(([x, tall], i) => <rect key={x} x={x} y={31 - tall} width="7" height={tall} fill={i === 3 ? TEAL : GREY} />)}</>),
   linechart: slide(<><path d="M13 28 22 21l9 3 10-9 10-4" fill="none" stroke={TEAL} stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" /><path d="M13 30.5h38" stroke={INK} opacity="0.35" /></>),
+  process: slide(<>{[11, 26.5, 42].map((x, i) => <rect key={x} x={x} y="14" width="11" height="12" rx="1.5" fill={i === 1 ? TEAL : GREY} />)}<path d="M23 20h2.5m13 0H41" stroke={INK} stroke-width="1.6" /><path d="M24 17.6v4.8l2-2.4zm15.5 0v4.8l2-2.4z" fill={INK} /></>),
+  timeline: slide(<><path d="M12 20h40" stroke={GREY} stroke-width="1.8" />{[17, 32, 47].map((x, i) => <g key={x}><circle cx={x} cy="20" r="3" fill={TEAL} /><Bar x={x - 4} y={12.5} w={8} opacity={0.8} /><Bar x={x - 5} y={26} w={10} h={2} opacity={0.4} /></g>)}</>),
+  cycle: slide(<><ellipse cx="32" cy="20" rx="13" ry="9.5" fill="none" stroke={GREY} stroke-width="1.8" />{[[32, 10.5], [45, 20], [32, 29.5], [19, 20]].map(([x, y], i) => <rect key={i} x={x - 5} y={y - 3} width="10" height="6" rx="1.2" fill={i ? GREY : TEAL} />)}</>),
+  tree: slide(<><path d="M32 13v6M18 24v-5h28v5M32 19v5" fill="none" stroke={INK} opacity="0.6" stroke-width="1.4" /><rect x="26" y="8" width="12" height="6" rx="1.2" fill={TEAL} />{[12, 26, 40].map(x => <rect key={x} x={x} y="24" width="12" height="6" rx="1.2" fill={GREY} />)}</>),
+  boxes: slide(<><path d="M24 14.5 37 12M22 19l14 7" stroke={INK} stroke-width="1.4" /><path d="m36 9.8 4 1.6-3.4 2.7zM35.6 23.4 38.8 27.3l-5 .2z" fill={INK} /><rect x="12" y="11" width="12" height="9" rx="1.5" fill={TEAL} /><ellipse cx="46" cy="12" rx="6" ry="4" fill={GREY} /><rect x="39" y="23" width="12" height="7.5" rx="1.5" fill={GREY} /></>),
   figures: slide(<><Words x={21} y={23} size={14} fill={TEAL}>84</Words><Words x={43} y={23} size={14} fill={TEAL}>3×</Words><Bar x={14} y={27} w={14} /><Bar x={36} y={27} w={14} /></>),
   numbers: slide(<>{[10, 17, 24].map((y, i) => <g key={y}><Bar x={13} y={y} w={14} opacity={i ? 0.45 : 0.85} /><Bar x={34} y={y} w={6} opacity={i ? 0.7 : 0.85} fill={i ? TEAL : INK} /><Bar x={45} y={y} w={6} opacity={i ? 0.7 : 0.85} fill={i ? TEAL : INK} /></g>)}<path d="M12 15.2h40" stroke={INK} opacity="0.4" /></>),
   textTable: slide(<><rect x="12.5" y="9.5" width="39" height="21" fill="none" stroke={INK} opacity="0.5" /><path d="M12.5 16.5h39m-39 7h39M32 9.5v21" stroke={INK} opacity="0.5" /><rect x="13" y="10" width="38" height="6" fill={TEAL} opacity="0.5" /></>),
@@ -89,6 +94,10 @@ export const pictures = {
   placeTitle: places(true, false), placeSlides: places(false, true), placeAll: places(true, true), placeNone: places(false, false),
   wide: shape(16, 9), classic: shape(4, 3), laptop: shape(16, 10), square: shape(1, 1), upright: shape(9, 16),
   ownShape: <Drawing><rect x="12" y="8" width="40" height="24" rx="3" fill="none" stroke={PAPER} stroke-width="1.6" stroke-dasharray="4 3" /><path d="M20 20h24m-20-3-4 3 4 3m16-6 4 3-4 3" stroke={LIGHT} fill="none" stroke-width="1.8" /></Drawing>,
+
+  // ─── Parts of a diagram ───
+  shapeBox: slide(<rect x="19" y="12" width="26" height="16" rx="1" fill={TEAL} />), shapeRound: slide(<rect x="19" y="12" width="26" height="16" rx="7" fill={TEAL} />),
+  shapeEllipse: slide(<ellipse cx="32" cy="20" rx="14" ry="9" fill={TEAL} />), shapeDiamond: slide(<path d="M32 9 47 20 32 31 17 20z" fill={TEAL} />), shapeText: slide(<Words y={25} size={13} fill={TEAL}>Aa</Words>),
 
   // ─── Boxes ───
   note: boxed('#2563eb', 'i'), tip: boxed('#15803d', '✓'), important: boxed('#7c3aed', '!'), warning: boxed('#b45309', '!'), caution: boxed('#b91c1c', '×'),

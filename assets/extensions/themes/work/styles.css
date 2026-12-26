@@ -512,3 +512,6 @@ strong { font-weight: 600; color: var(--ink); }
 .slide .poll-track, .slide .scale-track { border-radius: 2px; background: var(--surface); }
 .slide .poll-fill, .slide .scale-fill { border-radius: 2px; background: var(--accent); }
 .slide .question-cards li { border-radius: 4px; border-inline-start: 6px solid var(--accent); background: var(--surface); }
+
+/* ── Diagrams (components/diagram.css) ── */
+.slide .diagram { --diagram-radius: 4px; }

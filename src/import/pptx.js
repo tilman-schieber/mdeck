@@ -4,6 +4,7 @@
 // `left`, so nothing goes missing unnoticed. It runs in Node and in a browser.
 import { dataText } from '../editor/insert.js'
 import { headingText, plainText, slideText } from '../core/slideMarkdown.js'
+import { arrowOf, boxShape, geometryOf, smartArt, takeDrawing, tieArrows } from './drawing.js'
 import { bodyText, escapeText, inlineText, tableText } from './slideText.js'
 import { parseXml } from './xml.js'
 import { unzip } from './zip.js'
@@ -126,23 +127,25 @@ function chartText(space) {
   return [title && `**${escapeText(title)}**`, tableText(rows.map(row => row.map(escapeText)))].filter(Boolean).join('\n\n')
 }
 
-// The words of a SmartArt drawing as a list, by its levels.
-function diagramText(model) {
+// The words of a SmartArt drawing by its levels: [{ text, items }].
+function smartArtPoints(model) {
   const points = new Map((model?.child('ptLst')?.all('pt') ?? []).map(point => [point.attrs.modelId, point]))
   const under = {}
   for (const { attrs } of model?.child('cxnLst')?.all('cxn') ?? []) if ((attrs.type ?? 'parOf') === 'parOf') (under[attrs.srcId] ??= []).push(attrs)
-  const lines = [], seen = new Set()
-  const walk = (id, level) => {
+  const seen = new Set()
+  const walk = (id, list) => {
     for (const { destId } of (under[id] ?? []).sort((a, b) => a.srcOrd - b.srcOrd)) {
       if (seen.has(destId)) continue
       seen.add(destId)
       const text = escapeText(allText(points.get(destId)?.child('t')))
-      if (text) lines.push(`${'  '.repeat(level)}- ${text}`)
-      walk(destId, text ? level + 1 : level)
+      const item = { text, items: [] }
+      if (text) list.push(item)
+      walk(destId, text ? item.items : list)
     }
   }
-  for (const [id, point] of points) if (point.attrs.type === 'doc') walk(id, 0)
-  return lines.join('\n')
+  const top = []
+  for (const [id, point] of points) if (point.attrs.type === 'doc') walk(id, top)
+  return top
 }
 
 function readSlide(pack, path, { size, report }) {
@@ -150,7 +153,7 @@ function readSlide(pack, path, { size, report }) {
   const layoutPath = pack.linked(path, 'slideLayout'), layout = layoutPath && pack.part(layoutPath)
   const masterPath = layoutPath && pack.linked(layoutPath, 'slideMaster'), master = masterPath && pack.part(masterPath)
   const layoutTree = layout?.child('cSld', 'spTree'), masterTree = master?.child('cSld', 'spTree')
-  const items = [], headings = []
+  const items = [], headings = [], arrows = []
   let shapes = 0
 
   const place = box => box ?? { x: 0, y: size.h, w: size.w, h: 1 }
@@ -174,7 +177,7 @@ function readSlide(pack, path, { size, report }) {
     const inherited = level => [shape.child('txBody', 'lstStyle'), ...from.map(other => other?.child('txBody', 'lstStyle')), type === 'subTitle' ? null : styles].map(style => style?.child(`lvl${level + 1}pPr`))
     const markdown = bodyText(body, { linkOf, inherited })
     if ([...body.deep('oMath')].length) report('a formula is now plain characters')
-    if (markdown) items.push({ text: markdown, subtitle: type === 'subTitle', free: !ph, box: place(box) })
+    if (markdown) items.push({ text: markdown, subtitle: type === 'subTitle', free: !ph, box: place(box), ...(!ph && { id: nameOf(shape).id, geometry: geometryOf(shape), shape: boxShape(shape) }) })
     else if (!ph) shapes++
   }
 
@@ -206,8 +209,11 @@ function readSlide(pack, path, { size, report }) {
       } else if (shape.name === 'sp') {
         const fill = shape.child('spPr', 'blipFill')
         if (fill && !fill.child('tile')) picture(shape, fill.child('blip'), box, fill)
+        const before = items.length, bare = shapes
         text(shape, box, ph)
-      } else if (shape.name === 'cxnSp') shapes++
+        const arrow = items.length === before && !ph && arrowOf(shape, box)
+        if (arrow) { arrows.push(arrow); shapes = bare }
+      } else if (shape.name === 'cxnSp') { const arrow = arrowOf(shape, box); if (arrow) arrows.push(arrow) }
       else if (shape.name === 'contentPart') report('handwriting is left out')
       else if (shape.name === 'graphicFrame') {
         const data = shape.child('graphic', 'graphicData'), kind = data?.attrs.uri?.split('/').at(-1)
@@ -217,9 +223,10 @@ function readSlide(pack, path, { size, report }) {
           if (rows.flat().some(Boolean)) add(tableText(rows))
         } else if (kind === 'chart') add(chartText(pack.part(links[data.child('chart')?.attrs['r:id']]?.target ?? '')), 'a chart is left out')
         else if (kind === 'diagram') {
-          const words = diagramText(pack.part(links[data.child('relIds')?.attrs['r:dm']]?.target ?? ''))
-          add(words, 'a SmartArt drawing is left out')
-          if (words) report('a SmartArt drawing is now a list of its words')
+          const part = id => pack.part(links[data.child('relIds')?.attrs[id]]?.target ?? '')
+          const points = smartArtPoints(part('r:dm')), { text, diagram } = smartArt(part('r:lo')?.attrs.uniqueId, points)
+          add(points.length && text, 'a SmartArt drawing is left out')
+          if (points.length) report(diagram ? 'a SmartArt drawing is now a diagram in the design of the talk' : 'a SmartArt drawing is now a list of its words')
         }
         else {
           // An embedded document shows a picture of itself.
@@ -232,13 +239,12 @@ function readSlide(pack, path, { size, report }) {
   }
   walk(slide.child('cSld', 'spTree'), box => box)
   if (slide.child('cSld', 'bg', 'bgPr', 'blipFill')) report('the background picture is left out')
-  if (shapes > 2) report('lines, arrows and shapes without words are left out')
 
   const notesPath = pack.linked(path, 'notesSlide')
   const notesBody = notesPath && pack.part(notesPath)?.child('cSld', 'spTree')?.all('sp').find(shape => placeholderOf(shape)?.type === 'body')?.child('txBody')
   const notesLinks = notesPath ? pack.links(notesPath) : {}
   return {
-    kind: layout?.attrs.type, heading: headings.join(' '), items,
+    kind: layout?.attrs.type, heading: headings.join(' '), items, arrows, shapes,
     hidden: ['0', 'false'].includes(slide.attrs.show),
     notes: notesBody ? bodyText(notesBody, { linkOf: id => notesLinks[id]?.external ? notesLinks[id].target : null, inherited: () => [] }) : '',
   }
@@ -250,7 +256,7 @@ const isPlain = item => item.text && !item.wide && !/^\s*(?:- |\d+\. )/.test(ite
 // its own above everything else.
 function takeHeading(items) {
   const [top] = [...items].sort((a, b) => a.box.y - b.box.y)
-  if (!top || !isPlain(top) || top.text.length > 90 || /\n|<br>|\]\(/.test(top.text) || items.some(item => item !== top && item.box.y < top.box.y + top.box.h / 2)) return ''
+  if (!top || !isPlain(top) || top.tied || top.text.length > 90 || /\n|<br>|\]\(/.test(top.text) || items.some(item => item !== top && item.box.y < top.box.y + top.box.h / 2)) return ''
   items.splice(items.indexOf(top), 1)
   return top.text.replace(/\*\*|<\/?strong>/g, '')
 }
@@ -352,8 +358,14 @@ async function readTalk(data) {
       else if (item.crop) reporter(i + 1)('a cropped picture shows all of itself again')
     }
     slide.items = slide.items.filter(item => !isLogo(item))
+    tieArrows(slide, size)
     slide.heading ||= takeHeading(slide.items)
-    if (gatherLabels(slide.items)) reporter(i + 1)('a drawing made of shapes is now one line with its words')
+    const { made, lost } = takeDrawing(slide, size), report = reporter(i + 1)
+    if (made) report('a drawing made of shapes is now a diagram in the design of the talk')
+    else if (gatherLabels(slide.items)) report('a drawing made of shapes is now one line with its words')
+    if (lost) report('arrows that join no texts are left out')
+    // One or two are an ornament, of which nobody misses anything.
+    if (slide.shapes + (made ? 0 : slide.arrows.filter(({ start, end }) => !start && !end).length) > 2) report('lines and shapes without words are left out')
   })
 
   const pictures = new Map(), names = new Set()

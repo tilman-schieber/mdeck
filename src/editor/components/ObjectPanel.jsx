@@ -12,16 +12,17 @@ import { Field, Fold, TextArea } from './Field.jsx'
 import { Check, Choices } from './Choices.jsx'
 import { pictures } from './choicePictures.jsx'
 import { AnswersTo } from './Answers.jsx'
+import { DiagramForm } from './DiagramForm.jsx'
 import { CitationForm, STYLES } from './SourcesPanel.jsx'
 import { DataGrid, TablePaste } from './DataGrid.jsx'
 import { PictureButton, pictureFiles } from './Pictures.jsx'
 
-const KINDS = { code: 'Code', blockKatex: 'Formula', callout: 'Box', columns: 'Columns', steps: 'One by one', list: 'List', table: 'Table', quote: 'Quote', citation: 'Citation', 'layout-picture': 'Picture' }
+const KINDS = { code: 'Code', blockKatex: 'Formula', callout: 'Box', columns: 'Columns', diagram: 'Diagram', steps: 'One by one', list: 'List', table: 'Table', quote: 'Quote', citation: 'Citation', 'layout-picture': 'Picture' }
 
 export const titleOf = ({ kind, name, pictures, text }) => pictures ? 'Picture' : kind === 'component' ? objects.nameOf(name, text) : KINDS[kind] ?? null
 
 /** Whether there is a form for what is selected on the slide. */
-export const hasPanel = picked => !!picked && (picked.pictures || picked.kind === 'component' || ['code', 'blockKatex', 'callout', 'columns', 'citation'].includes(picked.kind))
+export const hasPanel = picked => !!picked && (picked.pictures || picked.kind === 'component' || ['code', 'blockKatex', 'callout', 'columns', 'diagram', 'citation'].includes(picked.kind))
 
 // The form for the thing selected on the slide. `picked` is what the canvas
 // says about it; `write(text, group)` puts other Markdown in its place.
@@ -29,8 +30,8 @@ export function ObjectPanel({ picked, write, registry, pickFile, state, edit, on
   const isCode = picked.kind === 'code'
   const text = isCode ? objects.plainCode(picked.text, picked) : picked.text
   const put = isCode ? (next, group) => write(objects.placeCode(next, picked.prefix), group) : write
-  const props = { text, write: put, registry, pickFile, state, edit, onView }
-  const Form = picked.pictures ? PicturesForm : picked.kind === 'component' ? FORMS[picked.name] ?? TagForm : { code: CodeForm, blockKatex: FormulaForm, callout: BoxForm, columns: ColumnsForm, citation: CitationForm }[picked.kind]
+  const props = { text, write: put, registry, pickFile, state, edit, onView, part: picked.part ?? null, arrow: picked.arrow ?? null }
+  const Form = picked.pictures ? PicturesForm : picked.kind === 'component' ? FORMS[picked.name] ?? TagForm : { code: CodeForm, blockKatex: FormulaForm, callout: BoxForm, columns: ColumnsForm, diagram: DiagramForm, citation: CitationForm }[picked.kind]
   return <section class="object-panel" aria-label={titleOf(picked)}>
     <Form key={`${picked.slide}:${picked.region}:${picked.kind}:${picked.name}:${picked.start}`} {...props} />
   </section>

@@ -50,9 +50,9 @@ That is the everyday workflow: ask, look at the preview, adjust. When you are fi
 
 Run `mdeck` in the folder where you keep your talks and choose your `.pptx` file on the start page, or drop it there. In the terminal, `mdeck import talk.pptx` does the same. Your file stays as it is; the new talk gets a folder of its own, with its pictures in `img/`.
 
-- **Comes along:** headings, text and lists, bold and italic words, links, tables, bar and line charts, pictures with their descriptions, columns, speaker notes and hidden slides.
+- **Comes along:** headings, text and lists, bold and italic words, links, tables, bar and line charts, pictures with their descriptions, columns, speaker notes and hidden slides. Steps, boxes and arrows become a [diagram](editing.html#diagrams) you can go on editing, and so do SmartArt processes, timelines, cycles and trees.
 - **Stays behind:** the design. Colors, fonts and positions come from mdeck's theme, which you can change, and animations are left out.
-- **Needs a look:** drawings made of shapes keep only their words, in one line, and SmartArt becomes a list. Other charts become tables. Videos, sounds, background pictures and pictures in the Windows formats WMF and EMF are left out, and a cropped picture shows all of it again. mdeck lists the slides where this happened.
+- **Needs a look:** a diagram has the colors and lines of the new design, and arrows that join no texts, such as one that points into a picture, are left out. Other SmartArt becomes a list. Other charts become tables. Videos, sounds, background pictures and pictures in the Windows formats WMF and EMF are left out, and a cropped picture shows all of it again. mdeck lists the slides where this happened.
 
 Slides that were full in PowerPoint may be too full here. When the talk opens in the editor, mdeck gives those slides smaller text where that is enough, and tells you which ones; one undo takes it back. Slides that are still too full are marked, and [you can split or shorten them](editing.html#slides-that-are-too-full). `mdeck import` does the same if Chrome is installed.
 
