@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 4.0.0-beta.4 — 2026-12-26
+
+The fourth beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1) and [4.0.0-beta.3](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.3); this version adds nothing to that list.
+
+If the web editor is open while it changes from beta.3 to this version, close its other windows and reload. Your talks stay.
 
 - A chart, picture, table, poll or anything else you add to a slide that has no room for it: the line below the slide says so and offers **Move the chart to a new slide**, and **Place it beside the text** where both fit side by side. The same goes for a picture that the text leaves hardly any room. It is also there for what you select on a slide that is too full.
 - Fixed: a full slide with a box, a diagram or a formula could be split in the middle of it.
