@@ -19,7 +19,7 @@ import { AiPanel } from './AiPanel.jsx'
 // The settings on the right, of one thing at a time: what is selected on the
 // slide, else the slide; or, asked for in the bar above, the talk's design,
 // its details, or the slide's Markdown.
-export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, onAskAi }) {
+export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, writePicked, pickFile, takenRooms, onView, onClose, onEditLayout, onDesignPage, overrides, ai, wanted, translation, onAskAi }) {
   const { deck, manifests, selectedIndex, range } = state
   const slide = deck.slides[selectedIndex]
   const several = view === 'slide' && !picked && range.length > 1
@@ -38,7 +38,7 @@ export function SidePanel({ state, view, picked, edit, slideEdit, addPictures, w
     <div class="panel-scroll" ref={scroll}>
       {view === 'design' ? <DesignPanel state={state} edit={edit} onEditLayout={onEditLayout} onDesignPage={onDesignPage} onTalk={() => onView('talk')} />
         : view === 'talk' ? <TalkPanel state={state} edit={edit} pickFile={pickFile} />
-          : view === 'ai' ? <AiPanel ai={ai} state={state} picked={picked} wanted={wanted} />
+          : view === 'ai' ? <AiPanel ai={ai} state={state} picked={picked} wanted={wanted} translation={translation} />
           : !slide ? <p class="empty">Add a slide to get started.</p>
             : view === 'markdown' ? <SlideMarkdown key={selectedIndex} deck={deck} slide={slide} problems={slideDiagnostics(state.diagnostics, slide)} slideEdit={slideEdit} pickFile={pickFile} takenRooms={takenRooms} />
               : <>

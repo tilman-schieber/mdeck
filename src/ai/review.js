@@ -5,13 +5,15 @@
 // typed or undone in between, or is outdated because its slide changed.
 import { parseSlides } from '../core/parseSlides.js'
 import { validateDeck } from '../core/validateDeck.js'
-import { insertSlide, moveSlide, removeSlide, replaceSlideSource, setSlideMeta, setSlideNotes } from '../core/editDeck.js'
+import { insertSlide, moveSlide, removeSlide, replaceSlideSource, setDeckConfig, setSlideMeta, setSlideNotes } from '../core/editDeck.js'
 import { openTagsIn } from '../core/tags.js'
 import { validateAreas } from '../layouts/areas.js'
 import { draftManifest, freeId, layoutToml } from '../editor/layouts.js'
 import { changeProblem, filledChange } from './schema.js'
 
 export const slideTexts = deck => deck.slides.map(({ source }) => deck.source.slice(source.start, source.end))
+// The deck's settings, as they are written before the first slide.
+const headOf = source => source.slice(0, parseSlides(source).configSource?.end ?? 0)
 const plainEnd = text => text.replace(/\s+$/, '')
 const sameText = (a, b) => plainEnd(a) === plainEnd(b)
 
@@ -143,6 +145,20 @@ export class Review {
     return item
   }
 
+  /**
+   * A change to the deck's settings, which only a translation makes
+   * (translate.js): `patch` is for setDeckConfig, `words` are the texts that
+   * change, [{ before, after }]. It shows on the first slide.
+   */
+  addDetails(from, { patch, words, why }) {
+    const change = { kind: 'details', patch, words, why }
+    const item = { id: `c${++this.count}`, given: change, change, kind: 'details', key: from.keys[0] ?? null, was: headOf(this.source), problems: [], from }
+    this.items.push(item)
+    return item
+  }
+  /** Takes out a change that turned out to be none. */
+  forget(item) { this.items.splice(this.items.indexOf(item), 1) }
+
   // Which slide it is about, by key.
   place(item) {
     const { change, from } = item
@@ -227,7 +243,7 @@ export class Review {
     for (const { message } of found(deck)) known.set(message, (known.get(message) ?? 0) + 1)
     for (const { message } of found(after)) if (known.get(message)) known.set(message, known.get(message) - 1); else item.problems.push(message)
     const text = change.source ?? (change.kind === 'text' ? change.replace : '')
-    for (const ref of pictureRefs(text)) if (!this.source.includes(ref)) item.problems.push(`"${ref}" is not a picture of this talk`)
+    for (const ref of pictureRefs(text)) if (!this.source.includes(ref) && !item.from.beside?.includes(ref)) item.problems.push(`"${ref}" is not a picture of this talk`)
   }
 
   /**
@@ -241,6 +257,7 @@ export class Review {
     if (item.group && this.items.some(other => other.group === item.group && this.accepted.has(other.id))) return 'replaced'
     if (this.rejected.has(item.id)) return 'rejected'
     if (item.problems.length) return 'broken'
+    if (item.kind === 'details') return headOf(this.source) === item.was ? 'open' : 'outdated'
     if (item.key === null) return 'open'
     const at = this.keys.indexOf(item.key)
     if (at < 0) return 'outdated'
@@ -266,6 +283,7 @@ export class Review {
   apply(deck, item) {
     const { change } = item
     const keys = [...this.keys]
+    if (change.kind === 'details') return { source: setDeckConfig(deck, change.patch), index: Math.max(0, keys.indexOf(item.key)), keys }
     if (item.newKey) {
       const at = this.positionOf(item)
       keys.splice(at, 0, item.newKey)

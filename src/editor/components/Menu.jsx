@@ -51,12 +51,13 @@ export function Menu({ items, at, label, columns = false, onClose }) {
   </div>
 }
 
-/** A button with a menu below it; `items` may be a function, asked as the menu opens. */
-export function MenuButton({ items, label, columns, right = false, class: className = 'btn is-quiet', children, ...rest }) {
+/** A button with a menu below it; `items` may be a function, asked as the menu opens, which `onOpen` hears of. */
+export function MenuButton({ items, onOpen, label, columns, right = false, class: className = 'btn is-quiet', children, ...rest }) {
   const button = useRef(null)
   const [open, setOpen] = useState(null)
   const show = () => {
     if (open) return setOpen(null)
+    onOpen?.()
     const box = button.current.getBoundingClientRect()
     setOpen({ top: box.bottom + 5, ...(right ? { right: box.right } : { left: box.left }) })
   }

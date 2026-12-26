@@ -8,8 +8,6 @@
 .modal textarea.files-text { min-height: 45vh; }
 .files-table { max-height: 50vh; }
 .files-table td:last-child { min-width: 0; width: 1%; }
-.files-language { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.files-language input[type=text] { width: 6em; }
 .deck-left { margin: 8px 0; padding-inline-start: 18px; max-height: 40vh; overflow: auto; color: #d6d6d6; }
 .modal:focus { outline: none; }
 .modal.is-start { width: min(94vw, 820px); max-height: 92vh; box-sizing: border-box; padding: 22px 24px; }

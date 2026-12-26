@@ -1,18 +1,16 @@
 // The files beside the slides, which `mdeck edit` leaves to the computer's
-// folders: added, changed, replaced and taken out here. Also the deck's
-// other languages, and the packages from npm its own code uses.
+// folders: added, changed, replaced and taken out here. Also the
+// packages from npm its own code uses.
 import { useRef, useState } from 'preact/hooks'
 import { deck, store, base, openCache, putFiles, readAgain } from './deck.js'
 import { files } from './node/fs.js'
 import { deckRoot } from './paths.js'
 import { keptFiles, PACKAGES } from './store.js'
 import { cleanPath } from '../src/core/deckFiles.js'
-import { leave } from './leave.js'
 import { importedPackages } from './imports.js'
 import { Table } from './Table.jsx'
 import { csvOf, tableOf } from './tableText.js'
 import { collectLocalAssetRefs, cleanAssetRef } from '../src/build/assetRefs.js'
-import { languageFiles, languageName, languageOfFile } from '../src/core/languages.js'
 import { resolve } from './node/path.js'
 
 const TEXT = /\.(md|csv|tsv|txt|json|toml|ya?ml|bib|bibtex|csl|svg|jsx?|css|html?)$/i
@@ -24,7 +22,6 @@ const bytes = text => new TextEncoder().encode(text)
 const sizeOf = count => count < 1000 ? `${count} bytes` : count < 1e6 ? `${Math.round(count / 1000)} KB` : `${(count / 1e6).toFixed(1)} MB`
 const inDeck = path => `${deckRoot}/${path}`
 const isJsx = path => /\.jsx$/.test(path)
-const LANGUAGES = ['en', 'de', 'fr', 'it', 'es', 'pt', 'nl', 'pl', 'cs', 'da', 'sv', 'nb', 'fi', 'tr', 'uk', 'el', 'ar', 'he', 'fa', 'hi', 'zh', 'ja', 'ko']
 
 // What the dialog shows, read anew each time.
 async function look() {
@@ -39,7 +36,6 @@ async function look() {
   try { got = JSON.parse(files.get(inDeck(PACKAGES)) ?? 'null') } catch {}
   return {
     now, list, missing, packages, versions: got?.versions ?? {}, lacking: packages.filter(ref => !got?.roots?.[ref]),
-    language: languageOfFile(now.file), languages: languageFiles(now.file, [now.file, ...[...paths].filter(path => !path.includes('/'))]).filter(({ file }) => file !== now.file),
     waits: !now.trusted && list.some(({ path }) => isJsx(path)),
   }
 }
@@ -47,7 +43,7 @@ async function look() {
 export function FilesMenu({ flush, commands }) {
   const [view, setView] = useState(null)
   const input = useRef(null), into = useRef(null)
-  const show = async (more = {}) => { try { setView({ name: 'list', ...await look(), ...more }) } catch (error) { console.warn(error); setView({ name: 'list', list: [], missing: [], packages: [], languages: [], now: store.read(), error: error.message }) } }
+  const show = async (more = {}) => { try { setView({ name: 'list', ...await look(), ...more }) } catch (error) { console.warn(error); setView({ name: 'list', list: [], missing: [], packages: [], now: store.read(), error: error.message }) } }
   const guarded = work => async (...given) => { try { await work(...given) } catch (error) { console.warn(error); await show({ error: error.message }) } }
   const put = guarded(async (entries, said) => { await putFiles(entries); await show({ said }) })
   const choose = path => { into.current = path; input.current.click() }
@@ -74,32 +70,6 @@ export function FilesMenu({ flush, commands }) {
     if (view.fresh && !TEXT.test(path)) return setView({ ...view, error: 'The name needs an ending that says what it is, such as .jsx, .csv or .bib' })
     await put({ [path]: bytes(view.table ? csvOf(view.table) : view.text) }, `Saved ${path}.`)
   })
-  const turnTo = guarded(async (file, source) => {
-    await flush()
-    const now = store.read()
-    // This language's slides wait among the files.
-    await leave({ [now.file]: bytes(now.source) })
-    store.turnTo({ file, source: source ?? files.get(inDeck(file)) })
-    location.reload()
-  })
-  const addLanguage = event => {
-    event.preventDefault()
-    const { own, other } = Object.fromEntries(new FormData(event.currentTarget))
-    const { now, language, list } = view
-    const name = language?.name ?? now.file.replace(/\.md$/i, '')
-    const code = String(other).trim()
-    const file = `${name}.${code}.md`, ownFile = language ? now.file : `${name}.${String(own).trim()}.md`
-    if (!languageOfFile(file) || !languageOfFile(ownFile)) return setView({ ...view, error: 'Write languages as codes: en, de or de-CH' })
-    if (file === ownFile || list.some(kept => kept.path === file)) return setView({ ...view, error: `The deck has ${languageName(code)} already` })
-    guarded(async () => {
-      await flush()
-      const { source } = store.read()
-      // The languages of a deck are told apart by their files' names.
-      await leave({ [ownFile]: bytes(source), ...(ownFile === now.file ? {} : { [now.file]: null }) }, ownFile)
-      store.turnTo({ file, source })
-      location.reload()
-    })()
-  }
   const fetchThem = guarded(async (newest = false) => {
     setView({ ...view, busy: 'Asking npm…', error: null })
     const { fetchPackages, withDependencies } = await import('./npm.js')
@@ -140,14 +110,6 @@ export function FilesMenu({ flush, commands }) {
           {view.packages.length > 0 && <><h2>Packages from npm</h2>
             <p class="hint-text">{view.packages.map(ref => `${ref}${view.lacking.includes(ref) ? ' (missing)' : ''}`).join(', ')}{view.lacking.length > 0 ? '. They run with the deck\'s code, so get them only if you trust them.' : ''}</p>
             <div class="polls-actions">{view.lacking.length > 0 ? <button class="btn is-small" onClick={() => fetchThem()}>Get them from npm</button> : <button class="btn is-small" onClick={() => fetchThem(true)}>Get the newest versions</button>}</div></>}
-          <h2>Languages</h2>
-          {view.languages.length > 0 && <ul class="deck-list">{view.languages.map(({ lang, file }) => <li key={file}><button class="btn" onClick={() => turnTo(file)}><span>Edit {languageName(lang)}</span> <span class="muted">{file}</span></button></li>)}</ul>}
-          <form class="files-language" onSubmit={addLanguage}>
-            {view.language ? <p class="hint-text">These slides are in {languageName(view.language.lang)}.</p> : <label class="share-choice">These slides are in <input type="text" name="own" list="mdeck-languages" value={deckLanguage(view.now.source) ?? 'en'} /></label>}
-            <label class="share-choice">Add <input type="text" name="other" list="mdeck-languages" required placeholder="de" /></label>
-            <datalist id="mdeck-languages">{LANGUAGES.map(code => <option key={code} value={code}>{languageName(code)}</option>)}</datalist>
-            <button class="btn is-small">Copy the slides to translate them</button>
-          </form>
           <div class="polls-actions"><button class="btn is-small" type="button" onClick={close}>Close</button></div>
         </fieldset>}
         {view.name === 'edit' && <form onSubmit={write}>
@@ -174,5 +136,3 @@ export function FilesMenu({ flush, commands }) {
 }
 
 const namedIn = (source, path) => source.includes(path) || source.includes(encodeURI(path))
-const deckLanguage = source => /^lang:\s*["']?([A-Za-z-]+)/m.exec(source.split(/^---$/m)[1] ?? '')?.[1]
-

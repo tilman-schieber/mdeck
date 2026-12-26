@@ -22,6 +22,8 @@ const KEY = 'sk-stand-in-7'
 
 const deck = `---
 theme: neue
+meta:
+  title: The garden
 ---
 
 ---
@@ -61,7 +63,20 @@ export default function BedPlanner({ start = '3' }) {
 }
 `
 const list = count => Array.from({ length: count }, (_, i) => `- Point ${i + 1} of what one has to know about beans`).join('\n')
+// Words the stand-in knows in German; slide 1 loses its layout the first time.
+const GERMAN = [['The garden', 'Der Garten'], ['What we learned', 'Was wir gelernt haben'], ['Beans grow fast', 'Bohnen wachsen schnell'], ['Beans, shorter', 'Bohnen, kurz'], ['They climb high', 'Sie klettern hoch'], ['They climb', 'Sie klettern'], ['How many beds?', 'Wie viele Beete?'], ['Last', 'Zuletzt'], ['Tools', 'Werkzeuge']]
+const inGerman = text => GERMAN.reduce((now, [from, to]) => now.replaceAll(from, to), text)
+function translated(question) {
+  const [talk, listed] = [question, question.slice(question.lastIndexOf('The slides to give in German:'))]
+  const again = question.includes('could not be used')
+  const slides = new Map([...talk.slice(0, talk.indexOf('</talk>')).matchAll(/<slide number="(\d+)">\n([\s\S]*?)\n<\/slide>/g)].map(([, n, text]) => [Number(n), text]))
+  const asked = again ? [1] : [...new Set([...listed.matchAll(/^Slide (\d+)(?: is|:)/gm)].map(([, n]) => Number(n)))]
+  const changes = asked.map(n => ({ kind: 'translation', slide: n, same: false, source: `${inGerman(slides.get(n))}\n`.replace(n === 1 && !again && listed.includes('not in German yet') ? 'layout: title' : 'no layout', 'layout: focus'), why: 'Translated' }))
+  if (!again && listed.includes('<texts number="0">')) changes.unshift({ kind: 'translation', slide: 0, same: false, source: 'meta.title: Der Garten', why: '' })
+  return { message: '', changes }
+}
 function answerTo(question) {
+  if (question.includes('keeps this talk in several languages')) return translated(question)
   if (question.includes('Our gardn')) return { message: '', changes: [{ kind: 'text', slide: 1, find: 'gardn', replace: 'garden', why: 'Spelling' }] }
   if (question.includes('You proposed this change')) return { message: '', changes: [{ kind: 'new', after: 2, source: '# Beans, shorter\n\n- They climb\n', why: 'Shorter' }] }
   if (question.includes('Correct every mistake')) return { message: 'Two words were wrong.', changes: [
@@ -109,7 +124,7 @@ const PARTS = `(async () => {
 
 // ─── What a person does, the same in both ─────────────────────────────────
 
-async function check(name, page, { address, source, files, secrets }) {
+async function check(name, page, { address, source, files, secrets, inFile }) {
   // Chrome does not tell a frame of its own process of a sharper screen: those at the scale there is.
   const picture = async (what, scale = 2) => { if (pictures) writeFileSync(resolve(pictures, `${name}-${what}.png`), await page.screenshot({ width: 1440, height: 860, scale })) }
   const until = async (what, met) => {
@@ -226,6 +241,55 @@ async function check(name, page, { address, source, files, secrets }) {
   await page.evaluate("document.querySelector('[aria-label^=\"Ask AI\"]').click()")
   await shows("document.querySelector('.is-reviewing') && !document.querySelector('.slide-list').offsetParent")
 
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false })
+
+  // Another language: a copy that the AI translates slide by slide, as
+  // proposals. What has to stay the same goes back to it once.
+  const menuItem = words => `[...document.querySelectorAll('.menu [role=menuitem]')].find(item => item.textContent.includes(${JSON.stringify(words)}))`
+  const languageMenu = async words => { await shows("document.querySelector('.language-menu')"); await page.evaluate("document.querySelector('.language-menu').click()"); await shows(menuItem(words)) }
+  const pick = async words => { await languageMenu(words); await page.evaluate(`${menuItem(words)}.click()`) }
+  if (await page.evaluate(`!!${button('Reject all')}`)) await press('Reject all')
+  const english = await source()
+  await pick('Add a language')
+  await page.evaluate("(() => { const field = document.querySelector('.language-form select[name=lang]'); field.value = 'de'; field.dispatchEvent(new Event('change', { bubbles: true })) })()")
+  await type('.language-form textarea', 'Say du')
+  await picture('add-language')
+  await press('Translate with AI')
+  const german = "document.querySelector('.language-menu')?.textContent.includes('Deutsch')"
+  await shows(`${german} && ${button('Accept all')} && !${button('Stop')}`)
+  assert.match(asked[name].at(-1).question, /The layout must stay as they are/, 'a translation that changes the layout goes back')
+  assert.match(asked[name].at(-1).question, /Say du/)
+  assert.ok((await inFile('slides.de.md')).includes('# The garden'), 'the new language is a copy until its slides are accepted')
+  await shows("[...document.querySelectorAll('.ai-change-name')].some(name => name.textContent === 'Slide 1: translated')")
+  await picture('translated')
+  await press('Accept all')
+  await until('The German slides', async () => { const text = await inFile('slides.de.md'); return text.includes('# Der Garten') && text.includes('title: Der Garten') && text.includes('Bohnen wachsen schnell') && text.includes('lang: de') })
+  await until('The record', async () => { const { slides } = JSON.parse(await inFile('slides.languages.json')); return slides.every(row => row.de[1] === row.en[1]) })
+  assert.equal((await inFile('slides.md')).replace('lang: en\n', ''), english, 'the English slides stay as they are')
+  await languageMenu('up to date')
+  await picture('languages')
+
+  // A change in one language is brought into the other, and only that.
+  await page.evaluate(`${menuItem('English')}.click()`)
+  await shows(`document.querySelector('.language-menu')?.textContent.includes('English') && ${slide}`)
+  await page.evaluate("[...document.querySelectorAll('.outline-item')].find(item => item.textContent.includes('shorter') || item.innerText.includes('shorter'))?.click() ?? document.querySelectorAll('.outline-item')[2].click()")
+  await page.evaluate("if (!document.querySelector('.panel-scroll textarea[aria-label=\"Slide as Markdown\"]')) window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', metaKey: true, ctrlKey: true, bubbles: true }))")
+  await shows("document.querySelector('.panel-scroll textarea')?.value.includes('They climb')")
+  await page.evaluate("(() => { const area = document.querySelector('.panel-scroll textarea'); area.value = area.value.replace('They climb', 'They climb high'); area.dispatchEvent(new Event('input', { bubbles: true })) })()")
+  await shows("document.querySelector('.editor-status').classList.contains('is-saved')")
+  await languageMenu('Update German from English')
+  assert.match(await page.evaluate(`${menuItem('Deutsch')}.textContent`), /behind: 1 slide changed here/)
+  await picture('behind')
+  await page.evaluate(`${menuItem('Update German from English')}.click()`)
+  await shows(`${german} && ${cards}.length === 1 && ${button('Accept', "document.querySelector('.ai-changes')")} && !${button('Stop')}`)
+  assert.match(asked[name].at(-1).question, /<new_lines>\n- They climb high\n<\/new_lines>/)
+  await picture('update')
+  await press('Accept', "document.querySelector('.ai-changes')")
+  await until('The change in German', async () => (await inFile('slides.de.md')).includes('Sie klettern hoch'))
+  await languageMenu('up to date')
+  await page.evaluate(`${menuItem('English')}.click()`)
+  await shows(`document.querySelector('.language-menu')?.textContent.includes('English') && ${slide}`)
+
   // Code on a slide runs, but reaches neither the key nor what asks for it.
   await page.send('Page.navigate', { url: new URL('./?view=deck#5', address).href })
   await page.waitFor("!!document.querySelector('[data-deck-active] .code-btn--run')")
@@ -254,7 +318,7 @@ async function inEdit(browser) {
     const page = await browser.open(address)
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false })
     const file = read(talk)
-    await check('edit', page, { address, source: async () => file('slides.md'),
+    await check('edit', page, { address, source: async () => file('slides.md'), inFile: async path => file(path) ?? '',
       files: async () => Object.fromEntries(['components/BedPlanner.jsx', 'extensions/heading-aside/extension.toml'].flatMap(path => file(path) === undefined ? [] : [[path, file(path)]])),
       secrets: async () => read(home)('ai-connections.json') ?? '' })
   } catch (error) { console.error(`mdeck edit said:\n${log}`); throw error } finally { editor.kill() }
@@ -280,6 +344,7 @@ async function inBrowser(browser) {
     const kept = "JSON.stringify(localStorage)"
     await check('browser', page, { address,
       source: () => page.evaluate("JSON.parse(localStorage.getItem('mdeck-browser-deck')).source"),
+      inFile: path => page.evaluate(`(async () => { const deck = JSON.parse(localStorage.getItem('mdeck-browser-deck')); if (deck.file === ${JSON.stringify(path)}) return deck.source; return (await (await caches.open('mdeck-browser-files:' + deck.id)).match(new URL(${JSON.stringify(path)}, document.baseURI)))?.text() ?? '' })()`),
       files: () => page.evaluate("(async () => { const found = {}; for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) { const path = decodeURIComponent(new URL(request.url).pathname).slice(1); if (/^(components|extensions)/.test(path)) found[path] = await (await (await caches.open(name)).match(request)).text() } return found })()"),
       secrets: () => page.evaluate(kept) })
   } finally { server.close() }

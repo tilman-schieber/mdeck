@@ -1,6 +1,6 @@
 // Hands the kept deck out, as `mdeck send`, `pdf` and `publish` do: one HTML
 // file for readers, made from `_mdeck/reader.html`, or the print page.
-import { deck, deckPath, embedded, expanded, installedLook, openCache, readAgain, registry, store, base } from './deck.js'
+import { deck, deckLanguages, deckPath, embedded, expanded, installedLook, openCache, readAgain, registry, store, base } from './deck.js'
 import { deckRoot } from './paths.js'
 import { existsSync, files } from './node/fs.js'
 import { resolve } from './node/path.js'
@@ -18,7 +18,7 @@ import { presenterLaunchers } from '../src/build/launcherTexts.js'
 import { MEASURE, slideProblems } from '../src/build/measureSlide.js'
 import { deckLabels } from '../src/build/slideLabels.js'
 import { inkFileFor } from '../src/core/ink.js'
-import { languageOfFile, languageFiles } from '../src/core/languages.js'
+import { languageOfFile } from '../src/core/languages.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 import { resultsFileFor } from '../src/core/results.js'
 import { validateDeck } from '../src/core/validateDeck.js'
@@ -92,8 +92,9 @@ export async function sharedDeck({ notes = false, activities = true, drawings = 
   const now = await readAgain()
   const parts = { notes, activities, slides }
   const shown = expanded(deckPath, now.source)
-  const language = languageOfFile(now.file)?.lang
-  const others = languages && language ? languageFiles(now.file, [...files.keys()].filter(file => file.startsWith(`${deckRoot}/`)).map(inDeck).filter(path => !path.includes('/'))).filter(({ file }) => file !== now.file) : []
+  const all = deckLanguages(now.file)
+  const language = all.find(({ file }) => file === now.file)?.lang
+  const others = languages ? all.filter(({ file }) => file !== now.file) : []
   const own = sharedSource(shown, parts)
   const texts = { [now.file]: own }
   for (const { file } of others) texts[file] = sharedSource(expanded(`${deckRoot}/${file}`, files.get(`${deckRoot}/${file}`)), parts)

@@ -1,10 +1,9 @@
 // The deck's formatted references. What formats them is large and is only
 // loaded for a deck that has some.
-import { deckPath, expanded } from './deck.js'
+import { deckLanguages, deckPath, expanded } from './deck.js'
 import { deckRoot } from './paths.js'
-import { existsSync, readdirSync, readFileSync } from './node/fs.js'
+import { existsSync, readFileSync } from './node/fs.js'
 import { parseSlides } from '../src/core/parseSlides.js'
-import { languageOfFile, languageFiles } from '../src/core/languages.js'
 import { basename, resolve } from './node/path.js'
 
 export let current = { default: null, languages: {}, sample: null }
@@ -33,8 +32,9 @@ export async function format(path, source) {
 export async function formatReferences(source) {
   const file = basename(deckPath)
   const own = await format(deckPath, source)
-  const language = languageOfFile(file)?.lang
-  const others = language ? languageFiles(file, readdirSync(deckRoot)).filter(other => other.file !== file) : []
+  const all = deckLanguages(file)
+  const language = all.find(other => other.file === file)?.lang
+  const others = all.filter(other => other.file !== file)
   const languages = {}
   for (const { lang, file: other } of others) languages[lang] = await format(`${deckRoot}/${other}`, readFileSync(`${deckRoot}/${other}`))
   if (others.length) languages[language] = own

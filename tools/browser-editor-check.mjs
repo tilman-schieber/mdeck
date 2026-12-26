@@ -393,9 +393,14 @@ try {
 
   // A second language, translated here, and back.
   await page.evaluate("window.__before = true")
-  await type('.files-language [name=own]', 'en')
-  await type('.files-language [name=other]', 'de')
-  await page.evaluate(`${button('Copy the slides to translate them')}.click()`)
+  const inLanguages = words => `[...document.querySelectorAll('.menu [role=menuitem]')].find(item => item.textContent.includes(${JSON.stringify(words)}))`
+  const languageMenu = async words => { await until(page, "!!document.querySelector('.language-menu')"); await page.evaluate("document.querySelector('.language-menu').click()"); await until(page, `!!${inLanguages(words)}`) }
+  await languageMenu('Add a language')
+  await page.evaluate(`${inLanguages('Add a language')}.click()`)
+  await until(page, "!!document.querySelector('.language-form select[name=lang]')")
+  await page.evaluate("(() => { const field = document.querySelector('.language-form select[name=lang]'); field.value = 'de'; field.dispatchEvent(new Event('change', { bubbles: true })) })()")
+  await until(page, `${button('Translate it myself')}?.disabled === false`)
+  await page.evaluate(`${button('Translate it myself')}.click()`)
   await until(page, "!window.__before && document.querySelector('.editor-topbar h1')?.title.includes('slides.de.md')")
   await until(page, `!!${slide}`)
   await asMarkdown(page)
@@ -404,12 +409,12 @@ try {
   await reload(deck)
   await shows('start', "slide.textContent.includes('Aus einem Zip')")
   await page.evaluate("window.__before = true")
-  await openMenu('Files', `!!${button('Edit English slides.en.md')}`)
+  await languageMenu('English')
   await picture(page, 'languages.png')
-  await page.evaluate(`${button('Edit English slides.en.md')}.click()`)
+  await page.evaluate(`${inLanguages('English')}.click()`)
   await until(page, `!window.__before && ${slide}?.textContent.includes('Opened from a zip')`)
   const both = Object.keys((await downloaded()).files)
-  for (const path of ['slides.de.md', 'slides.en.md', 'mdeck-packages.json', 'package.json', 'slides.en.drawings.json']) assert.ok(both.includes(`Übung/${path}`), path)
+  for (const path of ['slides.de.md', 'slides.md', 'slides.languages.json', 'mdeck-packages.json', 'package.json', 'slides.drawings.json']) assert.ok(both.includes(`Übung/${path}`), path)
 
   // A PowerPoint file becomes a deck; what stayed behind is said first.
   await page.evaluate("window.__before = true")

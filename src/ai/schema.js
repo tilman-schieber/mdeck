@@ -35,6 +35,16 @@ export const answerSchema = (kinds = CHANGE_KINDS) => object({
   changes: { type: 'array', items: kinds.length === 1 ? KINDS[kinds[0]] : { anyOf: kinds.map(name => KINDS[name]) } },
 })
 
+/** The schema of an answer with slides in another language (translate.js). */
+export const translationSchema = () => object({
+  message: text('One or two sentences to the person: what you left open or were unsure about; else empty.'),
+  changes: { type: 'array', items: object({
+    kind: kind('translation'), slide: whole('Number of the slide in the talk it is translated from'),
+    same: { type: 'boolean', description: 'True when the version there is says the same already; "source" is empty then' },
+    source: text('The whole slide in the other language, without the --- lines'), why,
+  }) },
+})
+
 /** What is wrong with a change as it came, or null. */
 export function changeProblem(change) {
   if (!change || typeof change !== 'object' || Array.isArray(change)) return 'A change is not an object'

@@ -13,7 +13,8 @@ import { isOwnWrite } from './ownWrites.js'
 import { fileURLToPath } from 'node:url'
 import { assertDrawings } from './drawings.js'
 import { resolveBibliography, sampleBibliography } from './bibliography.js'
-import { languageOfFile, languageFiles } from '../core/languages.js'
+import { languageOfFile, languageFiles, sharedName } from '../core/languages.js'
+import { langOfSource } from '../core/deckLanguage.js'
 import { expandDeck, withoutSettings } from './include.js'
 import { isLocalAssetRef, cleanAssetRef, themedSvg, themedSvgs, dataFiles } from './assetRefs.js'
 
@@ -127,10 +128,10 @@ export function generateExtensionsModule(registry) {
   return `${imports.join('\n')}\nexport const layouts = {\n${layouts.join(',\n')}\n}\nexport const themes = {\n${themes.join(',\n')}\n}\nexport const palettes = {\n${palettes.join(',\n')}\n}\nexport const dataviews = {\n${dataviews.join(',\n')}\n}\n`
 }
 
-// The same deck in its other languages (talk.en.md beside talk.de.md), for
+// The deck's languages (talk.en.md, or talk.md, beside talk.de.md), for
 // the presenter view's language switch: `[{ lang, file }]`, or none.
 export function deckLanguages(abs) {
-  try { return languageFiles(basename(abs), readdirSync(dirname(abs))).map(({ lang, file }) => ({ lang, file: resolve(dirname(abs), file) })) } catch { return [] }
+  try { return languageFiles(basename(abs), readdirSync(dirname(abs)), file => langOfSource(readFileSync(resolve(dirname(abs), file), 'utf-8'))).map(({ lang, file }) => ({ lang, file: resolve(dirname(abs), file) })) } catch { return [] }
 }
 
 // `editor` keeps the page alive while `mdeck edit` rewrites the deck: deck
@@ -160,6 +161,7 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
   // The language the file name gives, for a deck that sets no `lang`.
   const fileLanguage = given === null ? languageOfFile(basename(abs))?.lang ?? null : null
   const otherLanguages = () => languages && given === null ? deckLanguages(abs).filter(({ file }) => file !== abs) : []
+  const ownLanguage = () => fileLanguage ?? (languages ? deckLanguages(abs).find(({ file }) => file === abs)?.lang : null) ?? null
   let languageWatch = []
   // The settings of the deck and of its other languages: a file for readers
   // carries the look of each.
@@ -218,6 +220,9 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
         else if (resolve(file) === inkPath && !(() => { try { return isOwnWrite(inkPath, readFileSync(inkPath, 'utf-8')) } catch { return false } })()) reload(server, [RESOLVED_INK_ID], inkPath)
       }
       for (const event of ['add', 'unlink', 'addDir', 'unlinkDir']) server.watcher.on(event, refresh)
+      // Another language of the deck came or went.
+      const isLanguage = file => dirname(resolve(file)) === dirname(abs) && resolve(file) !== abs && languageOfFile(basename(file))?.name === sharedName(basename(abs))
+      if (languages && !editor) for (const event of ['add', 'unlink']) server.watcher.on(event, file => { if (isLanguage(file) && (event === 'unlink' || !languageWatch.includes(resolve(file)))) reload(server, SOURCE_IDS) })
     },
     resolveId(id) {
       if (id === 'mdeck/template-api') throw new Error('mdeck/template-api is now mdeck/layout; change the import')
@@ -266,10 +271,11 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
           if (failing.length && !serving) throw new Error(formatDiagnostics(failing, file))
           if (found.length) this.warn(formatDiagnostics(found, file))
         }
-        const translations = others.length && fileLanguage
-          ? { [fileLanguage]: source, ...Object.fromEntries(otherSources.map(({ lang, file, source: text }) => [lang, maybeInlineAssets(sourceFor(text), file, { inlineImages, inlineMedia })])) }
+        const language = ownLanguage()
+        const translations = others.length && language
+          ? { [language]: source, ...Object.fromEntries(otherSources.map(({ lang, file, source: text }) => [lang, maybeInlineAssets(sourceFor(text), file, { inlineImages, inlineMedia })])) }
           : {}
-        return slidesModuleCode(source, fileLanguage, translations)
+        return slidesModuleCode(source, language, translations)
       }
       // The deck's saved ink (<deck>.drawings.json), scaled to its design size.
       // Builds bundle it, so the reader view and PDFs show it too.
@@ -328,8 +334,9 @@ export function slidesPlugin(slidesPath, { languages = false, inlineImages = fal
           bibFiles = [...new Set(allBibs.flatMap(bib => [...bib.files, bib.style]).filter(Boolean))]
           for (const file of bibFiles) if (existsSync(file)) this.addWatchFile(file)
           if (bibliography?.diagnostics.length) this.warn(bibliography.diagnostics.map(d => d.message).join('\n'))
-          const byLanguage = others.length && fileLanguage
-            ? Object.fromEntries([[fileLanguage, data(bibliography)], ...otherBibs.map(([lang, bib]) => [lang, data(bib)])])
+          const language = ownLanguage()
+          const byLanguage = others.length && language
+            ? Object.fromEntries([[language, data(bibliography)], ...otherBibs.map(([lang, bib]) => [lang, data(bib)])])
             : {}
           return `export default ${JSON.stringify(data(bibliography))}\nexport const sample = ${JSON.stringify(data(sample))}\nexport const languages = ${JSON.stringify(byLanguage)}`
         })

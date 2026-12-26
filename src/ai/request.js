@@ -2,7 +2,7 @@
 // `send(request, { onText, signal })` reaches the service: through the server
 // of `mdeck edit`, or from the page itself (browser/ai.js).
 import { answerReader, answerSchema } from './schema.js'
-import { askAgain, askForOther, instructions, kindsFor, question, wholeTalk } from './instructions.js'
+import { askAgain, askForOther, inOtherLanguage, instructions, kindsFor, question, wholeTalk } from './instructions.js'
 import { FORMS } from './connections.js'
 
 export const forms = model => model.schema === false ? FORMS.slice(1) : FORMS
@@ -26,7 +26,7 @@ export async function tryModel(send, { connection, model, signal }) {
   return null
 }
 
-const partsOf = (deck, parts) => Object.keys(parts).filter(name => new RegExp(`<${name.toLowerCase()}[\\s/>]`, 'i').test(deck.source))
+export const partsOf = (deck, parts) => Object.keys(parts).filter(name => new RegExp(`<${name.toLowerCase()}[\\s/>]`, 'i').test(deck.source))
 const talkOf = (review, deck, notes, parts) => {
   const used = partsOf(deck, parts)
   return wholeTalk({ slides: deck.slides.map((_, index) => review.textFor(deck, index, { notes })), parts: Object.fromEntries(used.map(name => [name, parts[name]])), others: Object.keys(parts).filter(name => !used.includes(name)) })
@@ -96,13 +96,14 @@ export async function requestOther(send, { review, deck, manifests, connection, 
   const reader = answerReader({ onChange: change => got.push(change) })
   // Slides may have moved since: the change is told with the number its slide has now.
   const proposed = here && item.given.slide ? { ...item.given, slide: here } : item.given
-  const content = [talkOf(review, deck, from.notes, parts), question({ scope: here ? [here] : [] }), askForOther(proposed, wish)]
+  const content = [talkOf(review, deck, from.notes, parts), question({ scope: here ? [here] : [] }), ...(item.translation ? [inOtherLanguage(item.translation)] : []), askForOther(proposed, wish)]
   const result = await send({ connection: connection.id, model, form, system, messages: [{ role: 'user', content }], schema: answerSchema(), effort: 'medium' }, { onText: piece => reader.add(piece), signal })
   const { message } = reader.end()
   const other = got.find(({ kind }) => kind === item.kind || (item.kind === 'text' && kind === 'slide'))
   if (!other) return { message: message || 'There is no other version.', item: null, stop: result.stop }
   const place = item.key === null ? { after: item.given.after, slide: 0 } : { slide: item.given.slide }
   const next = review.add(from, { ...other, ...(other.kind === item.kind ? place : {}) }, { instead: item })
+  if (item.translation) next.translation = item.translation
   if (!next.problems.length) next.misfits = await fits(next)
   if (item.kind === 'interactive' && !next.problems.length) next.newKey = item.newKey ?? next.newKey
   onItem(next)

@@ -78,6 +78,23 @@ An interactive part is a small program. Until you accept it, it runs closed off 
 
 If you already work with an assistant such as Claude Code, you need none of this: it [edits the same file](claude-skill.html).
 
+## Keep a talk in several languages
+
+The **Language** button beside the talk's name lists the languages the talk is in. Choose one to open it on the same slide. Below each language you see how it stands beside the open one: *up to date*, *behind: 2 slides changed here*, or *ahead* when something is newer there.
+
+**Add a language…** starts a new version as a copy of your slides:
+
+- **Translate with AI** opens the copy and translates it slide by slide, with your notes, the title and the words in charts and polls. Each slide is shown first; accept or reject it, or use **Accept all**. You can say beforehand what to pay attention to, such as how to address the audience; mdeck remembers it for that language.
+- **Translate it myself** gives you the copy to write over.
+
+When you change a slide in one language, the menu offers to **update** the others from it. The AI then gets the slides that changed, and keeps your wording wherever it still says the same. Slides that were added, taken out or moved follow as well. It works in every direction: no language is the main one.
+
+Two versions you wrote yourself start as *not compared yet*. **Compare** has the AI find the slides that say something different; **They match already** settles it without one.
+
+Pictures with words in them and [included slide files](writing.html) are not translated. While you present, [**L** switches the language](notes-and-presenting.html#one-talk-in-several-languages) in every window.
+
+Each language is a file beside the others, `talk.de.md` beside `talk.md`. Which slides belong together, and which are up to date, is kept in `talk.languages.json`; keep that file with them.
+
 ## Write on the slide
 
 Click a text and type. **Enter** starts the next point or paragraph, **Tab** puts a point below the one above it, and **Backspace** at the start of a text joins it to the one before. What you type shows as you typed it; if you know Markdown, `**bold**`, or `- ` at the start of a line, still works.

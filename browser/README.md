@@ -20,7 +20,7 @@ dialog that asks how to start.
 | --- | --- | --- |
 | Menu: **New, open, your talks** | A new deck, also from an outline; a `.mdeck` file (or a zip), a PowerPoint file, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
 | Menu: **Download** | The deck as one `.mdeck` file (a zip inside), with the theme it uses if that was installed here | `mdeck pack` |
-| Menu: **Files and languages** | What lies beside the slides: data as a table, references, videos, code; the deck in another language; npm packages for its code | the deck's folder, `npm install` |
+| Menu: **Files** | What lies beside the slides: data as a table, references, videos, code; npm packages for its code | the deck's folder, `npm install` |
 | **Share** | One file for readers with a PDF inside, a PDF, pictures of the slides, a folder to host, or a link on an MDeck server | `mdeck send`, `pdf`, `snapshot`, `build`, `publish` |
 | Beside **Present**: **Check, answers and drawings** | Check, also of what does not fit on a slide; answers from the talk as CSV or JSON | `mdeck check`, `check --render`, `results` |
 | Beside **Present**: **Phones and polls** | The MDeck server and its server code | `MDECK_SERVER`, `MDECK_SERVER_KEY` |
@@ -134,7 +134,7 @@ an AI proposes is code of the deck like any other once it is accepted.
 
 ### Packages from npm
 
-Code that imports a package asks for it under **Files and languages**. `npm.js` then fetches
+Code that imports a package asks for it under **Files**. `npm.js` then fetches
 it from registry.npmjs.org, checks it against the checksum npm gives, and
 keeps the files the code uses in `mdeck-packages.json`, beside the slides. A
 downloaded or sent deck brings them along. `package.json` gets the version, so
@@ -156,4 +156,4 @@ site is left out if that site does not let pages read it.
 - Building a theme repository (`mdeck themes build`): that is for the people
   who publish themes, and runs in their repository.
 - Layouts and dataviews have no form to make them with. They are code, which
-  **Files and languages** can write and change.
+  **Files** can write and change.

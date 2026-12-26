@@ -344,6 +344,14 @@ input[type="range"] { width: 100%; accent-color: #60a5fa; }
 .ai-services, .ai-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .ai-request textarea { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .ai-request > .segmented { justify-self: start; }
+.translation-box h3 { margin: 0; font-size: 14px; color: #f0f0f0; }
+.translation-work { margin: 0; color: #d0d0d0; font-size: 13px; line-height: 1.45; }
+.language-count { min-width: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #333; color: #ddd; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
+.field-label { display: grid; gap: 5px; color: #b8b8b8; font-size: 12.5px; }
+.language-form { display: grid; gap: 14px; }
+.language-form h2, .language-form p { margin: 0; }
+.language-form textarea { min-height: 0; }
+.modal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .ai-request .insert-check { display: flex; align-items: center; gap: 8px; color: #d0d0d0; font-size: 12.5px; }
 .ai-model { gap: 6px; }
 .ai-panel .row, .ai-connection .row, .ai-change .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

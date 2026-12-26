@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Languages** in the editor, beside the talk's name, shows every language the talk is in and how each stands: up to date, or which slides changed since. It opens another language on the same slide, and adds a new one. An AI can translate the talk, or bring one language up to date with changes made in another; every slide is shown first and accepted or rejected, as in **Ask AI**. In the editor on the web this replaces the languages under **Files and languages**, now **Files**.
+- A talk can keep its file name when it gets a second language: `talk.md` beside `talk.de.md` counts as the language its `lang` names (English without one). `mdeck run`, `publish` and `pack` find both, so a folder that has such files already now shows the language switch.
 - The first slide in the editor on the web shows sooner on the very first visit: the files for offline use are fetched only after it.
 - The editor on the web changes to a new version when you reload it, unless another window of it is open. Before, every window had to be closed first.
 - The editor on the web asks what you would like to present when you open it for the first time: start a new talk, open an mdeck file, import a PowerPoint file or a folder, or take one of the examples, each with a picture. The same dialog is in the menu, under **New, open, your talks…**. The folder now says what it is for: talks made with the command line.

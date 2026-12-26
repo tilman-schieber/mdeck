@@ -120,3 +120,26 @@ export function question({ task = 'free', text = '', scope = [], at = null, sele
 /** A second question for changes that did not work, or that the person wants different. */
 export const askAgain = problems => `These changes could not be used:\n${problems.map(({ change, problem }) => `${JSON.stringify(change)}\nProblem: ${problem}`).join('\n\n')}\n\nGive a corrected version of each, in the same order and only these, in the same JSON form. The slide numbers stay those of the talk as you got it.`
 export const askForOther = (change, wish) => `You proposed this change:\n${JSON.stringify(change)}\n\nThe person wants it different:\n<request>\n${wish.trim()}\n</request>\n\nGive the new version of this one change, in the same JSON form.`
+
+// ─── Other languages ──────────────────────────────────────────────────────
+
+/** What a translation has to keep to; `from` and `to` are the names of the languages. */
+export const translating = ({ from, to, wish = '' }) => `The person keeps this talk in several languages, and presents it in one or the other: slide by slide they have to say the same. You have the talk in ${from}. Give the slides that are listed at the end in ${to}.
+
+Answer with {"message": "…", "changes": […]}, with one change of the kind "translation" for every slide listed, in their order, and no others:
+{"kind":"translation","slide":4,"same":false,"source":"…","why":"…"}
+"slide" is the number of the slide in ${from}. "source" is the whole slide in ${to}.
+
+- Write as someone would who gives this talk in ${to}: natural sentences and the terms of the field, not word for word. Use the same term for the same thing throughout, and the terms of the slides that are translated already.
+- Translate everything people read or hear: headings, text, the notes, what describes a picture, the questions and options of polls, titles and labels of charts, headers and names in the data, title settings in :::meta, and comments in code. Leave names, sources, quotations of a work's title, formulas and code as they are.
+- Keep everything else to the letter: the blocks and their order, the layout, ids, times, room names, slot names, names of tags and attributes, paths and addresses, citation keys such as [@smith2020], numbers and units. The options of a question stay in their order, and what says which one is right still means the same one.
+- It has to fit where it stood. Where ${to} needs more room, say it in fewer words.
+- Where there is a version in ${to} already, keep its wording wherever it still says the same, and change only what the slide in ${from} says differently now. If nothing differs, answer with "same": true and an empty "source".
+- "why" says in a few words what changed, in English; leave it empty for a first translation.${wish.trim() ? `\n\nThe person wants, for ${to}:\n<request>\n${wish.trim()}\n</request>` : ''}`
+
+/** The slides asked for: [{ slide, now, lines }], `now` the version there is, `lines` what is new in the original. */
+export const slidesToTranslate = (list, { from, to }) => list.map(({ slide, now = null, lines = [], details = null }) => details !== null
+  ? `<texts number="0">\n${details}\n</texts>\nThese are the talk's own texts, not a slide: answer with "slide": 0 and the same lines in "source", each with its name before the colon as it is and its text in ${to}.${now !== null ? `\n<now_in_${to.replace(/\W+/g, '_')}>\n${now}\n</now_in_${to.replace(/\W+/g, '_')}>` : ''}`
+  : now === null ? `Slide ${slide}: not in ${to} yet.` : `Slide ${slide} is in ${to} already:\n<slide number="${slide}">\n${now.trimEnd()}\n</slide>${lines.length ? `\nNew in ${from} since then:\n<new_lines>\n${lines.join('\n')}\n</new_lines>` : ''}`).join('\n\n')
+
+export const inOtherLanguage = ({ original, name }) => `The slide of the change is the translation of this one, in ${name}, and has to go on saying the same:\n<slide>\n${original.trimEnd()}\n</slide>`

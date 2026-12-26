@@ -24,6 +24,8 @@ import { presentHere } from '../present.js'
 import { Resizer } from './Resizer.jsx'
 import { usePanel } from '../usePanel.js'
 import { useAssistant } from '../useAssistant.js'
+import { useLanguages } from '../useLanguages.js'
+import { AddLanguage, LanguageMenu, LeaveDialog } from './Languages.jsx'
 import { ProposalStage } from './ProposalStage.jsx'
 import { nameOf } from './ChangeCard.jsx'
 import { roomsIn } from '../../live/roomTag.js'
@@ -33,6 +35,15 @@ const GUIDES = 'https://mdeck.tilmans.ch/docs/'
 // Slides that were copied, also for another talk in another tab.
 const COPIED = 'mdeck-copied-slides'
 const copied = () => { try { return localStorage.getItem(COPIED) } catch { return null } }
+
+// What the editor of another language was asked to go on with, in the address
+// (useLanguages.js): the slide, and the language to bring this one up to date with.
+function readArrival() {
+  const url = new URL(location.href), query = Object.fromEntries(['slide', 'from', 'ai'].map(name => [name, url.searchParams.get(name)]))
+  for (const name of Object.keys(query)) url.searchParams.delete(name)
+  if (url.href !== location.href) history.replaceState(null, '', url)
+  return query
+}
 
 export function App() {
   // Layouts the layout page has just saved: the preview shows them already.
@@ -155,9 +166,25 @@ export function App() {
   const overrides = useMemo(() => ({ layouts: Object.fromEntries(Object.entries(ownLayouts).filter(([, manifest]) => manifest.areas)) }), [ownLayouts])
   // The AI: the task someone came for from elsewhere, and what it proposed.
   const [wanted, setWanted] = useState(null)
-  const askAi = task => { setWanted({ task }); panel.show('ai') }
+  const askAi = task => { setTranslating(null); setWanted({ task }); panel.show('ai') }
   const reviewing = panel.open && panel.view === 'ai'
   const ai = useAssistant({ state, stateRef, edit, select, overrides, active: reviewing, addLayouts: (registry, ids) => { shownLayouts.current = ids; dispatch({ type: 'setRegistry', registry }) } })
+  const languages = useLanguages({ state, stateRef, edit, flush })
+  const [arrival] = useState(readArrival)
+  // { from, start }: the language this one is being brought up to date with.
+  const [translating, setTranslating] = useState(() => arrival.from ? { from: arrival.from, start: arrival.ai === '1' } : null)
+  const [adding, setAdding] = useState(false)
+  // Another language to open once the person has agreed to drop what is undecided.
+  const [leaving, setLeaving] = useState(null)
+  const [languageError, setLanguageError] = useState(null)
+  const leaveFor = work => { const go = () => Promise.resolve(work()).catch(error => setLanguageError(error.message)); if (ai.open.length || ai.run) setLeaving({ go }); else go() }
+  const updateFrom = lang => { setTranslating({ from: lang, start: false }); panel.show('ai') }
+  useEffect(() => {
+    if (!state.loaded) return
+    if (Number(arrival.slide) > 0) select(Number(arrival.slide) - 1)
+    if (arrival.ai === '1') panel.show('ai')
+  }, [state.loaded])
+  const translation = { wanted: translating && languages.others.some(({ lang }) => lang === translating.from) ? translating : null, languages, onStarted: () => setTranslating(now => now && { ...now, start: false }), onClose: () => setTranslating(null) }
   useEffect(() => installShortcuts(actions), [])
   useEffect(() => panel.leave(), [state.selectedIndex])
   useEffect(() => {
@@ -183,7 +210,7 @@ export function App() {
   const menu = [
     web && { icon: 'folder-open', label: 'New, open, your talks…', run: open('decks') },
     web && { icon: 'download', label: 'Download', hint: 'one .mdeck file with everything in it', run: open('download') },
-    web && { icon: 'folder', label: 'Files and languages…', run: open('files') },
+    web && { icon: 'folder', label: 'Files…', run: open('files') },
     home && { icon: 'home', label: 'Launch page', href: home, target: '_self' },
     '-',
     { icon: 'settings', label: 'About this talk…', hint: 'title, author, logo, references', run: () => panel.show('talk') },
@@ -206,12 +233,15 @@ export function App() {
 
   if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} onAsk={() => { setStudio(null); askAi('layout') }} />
   return <div class="editor">
-    <TopBar state={state} view={panel.view} panelOpen={panel.open} menu={menu} presentMenu={presentMenu} present={() => present(slide)}
+    <TopBar state={state} view={panel.view} panelOpen={panel.open} menu={menu} presentMenu={presentMenu}
+      languages={languages.ready && <LanguageMenu languages={languages} go={(lang, query) => leaveFor(() => languages.open(lang, query))} update={updateFrom} onAdd={() => leaveFor(() => setAdding(true))} />}
+      present={() => present(slide)}
       onUndo={actions.undo} onRedo={actions.redo} onRetry={retry} onInsert={insert} onShare={web ? open('share') : null}
       onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }}
-      onDesign={() => panel.toggle('design')} onAi={() => panel.toggle('ai')} aiOpen={ai.open.length} onPanel={panel.flip} />
+      onDesign={() => panel.toggle('design')} onAi={() => { if (panel.view !== 'ai' && !ai.run && !ai.open.length) setTranslating(null); panel.toggle('ai') }} aiOpen={ai.open.length} onPanel={panel.flip} />
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
     {state.notice && <div class="banner" role="alert"><span>{state.notice}</span></div>}
+    {(languageError ?? languages.error) && <div class="banner" role="alert"><span>The languages of the talk: {languageError ?? languages.error}</span><span class="spacer" /><button class="btn is-small" onClick={() => { setLanguageError(null); languages.refresh() }}>Close</button></div>}
     {pictureError && <div class="banner" role="alert"><span>The picture was not added: {pictureError}</span><span class="spacer" /><button class="btn is-small" onClick={() => setPictureError(null)}>Close</button></div>}
     <div class={`editor-main${panel.open ? '' : ' is-closed'}${panel.narrow ? ' is-narrow' : ''}${reviewing && ai.items.length ? ' is-reviewing' : ''}`} style={{ '--panel-width': `${panel.width}px` }}>
       <SlideList deck={deck} manifests={state.manifests} diagnostics={state.diagnostics} selectedIndex={selectedIndex} range={state.range} page={drawing.page} drawn={drawing.count} act={act} proposed={ai.open.length ? { ...ai.marks, shown: ai.shown, show: item => { panel.show('ai'); ai.show(item) } } : null} />
@@ -228,11 +258,13 @@ export function App() {
       {panel.open && <aside class="editor-panel" aria-label="Settings">
         <Resizer onResize={panel.resize} min={260} />
         <SidePanel state={state} view={panel.view} picked={shown} edit={edit} slideEdit={slideEdit} addPictures={addPictures} writePicked={writePicked} pickFile={pickFile} takenRooms={takenRooms}
-          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} onAskAi={askAi} />
+          onView={panel.show} onClose={panel.close} onEditLayout={id => setStudio({ open: id })} onDesignPage={openDesign} overrides={overrides} ai={ai} wanted={wanted} translation={translation} onAskAi={askAi} />
       </aside>}
     </div>
     {DeckMenu && <DeckMenu flush={flush} commands={more} />}
     {design && <iframe class="design-layer" title="Themes and palettes" src={design} />}
+    {adding && <AddLanguage languages={languages} onClose={() => setAdding(false)} />}
+    {leaving && <LeaveDialog count={ai.open.length} onClose={() => setLeaving(null)} onGo={() => { setLeaving(null); ai.stop(); leaving.go() }} />}
     {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
     {picker && <LayoutPicker deck={deck} layouts={state.manifests.layouts} overrides={overrides} onNewLayout={() => { setPicker(false); setStudio({ open: null }) }} onAsk={() => { setPicker(false); askAi('new') }} onPick={actions.pick} onOutline={() => { setPicker(false); setOutline(true) }} onInclude={() => { setPicker(false); setInclude(true) }} onClose={() => setPicker(false)} />}
     {include && <IncludeDialog onInsert={text => { actions.insertSlides(text); setInclude(false) }} onClose={() => setInclude(false)} />}

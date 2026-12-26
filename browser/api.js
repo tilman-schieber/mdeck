@@ -1,7 +1,9 @@
 // Stands in for src/editor/api.js where there is no `mdeck edit` server: the
 // same calls, answered from this browser's own storage.
 import { version } from 'virtual:browser-deck'
-import { store, deck, base, openCache, addFile, loadFiles, registry, onDeckChange, onFilesChange, keepChanges } from './deck.js'
+import { store, deck, base, openCache, addFile, loadFiles, putFiles, readAgain, registry, onDeckChange, onFilesChange, keepChanges } from './deck.js'
+import { writeFile } from './deckWrites.js'
+import { leave } from './leave.js'
 import { files } from './node/fs.js'
 import { dirname } from './node/path.js'
 import { builtinExtensionsRoot, deckRoot } from './paths.js'
@@ -9,6 +11,8 @@ import { keepPicture, fileUrl } from './store.js'
 import { takeNewVersion, underWorker } from './worker.js'
 import { serializeRegistry } from '../src/extensions/discover.js'
 import { installForAll, offeredPackages, removeHere, target } from '../src/extensions/installed.js'
+import { languageOfFile, sharedName } from '../src/core/languages.js'
+import { recordFileFor } from '../src/core/translations.js'
 import { createExtensionStore } from '../src/extensions/store.js'
 export { DeckMenu } from './DeckMenu.jsx'
 
@@ -68,6 +72,34 @@ export const deleteExtension = (kind, id) => kept(() => extensions.remove(kind, 
 export const loadCatalogue = async () => { await withStyles(); return offeredPackages() }
 export const installPackage = (kind, id) => kept(async () => ({ steps: await installForAll(kind, id, { mdeckVersion: version }) }))
 export const removePackage = (kind, id) => kept(() => ({ removed: removeHere(kind, id, target(null, false)) }))
+
+// The deck in its languages: the open one is the kept deck, the others wait
+// among its files, under the names they have in a folder.
+const bytes = text => new TextEncoder().encode(text)
+export async function loadLanguages() {
+  const { file, source } = await readAgain()
+  const beside = [...files].filter(([path, text]) => dirname(path) === deckRoot && typeof text === 'string').map(([path, text]) => [path.slice(deckRoot.length + 1), text])
+  const others = beside.filter(([name]) => name !== file && sharedName(name) === sharedName(file) && (languageOfFile(name) || name === `${sharedName(file)}.md`))
+  return { file, files: { ...Object.fromEntries(others), [file]: source }, record: files.get(`${deckRoot}/${recordFileFor(file)}`) ?? null }
+}
+export async function addLanguageFile(file, source) {
+  if (files.has(`${deckRoot}/${file}`)) throw new Error(`There is a ${file} already`)
+  await putFiles({ [file]: bytes(source) })
+}
+// Without telling the other pages: no slide shows it.
+export const saveLanguageRecord = record => writeFile(`${deckRoot}/${recordFileFor(store.read().file)}`, record)
+export async function openLanguageFile(file, query = {}) {
+  const now = await readAgain()
+  const source = files.get(`${deckRoot}/${file}`)
+  if (typeof source !== 'string') throw new Error(`There is no ${file}`)
+  // This language's slides wait among the files.
+  await leave({ [now.file]: bytes(now.source) })
+  store.turnTo({ file, source })
+  const url = new URL(location.href)
+  for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value)
+  url.hash = ''
+  if (url.href === location.href) location.reload(); else location.assign(url)
+}
 
 // Another tab saved the deck, or opened another one in its place; a page
 // changed a theme or palette.

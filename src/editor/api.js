@@ -3,6 +3,8 @@
 // What the page around this API offers. The browser-only editor
 // (browser/api.js) also opens, downloads and shares decks: its DeckMenu has
 // the dialogs, and puts what opens them into `commands`.
+import { launchPageUrl } from './designLink.js'
+
 export const DeckMenu = null
 
 export class ConflictError extends Error {
@@ -87,4 +89,27 @@ export async function removePackage(kind, id) {
   const response = await fetch('/__mdeck/themes/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, id }) })
   if (!response.ok) throw await failure(response)
   return response.json()
+}
+
+// The deck in its languages: { file, files: { name: text }, record }, the open
+// one among them as it is saved.
+async function post(path, body, method = 'POST') {
+  const response = await fetch(`/__mdeck/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+export async function loadLanguages() {
+  const response = await fetch('/__mdeck/languages', { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+export const addLanguageFile = (file, source) => post('languages', { file, source })
+export const saveLanguageRecord = record => post('languages', { record }, 'PUT')
+/** Goes on in the file of another language; `query` goes along in the address. */
+export async function openLanguageFile(file, query = {}) {
+  const url = new URL((await post('languages/open', { file })).url)
+  // Its server is another one, which does not know the way back.
+  const home = launchPageUrl()
+  for (const [name, value] of Object.entries({ ...query, ...(home ? { home } : {}) })) url.searchParams.set(name, value)
+  location.assign(url)
 }

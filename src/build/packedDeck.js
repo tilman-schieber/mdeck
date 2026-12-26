@@ -263,7 +263,7 @@ export function openToWork(given, { say = () => {}, every = 1000 } = {}) {
     clearTimeout(timer)
     const done = save({ last: true })
     closed = true
-    opened.delete(path)
+    for (const [at, deck] of opened) if (deck === packed) opened.delete(at)
     process.off('exit', close)
     if (!done) {
       say(`Your changes are in ${dir}, a folder that mdeck opens like any other. Opening ${basename(original)} again also brings them back.`)
@@ -277,12 +277,15 @@ export function openToWork(given, { say = () => {}, every = 1000 } = {}) {
   remember()
   process.once('exit', close)
   timer = setTimeout(look, every).unref()
-  opened.set(path, {
+  const packed = {
     name: nameOf(original), dir, save, close,
+    // Another language of the deck, in the same file.
+    alsoAt(other) { opened.set(resolve(other), packed) },
     get file() { return file },
     get notice() { return notice },
     onNotice(callback) { listeners.add(callback); return () => listeners.delete(callback) },
-  })
+  }
+  opened.set(path, packed)
   return { path, code, outside: deck.outside }
 }
 

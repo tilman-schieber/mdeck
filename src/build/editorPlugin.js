@@ -1,5 +1,6 @@
 // Local editing API for `mdeck edit`. The server is a guarded file writer:
-// it only ever writes the one deck path, rejects stale writes with the
+// of the slides it only ever writes the one deck path (a new language of the
+// deck gets a file of its own, never an existing one), rejects stale writes with the
 // current content, and tells the editor when the file changed on disk.
 // Before its first write it copies the file into .mdeck-backups/ beside it.
 import { createHash, randomBytes } from 'node:crypto'
@@ -13,6 +14,8 @@ import { savePicture } from './pictures.js'
 import { createRequire } from 'node:module'
 import { ManifestError } from '../extensions/manifest.js'
 import { createExtensionStore } from '../extensions/store.js'
+import { isLanguageCode, languageOfFile, sharedName } from '../core/languages.js'
+import { readRecord, recordFileFor, writeRecord } from '../core/translations.js'
 import { aiMiddleware } from './aiPlugin.js'
 export { createExtensionStore }
 
@@ -74,6 +77,30 @@ export function createDeckFile(abs, { backup = true } = {}) {
   }
 }
 
+// The deck in its languages: the files beside it that share its name, and the
+// record of what belongs together (core/translations.js).
+export function createLanguageFiles(abs) {
+  const dir = dirname(abs), own = basename(abs)
+  const refuse = (message, status = 400) => { throw Object.assign(new Error(message), { status }) }
+  const isOne = name => typeof name === 'string' && name === basename(name) && !/[\\/]/.test(name) && sharedName(name) === sharedName(own) && (name === own || name === `${sharedName(own)}.md` || !!languageOfFile(name))
+  const record = resolve(dir, recordFileFor(own))
+  return {
+    read: () => ({ file: own, files: Object.fromEntries(readdirSync(dir).filter(name => /\.md$/i.test(name) && isOne(name)).sort().map(name => [name, readFileSync(resolve(dir, name), 'utf8')])), record: existsSync(record) ? readFileSync(record, 'utf8') : null }),
+    add(name, source) {
+      if (!isOne(name) || !isLanguageCode(languageOfFile(name)?.lang)) refuse(`${name} is not another language of this deck`)
+      if (typeof source !== 'string') refuse('Expected { file: string, source: string }')
+      try { writeFileSync(resolve(dir, name), source, { encoding: 'utf8', flag: 'wx' }) } catch (error) { if (error.code === 'EEXIST') refuse(`There is a ${name} already`, 409); throw error }
+    },
+    keep(text) {
+      if (typeof text !== 'string') refuse('Expected { record: string }')
+      const temp = `${record}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
+      // Only what it can hold is written.
+      try { writeFileSync(temp, writeRecord(readRecord(text)), 'utf8'); renameSync(temp, record) } catch (error) { rmSync(temp, { force: true }); throw error }
+    },
+    path(name) { return isOne(name) && existsSync(resolve(dir, name)) ? resolve(dir, name) : refuse(`There is no ${name}`, 404) },
+  }
+}
+
 function hostname(host = '') {
   const match = host.match(/^(\[[^\]]*\]|[^:]+)(?::\d+)?$/)
   return match ? match[1].toLowerCase() : ''
@@ -129,7 +156,7 @@ export async function readJson(request) {
   try { return JSON.parse(body.toString('utf8')) } catch { throw Object.assign(new Error('Request body is not valid JSON'), { status: 400 }) }
 }
 
-export function editorMiddleware(deckFile, { registryFor, extensions = createExtensionStore(dirname(deckFile.path), { registryFor }), pictureAdded = async () => {} }) {
+export function editorMiddleware(deckFile, { registryFor, extensions = createExtensionStore(dirname(deckFile.path), { registryFor }), pictureAdded = async () => {}, languages = createLanguageFiles(deckFile.path), openOther = null }) {
   return async (request, response, next) => {
     const pathname = new URL(request.url, 'http://localhost').pathname
     if (!isAllowedRequest(request)) return send(response, 403, { error: 'Requests are only accepted from this editor on this computer' })
@@ -180,6 +207,16 @@ export function editorMiddleware(deckFile, { registryFor, extensions = createExt
         if (result.missing) return send(response, 404, { error: 'The slide file is no longer where it was' })
         return send(response, 409, { error: 'conflict', source: result.source, hash: result.hash })
       }
+      if (pathname === '/languages') {
+        if (deckFile.designOnly) return send(response, 403, { error: 'There is no deck here' })
+        if (request.method === 'GET') return send(response, 200, languages.read())
+        if (!['POST', 'PUT'].includes(request.method)) { response.setHeader('Allow', 'GET, POST, PUT'); return send(response, 405, { error: 'Method not allowed' }) }
+        const body = await readJson(request)
+        if (request.method === 'POST') languages.add(body?.file, body?.source); else languages.keep(body?.record)
+        return send(response, 200, {})
+      }
+      // The editor of another language: a server of its own beside this one.
+      if (pathname === '/languages/open' && request.method === 'POST' && openOther) return send(response, 200, { url: await openOther(languages.path((await readJson(request))?.file)) })
       // A picture or film for a slide, as the request's body: kept in img/ or video/ beside the deck.
       if (pathname === '/picture' && request.method === 'POST') {
         if (deckFile.designOnly) return send(response, 403, { error: 'There is no deck to add a picture to' })
@@ -218,14 +255,14 @@ export function createSampleDeck(abs, source) {
 
 // `source` is given for `mdeck design` without a deck: the editing API then
 // serves it read-only and only extensions are written.
-export function editorPlugin(slidesPath, { source = null } = {}) {
+export function editorPlugin(slidesPath, { source = null, openOther = null } = {}) {
   const abs = resolve(slidesPath)
   const deckFile = source === null ? createDeckFile(abs) : createSampleDeck(abs, source)
   return {
     name: 'vite-plugin-mdeck-editor',
     configureServer(server) {
       server.middlewares.use('/__mdeck/ai', aiMiddleware(abs, { designOnly: source !== null, partAdded: file => watched(server.watcher, file) }))
-      server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs), pictureAdded: file => watched(server.watcher, file) }))
+      server.middlewares.use('/__mdeck', editorMiddleware(deckFile, { registryFor: () => loadRegistry(abs), pictureAdded: file => watched(server.watcher, file), openOther }))
       if (source !== null) return
       server.watcher.add(abs)
       // A .mdeck file that cannot take the changes, or a copy that takes them instead.

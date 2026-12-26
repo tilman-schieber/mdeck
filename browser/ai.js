@@ -29,7 +29,7 @@ export async function savePart(name, code, { replaces = false } = {}) {
   if (there && (!replaces || there !== name)) throw new Error(`The talk already has a part named ${there}`)
   // The person has just agreed to this code. What came with the deck is another question.
   if (!store.read().trusted) {
-    if ([...files.keys()].some(file => file.startsWith(`${deckRoot}/`) && file.endsWith('.jsx'))) throw new Error('This talk came with code that you did not allow to run. Allow it under “Files and languages” in the menu, then accept this part.')
+    if ([...files.keys()].some(file => file.startsWith(`${deckRoot}/`) && file.endsWith('.jsx'))) throw new Error('This talk came with code that you did not allow to run. Allow it under “Files…” in the menu, then accept this part.')
     store.trust()
   }
   await putFiles({ [`components/${name}.jsx`]: new TextEncoder().encode(code) })

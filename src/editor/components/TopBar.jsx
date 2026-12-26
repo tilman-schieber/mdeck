@@ -24,12 +24,13 @@ export const insertItems = insert => items([...MORE, { title: 'Ask the audience'
 
 // The whole width of the window: the talk on the left, what can be put on the
 // slide in the middle, and what is done with the finished talk on the right.
-export function TopBar({ state, onInsert, onPictures, onUndo, onRedo, onRetry, menu, present, presentMenu, onShare, view, panelOpen, onDesign, onAi, aiOpen, onPanel }) {
+export function TopBar({ state, onInsert, onPictures, onUndo, onRedo, onRetry, menu, languages, present, presentMenu, onShare, view, panelOpen, onDesign, onAi, aiOpen, onPanel }) {
   const tool = (what, icon, label, title) => <button type="button" class="btn is-quiet" title={title} onClick={() => onInsert(what)}><Icon name={icon} size={16} /><span>{label}</span></button>
   return <header class="editor-topbar">
     <div class="bar-part">
       <MenuButton items={menu} label="Menu: open, download, details of the talk" title="Open, download, details of the talk" class="btn is-quiet talk-menu"><img src={markUrl} alt="" width="20" height="20" /><Icon name="dropdown" size={13} /></MenuButton>
       <h1 title={state.path}>{state.name}</h1>
+      {languages}
       <span class={`editor-status is-${state.status}`} role="status">{STATUS[state.status]}{state.error ? `: ${state.error}` : ''}</span>
       {state.status === 'error' && <button class="btn is-small" onClick={onRetry}>Try again</button>}
       <button type="button" class="btn is-quiet is-icon" onClick={onUndo} disabled={!state.history.past.length} title="Undo (⌘Z)" aria-label="Undo"><Icon name="undo" size={16} /></button>

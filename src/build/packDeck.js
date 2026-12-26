@@ -14,6 +14,7 @@ import { bibliographyFiles, styleFile } from './bibliography.js'
 import { componentFolders, isFolder } from './components.js'
 import { expandDeck } from './include.js'
 import { deckLanguages } from './slidesPlugin.js'
+import { recordFileFor } from '../core/translations.js'
 
 const isFile = path => { try { return statSync(path).isFile() } catch { return false } }
 const decoded = ref => { try { return decodeURI(ref) } catch { return ref } }
@@ -32,9 +33,7 @@ const pathsIn = text => [...text.matchAll(PATHS)].map(match => match[1])
 
 // The deck's other languages: talk.de.md beside talk.en.md, or beside talk.md.
 function translations(abs) {
-  const beside = languageOfFile(basename(abs)) ? deckLanguages(abs).map(({ file }) => file)
-    : readdirSync(dirname(abs)).filter(name => languageOfFile(name)?.name === basename(abs).replace(/\.md$/i, '')).map(name => resolve(dirname(abs), name))
-  return beside.filter(file => file !== abs)
+  return deckLanguages(abs).map(({ file }) => file).filter(file => file !== abs)
 }
 
 // talk.de.md is called talk; slides.md is called as its folder.
@@ -87,6 +86,8 @@ export function packDeck(deckFile) {
     for (const { dir } of componentFolders(deck, source)) if (isFolder(dir)) filesIn(dir).forEach(file => take(file))
     for (const file of [inkFileFor(deck), resultsFileFor(deck)]) take(file)
   }
+  // Which slides of the languages belong together, and which are up to date.
+  take(resolve(root, recordFileFor(basename(abs))))
   const extensions = resolve(root, 'extensions')
   if (isFolder(extensions)) filesIn(extensions).forEach(file => take(file))
   for (const file of [...taken.values()]) {

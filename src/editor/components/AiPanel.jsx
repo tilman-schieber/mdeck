@@ -5,6 +5,7 @@ import { writingModels } from '../../ai/models.js'
 import { ConnectionForm } from './AiConnection.jsx'
 import { ChangeCard } from './ChangeCard.jsx'
 import { Field } from './Field.jsx'
+import { TranslationBox } from './Languages.jsx'
 
 const TASKS = {
   spelling: { label: 'Fix spelling', icon: 'check', now: true, title: 'Spelling, grammar and punctuation of the slides chosen below' },
@@ -15,12 +16,14 @@ const TASKS = {
 const STEPS = {
   start: () => 'Starting…', try: ({ model }) => `Trying how ${model} answers. This happens once…`,
   ask: ({ model }) => `${model} is working on it…`,
+  translate: ({ part, parts, language }) => `Writing ${language}${parts > 1 ? `, part ${part} of ${parts}` : ''}…`,
   check: () => 'Checking that it works and fits…', repair: ({ count }) => `Having ${count === 1 ? 'one change' : `${count} changes`} corrected…`, other: () => 'Making another version…',
 }
 
 // Asking the AI, and deciding on what it proposes. `wanted` is the task the
-// person came for from elsewhere in the editor: { task, at }.
-export function AiPanel({ ai, state, picked, wanted }) {
+// person came for from elsewhere in the editor: { task, at }. `translation`
+// is the language they are bringing this one up to date with, if they are.
+export function AiPanel({ ai, state, picked, wanted, translation }) {
   const { connect } = ai
   const [form, setForm] = useState(null) // the connection to change, or 'new'
   // Stays until the first connection works.
@@ -29,7 +32,7 @@ export function AiPanel({ ai, state, picked, wanted }) {
   if (form || !connect.current) return <ConnectionForm key={form?.id ?? 'new'} connection={form === 'new' ? null : form} first={!connect.list.length} onSave={connect.save} onDone={() => setForm(null)}
     onCancel={connect.list.length ? () => setForm(null) : null} onRemove={async id => { await connect.remove(id); setForm(null) }} />
   return <div class="form ai-panel">
-    <RequestBox ai={ai} state={state} picked={picked} wanted={wanted} onConnection={setForm} />
+    {translation?.wanted && translation.languages.ready ? <TranslationBox key={translation.wanted.from} ai={ai} {...translation} onConnection={setForm} /> : <RequestBox ai={ai} state={state} picked={picked} wanted={wanted} onConnection={setForm} />}
     <Changes ai={ai} state={state} />
   </div>
 }
@@ -70,14 +73,20 @@ function RequestBox({ ai, state, picked, wanted, onConnection }) {
     <ModelChoice connect={connect} role={role} model={model} chosen={chosen} ask={ask} none={none} onConnection={onConnection} />
     <div class="row">
       {run ? <button type="button" class="btn" onClick={ai.stop}>Stop</button> : <button type="submit" class="btn is-primary" disabled={!text.trim() || !model}><Icon name="ai" size={14} />Ask</button>}
-      <span class="ai-said" role="status">{run ? <><Icon name="loading" size={14} class="icon is-turning" />{STEPS[run.step]?.(run)}</> : null}</span>
+      <Said run={run} />
     </div>
-    {!run && said?.text && <p class={said.error ? 'insert-error' : 'note'} role={said.error ? 'alert' : 'status'}>{said.text}{said.model && <small>{said.model}</small>}</p>}
+    <Said said={run ? null : said} />
     {!ai.items.length && !run && <p class="hint-text">{connect.current.name} gets the text of your whole talk, so that what it writes fits in. Nothing changes in your talk until you accept it.</p>}
   </form>
 }
 
-function ModelChoice({ connect, role, model, chosen, ask, none, onConnection }) {
+/** What the AI is doing (`run`), or how it ended (`said`). */
+export function Said({ run, said }) {
+  if (run !== undefined) return <span class="ai-said" role="status">{run ? <><Icon name="loading" size={14} class="icon is-turning" />{STEPS[run.step]?.(run)}</> : null}</span>
+  return said?.text ? <p class={said.error ? 'insert-error' : 'note'} role={said.error ? 'alert' : 'status'}>{said.text}{said.model && <small>{said.model}</small>}</p> : null
+}
+
+export function ModelChoice({ connect, role, model, chosen, ask, none, onConnection }) {
   const { current, list, models, error } = connect
   const choices = models ? writingModels(current, models) : []
   return <div class="ai-model">

@@ -656,13 +656,15 @@ The presenter view, the launch page and the editor are tools for the author and 
 
 ### One talk in several languages
 
-Write the talk once per language, in files named for it, side by side: `talk.en.md`, `talk.de.md`, `talk.hi.md` and so on. The language is a two-letter code after the name, with a region if needed (`talk.de-CH.md`). A file named this way needs no `lang`: its name gives it.
+Write the talk once per language, in files named for it, side by side: `talk.en.md`, `talk.de.md`, `talk.hi.md` and so on. The language is a two-letter code after the name, with a region if needed (`talk.de-CH.md`). A file named this way needs no `lang`: its name gives it. One language may keep the plain name, `talk.md`, and is then in the language its `lang` says, or English.
+
+The editor's **Language** menu keeps `talk.languages.json` beside them: which slides belong together and which of them changed since they last said the same. It is only used there, and only a talk with several languages has one.
 
 `mdeck run talk.en.md` finds the other files with the same name and adds a **Language** switch to the presenter view (**L** goes to the next language). Switching changes the slides, your notes and mdeck's own words in every window: the audience window, a paired iPad and the phones following the talk. Your place stays, as do the step on the slide, the drawings and the poll results: slides match by their place in the deck, so keep the same slides in the same order in every language. A deck in one language shows no switch.
 
 A language written from right to left, such as Farsi (`fa`), Arabic or Hebrew, sets its slides and your notes from right to left: the text, lists, quotations, tables and the place of the header and the page number. Code and maths stay left to right, as do mdeck's own controls.
 
-Each file is a complete deck: `mdeck check`, `mdeck edit` and `mdeck send` work on one language at a time, and drawings and results are kept beside the file you run.
+Each file is a complete deck: `mdeck check` and `mdeck send` work on one language at a time, and drawings and results are kept beside the file you run.
 
 `mdeck publish talk.en.md` publishes every language in one file, under the name the files share (`/d/talk`). The reader view opens in the language of the reader's browser when the deck has it, otherwise in the language of the file you named, and offers the others in its top bar; `?lang=de` at the end of the link opens one of them. The slide stays when a reader switches. The drawings, the poll results and the references are those of the file you named, and a picture that several languages show is in the file once.
 

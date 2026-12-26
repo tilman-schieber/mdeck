@@ -4,6 +4,8 @@
 import { useEffect, useReducer, useRef, useState } from 'preact/hooks'
 import { Review } from '../ai/review.js'
 import { requestChanges, requestOther, tryModel } from '../ai/request.js'
+import { requestTranslation } from '../ai/translate.js'
+import { detailLines, printOf, settle, writeRecord } from '../core/translations.js'
 import { pickModel, workOf } from '../ai/models.js'
 import { loadConnections, loadModels, loadParts, removeConnection, saveConnection, savePart, sendRequest } from '../ai/client.js'
 import { singlePart } from '../runtime/isolated/partBundle.js'
@@ -32,7 +34,7 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
   const [shownId, setShownId] = useState(null)
   const [look, setLook] = useState('after')
   const own = useRef(null)
-  own.current ??= { review: null, bundles: new Map(), saved: new Set(), stop: null, fit: null }
+  own.current ??= { review: null, bundles: new Map(), saved: new Set(), stop: null, fit: null, translation: null }
   const { bundles } = own.current
 
   const { review } = own.current
@@ -148,6 +150,37 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
     const result = await requestChanges(sendRequest, { ...given, task, text, scope, notes, selected, at: given.deck.slides.length ? stateRef.current.selectedIndex : null })
     return { ...result, count: result.items.length }
   })
+  // Brings the open language up to date with another one: `from` a version of
+  // useLanguages.js, `work` what there is to do. `keep(record)` saves what has
+  // been settled.
+  const translate = ({ from, to, work, record, wish, keep }) => request('translate', '', async given => {
+    const tracked = own.current.translation = { base: record, saved: writeRecord(record), from, to, work, keep, same: [], details: false, keys: given.review.keys }
+    const result = await requestTranslation(sendRequest, { ...given, from, to, work, wish, onSame: item => { if (item === 'details') tracked.details = true; else tracked.same.push(item); redraw() } })
+    const same = tracked.same.length
+    const message = [same && `${same} ${same === 1 ? 'slide says' : 'slides say'} the same already.`, result.message, result.left && `${result.left} ${result.left === 1 ? 'slide is' : 'slides are'} still missing; ask again for the rest.`].filter(Boolean).join(' ')
+    return { ...result, message, stop: result.left && result.stop === 'broken' ? 'done' : result.stop, count: result.items.length }
+  })
+  // What was accepted, or says the same already, is settled between the two
+  // languages; undo takes that back as well. Later corrections of an accepted
+  // slide belong to its translation.
+  useEffect(() => {
+    const { translation: tracked, review } = own.current
+    if (!tracked || !review || !stateRef.current.deck) return
+    const { base, from, to, work, keys, same } = tracked
+    const textAt = key => { const at = review.keys.indexOf(key); return at < 0 ? null : printOf(review.texts[at]) }
+    const mine = review.items.filter(item => item.translation && item.from.beside === from.deck.source)
+    const accepted = mine.filter(item => review.state(item) === 'accepted')
+    const done = [
+      ...same.map(item => ({ item, print: textAt(keys[item.to]) })),
+      ...accepted.filter(({ translation }) => translation.item).map(item => ({ item: item.translation.item, print: item.kind === 'remove' ? null : textAt(item.key ?? item.newKey) })),
+    ].filter(({ item, print }) => item.kind === 'remove' || print !== null)
+    const details = tracked.details || accepted.some(({ translation }) => translation.details) ? printOf(detailLines(stateRef.current.deck.deckConfig)) : null
+    const record = settle(base, from, to, work, { done, details, ordered: mine.filter(({ translation }) => translation.move).every(item => accepted.includes(item)) })
+    const text = writeRecord(record)
+    if (text === tracked.saved) return
+    tracked.saved = text
+    tracked.keep(record)
+  })
   const other = (item, wish) => request(item.kind === 'text' ? 'spelling' : item.kind, wish, async given => {
     given.onStep({ step: 'other' })
     const result = await requestOther(sendRequest, { ...given, item, wish })
@@ -194,11 +227,11 @@ export function useAssistant({ state, stateRef, edit, select, addLayouts, overri
 
   const proposal = shown && active ? { ...review.preview(state.deck, [shown]), overrides: withItem(shown) } : null
   return {
-    connect, run, said, ask, other, picked, stop: () => own.current.stop?.abort(),
+    connect, run, said, ask, translate, other, picked, stop: () => own.current.stop?.abort(),
     items, open, atOnce, alternatives, stateOf: item => review.state(item), slideOf: item => review.slideOf(item),
     shown, show, look, setLook, proposal, accept, reject,
     reopen: item => { review.reopen(item); show(item); redraw() },
-    clear: () => { Object.assign(own.current, { review: null, saved: new Set() }); bundles.clear(); setShownId(null); setSaid(null); redraw() },
+    clear: () => { Object.assign(own.current, { review: null, saved: new Set(), translation: null }); bundles.clear(); setShownId(null); setSaid(null); redraw() },
     // For the slide list: how many changes wait on each slide, and where new ones would stand.
     marks: { changed: new Map(open.filter(item => item.key !== null).map(item => [review.slideOf(item), item])), added: open.filter(item => item.key === null).map(item => ({ item, at: review.slideOf(item) })) },
   }

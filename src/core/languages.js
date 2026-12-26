@@ -2,6 +2,8 @@
 // talk.en.md and talk.de.md. The file name says the language; the part before
 // it names the deck, so files with the same name in other languages belong
 // together. A language is a two-letter code, with a region if needed (de-CH).
+// A deck that began in one language may keep its name: talk.md beside
+// talk.de.md is in the language its settings name.
 
 const LANGUAGE_FILE = /^(.+)\.([a-z]{2}(?:-[A-Za-z0-9]{2,8})?)\.md$/i
 
@@ -19,20 +21,38 @@ export function languageOfFile(fileName) {
   return { name: match[1], lang: match[2] }
 }
 
+/** The name the languages of a deck share: talk for talk.de.md and for talk.md. */
+export const sharedName = fileName => languageOfFile(fileName)?.name ?? fileName.replace(/\.md$/i, '')
+
+/** The file of a deck in another language: talk.fr.md for talk.md and talk.de.md. */
+export const fileInLanguage = (fileName, lang) => `${sharedName(fileName)}.${lang}.md`
+
 /**
  * The languages among `fileNames` (one folder's files) that `fileName` is
  * written in, as `[{ lang, file }]` sorted by language, or an empty list when
- * there is no second language.
+ * there is no second language. `langOf(file)` gives the language of the file
+ * whose name has none (core/deckLanguage.js); without it that file is left out.
  */
-export function languageFiles(fileName, fileNames) {
-  const own = languageOfFile(fileName)
-  if (!own) return []
+export function languageFiles(fileName, fileNames, langOf = () => null) {
+  const name = sharedName(fileName)
   const found = fileNames
     .map(file => ({ file, language: languageOfFile(file) }))
-    .filter(({ language }) => language && language.name === own.name)
+    .filter(({ language }) => language && language.name === name)
     .map(({ file, language }) => ({ lang: language.lang, file }))
-    .sort((a, b) => a.lang.localeCompare(b.lang))
-  return found.length > 1 ? found : []
+  const plain = found.length ? fileNames.find(file => file === `${name}.md`) : null
+  const lang = plain && langOf(plain)
+  // A file named for the language comes before one that only is in it.
+  if (lang && !found.some(other => other.lang.toLowerCase() === lang.toLowerCase())) found.push({ lang, file: plain })
+  if (found.length < 2 || !found.some(({ file }) => file === fileName)) return []
+  return found.sort((a, b) => a.lang.localeCompare(b.lang))
+}
+
+/** Whether `code` names a language there is: de, de-CH, pt-BR. */
+export const isLanguageCode = code => /^[a-z]{2}(-[A-Za-z0-9]{2,8})?$/.test(code) && isLanguage(code)
+
+/** A language's name in English, for the parts of mdeck that are in English. */
+export function englishName(lang) {
+  try { return names?.of(lang) ?? lang } catch { return lang }
 }
 
 /** A language's name in that language (Deutsch, English), or its code. */

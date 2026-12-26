@@ -13,9 +13,10 @@ export function nameOf(item, at) {
   const { change, kind } = item
   const place = at >= 0 ? `Slide ${at + 1}` : 'A slide that is gone'
   if (!change) return 'A change that does not work'
+  if (kind === 'details') return 'Title and settings of the talk'
   const title = change.source ? slideTitle(slideOf(change.source), 0) : ''
   return {
-    text: `${place}: wording`, slide: `${place}: rewritten`, new: `New slide: ${title}`, layout: `${place}: ${change.title || 'other layout'}`,
+    text: `${place}: wording`, slide: `${place}: ${!item.translation ? 'rewritten' : item.translation.first ? 'translated' : 'brought up to date'}`, new: `New slide: ${title}`, layout: `${place}: ${change.title || 'other layout'}`,
     interactive: item.key === null ? `New slide: ${title}` : `${place}: interactive part`, move: `${place} moves after ${change.after ? `slide ${change.after}` : 'the start'}`, remove: `${place} goes away`,
   }[kind]
 }
@@ -36,16 +37,19 @@ export function ChangeCard({ ai, item }) {
     <button type="button" class="ai-change-name" aria-pressed={shown} disabled={state !== 'open'} onClick={() => ai.show(item)}>{nameOf(item, at)}</button>
     {!['open'].includes(state) && <span class="ai-state">{DONE[state]}</span>}
     {kind === 'text' && change && <Words before={change.find} after={change.replace} />}
+    {kind === 'details' && change.words.map(({ before, after }, i) => <Words key={i} before={before} after={after} />)}
     {undecided && change?.why && <p>{change.why}</p>}
-    {state === 'open' && item.key === null && <p class="ai-facts"><Icon name="alert" size={13} />Check the facts: an AI can be wrong.</p>}
+    {state === 'open' && item.translation?.both && <p class="ai-facts"><Icon name="alert" size={13} />This slide was changed here, too. Check that nothing is lost.</p>}
+    {state === 'open' && item.key === null && !item.translation && <p class="ai-facts"><Icon name="alert" size={13} />Check the facts: an AI can be wrong.</p>}
     {misfits.length > 0 && state === 'open' && <p class="ai-facts"><Icon name="alert" size={13} />Something does not fit on the slide.</p>}
     {state === 'broken' && <p class="ai-facts">{problems.join('; ')}</p>}
     {undecided && notes !== notesBefore && <details><summary>Notes for you</summary><Words before={notesBefore} after={notes} /></details>}
+    {undecided && item.translation?.original && <details><summary>The slide in {item.translation.name}</summary><pre>{item.translation.original.trim()}</pre></details>}
     {undecided && kind === 'interactive' && change && <details><summary>Its program code</summary><pre>{change.code}</pre></details>}
     {undecided && <div class="row">
       {state === 'open' && <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([item])}>Accept</button>}
       <button type="button" class="btn is-small" onClick={() => ai.reject([item])}>Reject</button>
-      <button type="button" class="btn is-small" disabled={!!ai.run} aria-expanded={wish !== null} onClick={() => setWish(wish === null ? '' : null)}>Change it…</button>
+      {kind !== 'details' && <button type="button" class="btn is-small" disabled={!!ai.run} aria-expanded={wish !== null} onClick={() => setWish(wish === null ? '' : null)}>Change it…</button>}
     </div>}
     {undecided && wish !== null && <form class="row" onSubmit={send}><input type="text" autofocus aria-label="What should be different?" placeholder="Shorter, friendlier, …" value={wish} onInput={event => setWish(event.currentTarget.value)} /><button type="submit" class="btn is-small" disabled={!wish.trim() || !!ai.run}>Ask</button></form>}
     {state === 'rejected' && <button type="button" class="btn is-small" onClick={() => ai.reopen(item)}>Bring back</button>}

@@ -7,6 +7,8 @@ import { holdFiles, openFiles } from './worker.js'
 import { builtinExtensionsRoot, deckRoot } from './paths.js'
 import { loadRegistry, mdeckHome } from '../src/extensions/discover.js'
 import { expandDeck } from '../src/build/include.js'
+import { langOfSource } from '../src/core/deckLanguage.js'
+import { languageFiles } from '../src/core/languages.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 
 // A file for readers carries its deck (readerFile.js); the page that prints
@@ -26,6 +28,8 @@ let opened = null
 export const openCache = () => opened ??= caches.open(cacheName(deck.id))
 
 const TEXT = /\.(md|csv|tsv|txt|json|toml|ya?ml|bib|bibtex|csl|svg|jsx?|css)$/i
+// The languages of the kept deck: [{ lang, file }], or none (core/languages.js).
+export const deckLanguages = (file = deck.file) => languageFiles(file, [...files.keys()].filter(isDecks).map(path => path.slice(deckRoot.length + 1)).filter(path => !path.includes('/')), name => langOfSource(files.get(`${deckRoot}/${name}`) ?? ''))
 export const addFile = async (path, response) => files.set(`${deckRoot}/${path}`, TEXT.test(path) ? await response.text() : null)
 
 export async function loadFiles() {
