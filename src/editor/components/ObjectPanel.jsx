@@ -398,7 +398,7 @@ function CodeForm({ text, write }) {
       event.preventDefault()
       document.execCommand('insertText', false, '  ')
     }} /></Field>
-    {use !== 'read' && <p class="hint-text">It runs in the browser of whoever looks at it, on slides and for readers. Try it with Present.{language === 'python' ? ' Python is loaded the first time, which needs a network.' : ''}</p>}
+    {use !== 'read' && <p class="hint-text">It runs in the browser of whoever looks at it, on slides and for readers. Its button on the slide runs it here too.{language === 'python' ? ' Python is loaded the first time, which needs a network.' : ''}</p>}
     <Check label="A button to copy it" checked={has('copy')} onChange={on => set({ flags: flags(['copy'], on ? ['copy'] : []) }, 'copy')} />
   </>
 }

@@ -464,6 +464,18 @@ try {
   await click("document.querySelector('.insert-tools [title=\"More to add\"]')")
   await click(tile('Code to run'))
   await file('```python live editable')
+  // It runs on the slide, also what was typed right before; the talk stays as it is.
+  await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'JavaScript')")
+  await file('```javascript live editable')
+  await fill('Code', 'const six = 6')
+  await file('live editable\nconst six = 6\n```')
+  await click(`${slide}.querySelector('.code-editable-container')`)
+  await page.press('End')
+  await page.type('; return six * 7')
+  await click(`${slide}.querySelector('.code-btn--run')`)
+  await shows(`${slide}.querySelector('.code-output').textContent.includes('42')`)
+  await file('; return six * 7')
+  assert.ok(!source().includes('42'), 'the output is not written into the talk')
   await click("[...document.querySelectorAll('.object-panel .choice')].find(b => b.textContent === 'To read')")
   await until('The code is only to read', () => !source().includes('live editable'))
 

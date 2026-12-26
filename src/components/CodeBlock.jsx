@@ -33,13 +33,17 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
   const isLive     = live     != null && (isPython || lang === 'js' || lang === 'javascript')
 
   const source = String(children).trim()
-  const [code, setCode]       = useState(source)
-  const [output, setOutput]   = useState(null)
-  const [isError, setIsError] = useState(false)
+  // What was typed here and what came out belong to the code the deck has: when
+  // that changes, as in the editor, both are gone at once.
+  const [typed, setTyped]     = useState(null)
+  const [result, setResult]   = useState(null)
+  const code    = typed?.source === source ? typed.code : source
+  const shown   = result?.source === source ? result : null
+  const output  = shown && (shown.error ?? shown.output ?? '')
+  const isError = !!shown?.error
   const [running, setRunning] = useState(false)
   const [copied, setCopied]   = useState(false)
 
-  useEffect(() => { setCode(source) }, [source])
   const safeLang = String(lang).replace(/[^a-zA-Z0-9_-]/g, '') || 'text'
 
   const highlighted = useMemo(() => hl(code, lang), [code, lang])
@@ -61,12 +65,10 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
 
   async function handleRun() {
     setRunning(true)
-    setOutput(null)
-    setIsError(false)
-    const result = await runCode(isPython ? 'python' : 'javascript', code)
+    setResult(null)
+    const answer = await runCode(isPython ? 'python' : 'javascript', code)
     setRunning(false)
-    setIsError(!!result.error)
-    setOutput(result.error ?? result.output ?? '')
+    setResult({ ...answer, source })
   }
 
   async function handleCopy() {
@@ -85,7 +87,7 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
           <textarea
             class="code-block code-editable-input"
             value={code}
-            onInput={e => setCode(e.currentTarget.value)}
+            onInput={e => setTyped({ source, code: e.currentTarget.value })}
             onScroll={syncScroll}
             spellcheck={false}
             autocomplete="off"

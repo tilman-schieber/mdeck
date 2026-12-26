@@ -1067,6 +1067,8 @@ export function createCanvas({ post, mount }) {
   // ─── The pointer ────────────────────────────────────────────────────────
 
   const ours = event => event.composedPath().includes(tools.host)
+  // Run and Copy at a code block do here what they do in the talk.
+  const codeButton = event => event.target.closest?.('.code-block-actions button')
   // The text is made editable before the browser acts on the press, so that it
   // sets the caret, and a drag selects words, as in any text.
   document.addEventListener('pointerdown', event => {
@@ -1087,6 +1089,11 @@ export function createCanvas({ post, mount }) {
     }
     const note = event.target.closest?.('.slide-footnotes li')
     if (note && section()?.contains(note)) { event.preventDefault(); event.stopPropagation(); return askNote(note) }
+    if (codeButton(event)) {
+      event.stopPropagation()
+      if (asking) tools.answer()
+      return
+    }
     let { target } = event
     const there = () => { if (!target.isConnected) target = document.elementFromPoint(event.clientX, event.clientY) ?? target; return under(target, event.clientY) }
     // What is asked for in the bar belongs to what is still selected.
@@ -1162,8 +1169,17 @@ export function createCanvas({ post, mount }) {
   // Links, polls and players on the slide are things to edit here.
   document.addEventListener('click', event => {
     if (ours(event) || !section()?.contains(event.target)) return
+    const button = codeButton(event)
+    if (button && !session) return
     event.preventDefault()
     event.stopPropagation()
+    if (!button) return
+    // What is being typed is drawn first, so that it is what runs. That can
+    // put another button in the place of this one.
+    const buttons = () => [...section().querySelectorAll('.code-block-actions button')]
+    const nth = buttons().indexOf(button)
+    closeText()
+    buttons()[nth]?.click()
   }, true)
   document.addEventListener('pointermove', event => {
     if (ours(event) || event.buttons || session?.host.contains(event.target)) { hovered = null; return tools.hover(null) }
@@ -1205,6 +1221,7 @@ export function createCanvas({ post, mount }) {
   const key = name => event => { event.preventDefault(); event.stopPropagation(); post({ canvasKey: name }) }
   document.addEventListener('keydown', event => {
     if (ours(event) || event.isComposing) return
+    if (codeButton(event) && (event.key === 'Enter' || event.key === ' ')) return event.stopPropagation()
     const mod = event.metaKey || event.ctrlKey
     // WebKit on Linux has no name for Shift+Tab.
     const name = event.code === 'Tab' ? 'tab' : event.key.toLowerCase()
@@ -1464,6 +1481,8 @@ export function createCanvas({ post, mount }) {
   // ─── The frame's part ───────────────────────────────────────────────────
 
   window.addEventListener('resize', () => requestAnimationFrame(show))
+  // The output of code makes its block higher, and the slide is fitted again.
+  document.addEventListener('mdeck:refit', () => requestAnimationFrame(() => show()))
   // Pictures and fonts that arrive late move things.
   document.addEventListener('load', () => show(), true)
   document.fonts?.addEventListener('loadingdone', () => show())

@@ -124,7 +124,7 @@ Click a text and type. **Enter** starts the next point or paragraph, **Tab** put
 
 The bar above the text changes what it is (a heading, text, bullets, numbers) and makes words **bold**, *emphasized*, code or a link. The three buttons after it put a formula, a citation or a footnote into the text; click one in the text to change it.
 
-Code is typed on the slide too: click into it. **Enter** keeps the indentation, **Tab** and **⇧Tab** move lines in and out, and the settings on the right have the language and the buttons to copy or run it.
+Code is typed on the slide too: click into it. **Enter** keeps the indentation, **Tab** and **⇧Tab** move lines in and out, and the settings on the right have the language and the buttons to copy or run it. The buttons work while you edit: **Run** runs the code as it stands there and shows the output below it. The output is not saved in the talk.
 
 The author, date and organization in the header and footer are written the same way. They belong to the whole talk, so a change shows on every slide that has them. **Where it is shown** in the bar above opens the choice: on the title slide, on every slide, or nowhere. A click on an empty footer or header offers what can stand there.
 
