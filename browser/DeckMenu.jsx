@@ -9,6 +9,7 @@ import { readZip, slideFiles, deckFrom, deckZip, cleanPath, isDeckFile } from '.
 import { drawnInk } from './ink.js'
 import { leave } from './leave.js'
 import { FilesMenu } from './FilesMenu.jsx'
+import { NewPicture, PowerPointPicture, FilePicture, FolderPicture } from './StartPictures.jsx'
 import { PollsMenu } from './PollsMenu.jsx'
 import { ShareMenu } from './ShareMenu.jsx'
 import { TalkMenu } from './TalkMenu.jsx'
@@ -87,11 +88,17 @@ async function fetchLook({ theme, palette }) {
   if (palette && !registry().palettes[palette]) await installPackage('palette', palette)
 }
 
+const Card = ({ picture, title, text, run }) => <button class="start-card" onClick={run}>
+  {picture}<span class="start-words"><span class="start-title">{title}</span><span class="muted">{text}</span></span>
+</button>
+
 // The dialogs of the browser editor. What opens them stands in the bar above the
 // slides (App.jsx): `commands` gets decks, download, files, share, talk and polls.
 export function DeckMenu({ flush, commands }) {
   const [step, setStep] = useState(null)
-  const zip = useRef(null), folder = useRef(null)
+  // The first time, the dialog is there by itself and asks how to start.
+  const [welcome, setWelcome] = useState(false)
+  const dialog = useRef(null), zip = useRef(null), folder = useRef(null)
   const guarded = work => async (...given) => {
     try { await work(...given) } catch (error) { console.warn(error); setStep({ name: 'choose', error: error.message }) }
   }
@@ -154,10 +161,29 @@ export function DeckMenu({ flush, commands }) {
   })
   useEffect(() => {
     const look = askedLook()
-    if (!look) return
+    if (!look) {
+      if (store.isNew()) { setWelcome(true); setStep({ name: 'choose' }) }
+      return
+    }
     history.replaceState(null, '', location.pathname)
     setStep({ name: 'look', look })
   }, [])
+  const close = () => {
+    // What was begun from the first choice leads back to it.
+    if (welcome && step.name !== 'choose') return setStep({ name: 'choose' })
+    if (welcome) { store.begin(); setWelcome(false) }
+    setStep(null)
+  }
+  useEffect(() => {
+    if (step?.name !== 'choose') return
+    dialog.current.focus()
+    const onKey = event => { if (event.key === 'Escape') close() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [step, welcome])
+  // The talk that is open the first time is an example already.
+  const start = item => welcome && store.read().id === `example-${item.id}` ? close() : example(item)
+  const title = step?.name === 'new' ? 'New talk' : welcome && step?.name === 'choose' ? 'What would you like to present?' : 'Your talks'
   const picked = event => { const list = [...event.currentTarget.files]; event.currentTarget.value = ''; chosen(list) }
   commands.current.decks = async () => { await flush(); setStep({ name: 'choose' }) }
   commands.current.download = save
@@ -180,21 +206,25 @@ export function DeckMenu({ flush, commands }) {
     <input ref={zip} class="deck-file" type="file" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
     {step && <div class="modal-scrim">
-      <div class="modal" role="dialog" aria-modal="true" aria-label="Decks">
-        <h2>{step.name === 'new' ? 'New deck' : 'Decks'}</h2>
+      <div ref={dialog} tabindex="-1" class={`modal${step.name === 'choose' ? ' is-start' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
         {step.name === 'busy' && <p class="hint-text">Opening…</p>}
         {step.name === 'choose' && <>
           {step.error && <p class="online-error" role="alert">{step.error}</p>}
-          <p class="hint-text">Decks stay in this browser. Nothing is uploaded. Download the ones you want to keep.</p>
-          <div class="deck-choices">
-            <button class="btn is-primary" onClick={() => setStep({ name: 'new' })}>New deck…</button>
-            <button class="btn" onClick={() => zip.current.click()}>mdeck, PowerPoint or slides file…</button>
-            <button class="btn" onClick={() => folder.current.click()}>Folder…</button>
+          <p class="hint-text">{welcome ? 'Make slides right here, without an account. Your talks stay in this browser; nothing is uploaded.' : 'Your talks stay in this browser; nothing is uploaded. Download the ones you want to keep.'}</p>
+          <div class="start-cards">
+            <Card picture={<NewPicture />} title="Start a new talk" text="Begin with a title, or paste an outline." run={() => setStep({ name: 'new' })} />
+            <Card picture={<FilePicture />} title="Open an mdeck file" text="Go on with a talk you downloaded here or got from someone." run={() => zip.current.click()} />
           </div>
-          {shelf.length > 0 && <><p class="section-title">Your other decks</p><ul class="deck-list">{shelf.map(row)}</ul></>}
-          <p class="section-title">Start from an example</p>
-          <ul class="deck-list">{EXAMPLES.map(item => <li key={item.id}><button class="btn" title={item.description} onClick={() => example(item)}><span>{item.title}</span></button></li>)}</ul>
-          <p class="hint-text deck-help"><a href="https://mdeck.tilmans.ch/docs/" target="_blank" rel="noopener">Guides</a> · <a href="./_mdeck/write-slides.md" download="SKILL.md" title="Instructions with which an AI assistant writes slides for mdeck">Slide-writing skill for AI assistants</a></p>
+          {shelf.length > 0 && <><p class="section-title">Your other talks</p><ul class="deck-list">{shelf.map(row)}</ul></>}
+          <p class="section-title">Import</p>
+          <div class="start-cards">
+            <Card picture={<PowerPointPicture />} title="A PowerPoint file" text="Its text, pictures and notes become slides in a new design." run={() => zip.current.click()} />
+            <Card picture={<FolderPicture />} title="An mdeck folder" text="Only if you use mdeck on the command line: the folder with your slides.md." run={() => folder.current.click()} />
+          </div>
+          <p class="section-title">Or start from an example and make it yours</p>
+          <div class="start-cards is-examples">{EXAMPLES.map(item => <Card key={item.id} picture={<img src={`./_mdeck/examples/${item.id}.webp`} alt="" width="640" height="360" />} title={item.title} text={item.description} run={() => start(item)} />)}</div>
+          <p class="hint-text deck-help"><a href="https://mdeck.tilmans.ch/docs/" target="_blank" rel="noopener">Guides</a>{!welcome && <> · <a href="./_mdeck/write-slides.md" download="SKILL.md" title="Instructions with which an AI assistant writes slides for mdeck">Slide-writing skill for AI assistants</a></>}</p>
         </>}
         {step.name === 'look' && <>
           <p class="hint-text">Use the theme “{step.look.theme}”{step.look.palette && ` with the palette “${step.look.palette}”`} in “{about(store.read()).title}”, or start a new talk with it? Your slides keep their content.</p>
@@ -236,7 +266,7 @@ export function DeckMenu({ flush, commands }) {
             </>
             : <div class="deck-choices"><button class="btn" onClick={() => open(step.next, false)}>Open anyway</button></div>}
         </>}
-        {step.name !== 'busy' && <button class="btn is-small" onClick={() => setStep(null)}>Cancel</button>}
+        {step.name !== 'busy' && <button class="btn is-small" onClick={close}>{!welcome ? 'Cancel' : step.name === 'choose' ? 'Just look around first' : 'Back'}</button>}
       </div>
     </div>}
   </>

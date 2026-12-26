@@ -4,6 +4,7 @@
 
 - The first slide in the editor on the web shows sooner on the very first visit: the files for offline use are fetched only after it.
 - The editor on the web changes to a new version when you reload it, unless another window of it is open. Before, every window had to be closed first.
+- The editor on the web asks what you would like to present when you open it for the first time: start a new talk, open an mdeck file, import a PowerPoint file or a folder, or take one of the examples, each with a picture. The same dialog is in the menu, under **New, open, your talks…**. The folder now says what it is for: talks made with the command line.
 
 ## 4.0.0-beta.2 — 2026-12-25
 
