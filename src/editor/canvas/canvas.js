@@ -47,6 +47,7 @@ export function createCanvas({ post, mount }) {
   let known = {} // the text of the slide's regions, as the editor has it
   let docs = []
   let awaited = null // a text whose block is selected as soon as the slide has it
+  let found = null // … and that was selected a moment ago
   let selected = null // { kind: 'block', region, index } | { kind: 'meta', key } | { kind: 'picture' }
   let session = null
   let last = null // where the caret was in the text edited last: { slide, region, at, caret }
@@ -1477,8 +1478,9 @@ export function createCanvas({ post, mount }) {
 
   // `inline` goes into the text at the caret; `ask` asks for something to put
   // there: a formula or a footnote.
-  function command({ insert: what, markdown, edit, inline, ask: thing, pick }) {
-    if (pick) { awaited = pick; return }
+  function command({ insert: what, markdown, edit, inline, ask: thing, pick, moved }) {
+    // `moved`: the editor puts it elsewhere, also when it is being written in.
+    if (pick) { if (moved) closeText(); awaited = pick; return }
     window.focus()
     if (inline || thing) {
       if (!backToText()) return
@@ -1511,7 +1513,7 @@ export function createCanvas({ post, mount }) {
   function pickAwaited() {
     if (awaited) for (const region of Object.keys(docs[slideIndex()] ?? {})) {
       const block = docOf(region).blocks.find(block => contentOf(region).trim().slice(block.start, block.end).includes(awaited))
-      if (block) { selected = { kind: 'block', at: { region, at: block.start, kind: block.kind } }; awaited = null; break }
+      if (block) { selected = { kind: 'block', at: { region, at: block.start, kind: block.kind } }; found = awaited; awaited = null; setTimeout(() => { found = null }, 500); break }
     }
   }
   document.addEventListener('slidechange', () => {
@@ -1520,7 +1522,9 @@ export function createCanvas({ post, mount }) {
     known = {}
     selected = null
     tools.hover(null)
-    // It may have been drawn while an older slide still showed.
+    // It may have been drawn while an older slide still showed, or the stage
+    // may only now have come to the slide it is on.
+    awaited ??= found
     pickAwaited()
     settle()
   })

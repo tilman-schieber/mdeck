@@ -2,6 +2,7 @@
 // wrong with how it looks: text that does not fit, an interactive part that
 // fails. One page does all of them, one after the other.
 import { FITS, MEASURE } from '../build/measureSlide.js'
+import { fitSlide } from '../runtime/fit.js'
 
 const pause = time => new Promise(done => setTimeout(done, time))
 
@@ -12,6 +13,14 @@ function cutLabels(document, index) {
     const box = text.getBoundingClientRect(), edge = text.ownerSVGElement.getBoundingClientRect()
     return box.width && (box.left < edge.left - 2 || box.right > edge.right + 2 || box.top < edge.top - 2 || box.bottom > edge.bottom + 2) ? [`The label "${text.textContent.replace(/\s+/g, ' ').trim()}" runs over the edge of the drawing`] : []
   })
+}
+
+// Whether the columns of a split slide hold what is in them.
+function crowded(document, index) {
+  const slide = document.querySelectorAll('deck-stage > section:not([data-extra-page])')[index]
+  if (!slide) return ['It is not there']
+  return [...fitSlide(slide) ? ['The content is taller than its place'] : [],
+    ...[...slide.querySelectorAll('.split-left, .split-right')].some(box => box.scrollWidth > box.clientWidth + 2) ? ['The content is wider than its place'] : []]
 }
 
 export function createFitCheck({ width, height }) {
@@ -33,8 +42,8 @@ export function createFitCheck({ width, height }) {
   document.body.append(frame)
   const post = message => frame.contentWindow.postMessage(message, location.origin)
 
-  async function draw({ source, index, overrides, tag, drawing = false }) {
-    if (!await ready) return { problems: [], failure: null }
+  async function draw({ source, index, overrides, tag, drawing = false, columns = false }) {
+    if (!await ready) return { problems: columns ? ['It could not be tried'] : [], failure: null }
     const drawn = next(data => data.deckRendered, 15000)
     const part = tag ? next(data => data.deckPart?.tag === tag, 25000) : null
     post({ deckSource: { source, overrides, selection: { index, slideId: null } } })
@@ -46,7 +55,7 @@ export function createFitCheck({ width, height }) {
     await Promise.race([Promise.all([page.document.fonts.ready, ...[...page.document.images].map(image => image.decode().catch(() => {}))]), pause(4000)])
     await pause(120)
     page.__index = index
-    return { problems: [...page.eval(MEASURE).filter(problem => FITS.test(problem)), ...(drawing ? cutLabels(page.document, index) : [])], failure: null }
+    return { problems: [...page.eval(MEASURE).filter(problem => FITS.test(problem)), ...(drawing ? cutLabels(page.document, index) : []), ...(columns ? crowded(page.document, index) : [])], failure: null }
   }
 
   let last = Promise.resolve()

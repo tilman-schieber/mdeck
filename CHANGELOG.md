@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A chart, picture, table, poll or anything else you add to a slide that has no room for it: the line below the slide says so and offers **Move the chart to a new slide**, and **Place it beside the text** where both fit side by side. The same goes for a picture that the text leaves hardly any room. It is also there for what you select on a slide that is too full.
+- Fixed: a full slide with a box, a diagram or a formula could be split in the middle of it.
+- Fixed: `mdeck check --render` could call a number of a chart cut off that is written there only for screen readers.
 - **Redraw with AI** in a picture's settings turns a diagram, sketch or simple chart into a drawing in the colors of your theme. You compare it with your picture before you accept it, and the picture stays in your files. It needs an AI model that can read pictures.
 - **Drawing** under **Ask AI**, and **Drawing by AI** under **More**, draw what you describe onto the slide.
 - A picture you add is selected, so that its settings show.

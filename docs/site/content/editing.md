@@ -41,10 +41,12 @@ The button above the list swaps the pictures for titles, which helps in a long t
 
 ## Slides that are too full
 
-A slide with more on it than fits has a yellow dot in the list, and a line below it says so. Beside it is what you can do:
+A slide with more on it than fits has a yellow dot in the list, and a line below the slide says so. What you put on a full slide is added all the same. The line then says what does not fit, and beside it is what you can do. Nothing changes until you choose, and one undo takes it back. A new picture that has shrunk to a stamp because the text needs the room gets the first two as well:
 
-- **Make it compact** makes text, heading and gaps smaller, as far as needed. It is there only when the text stays large enough to read. **Text size** in the settings on the right changes it back (`compact: 80` in the file).
-- **Split into … slides** shares the text out, at smaller headings or lines in bold where there are any, else between paragraphs and points. The heading is on each of the slides, and your notes stay with the first.
+- **Move the chart to a new slide**, or whatever you have just added or select on the slide, puts it on the next slide under the same heading.
+- **Place it beside the text** puts the text on the left and what you added on the right. It is there only when both fit that way.
+- **Make the slide compact** makes text, heading and gaps smaller, as far as needed. It is there only when the text stays large enough to read. **Text size** in the settings on the right changes it back (`compact: 80` in the file).
+- **Split into … slides** is there when nothing on the slide is new or selected. It shares the text out, at smaller headings or lines in bold where there are any, else between paragraphs and points. The heading is on each of the slides, and your notes stay with the first.
 - **Shorten with AI** opens **Ask AI**, where **Shorten** proposes fewer words. When you accept, your words as they were go into the notes.
 
 ## Start from an outline

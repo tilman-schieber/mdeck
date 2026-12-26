@@ -2,6 +2,8 @@ import { h } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { useDeckDocument } from '../useDeckDocument.js'
 import { installShortcuts } from '../keyboard.js'
+// Formulas, boxes and diagrams are read as on the slides, where a slide is taken apart.
+import '../../runtime/markedSetup.js'
 import { insertSlide, setSlideMeta } from '../../core/editDeck.js'
 import { insertSlides, removeSlides, duplicateSlides, moveSlides, hideSlides, slidesText } from '../slides.js'
 import { SlideList } from './SlideList.jsx'
@@ -39,6 +41,7 @@ import { ProposalStage } from './ProposalStage.jsx'
 import { nameOf } from './ChangeCard.jsx'
 import { FullSlide, ImportNote } from './FullSlide.jsx'
 import { useFullSlides } from '../useFullSlides.js'
+import { useFullOffer } from '../useFullOffer.js'
 import { splitSlide, splitTexts } from '../splitSlide.js'
 import { compactSlides } from '../../core/compact.js'
 import { roomsIn } from '../../live/roomTag.js'
@@ -268,7 +271,12 @@ export function App() {
   aiRef.current = ai
   // Slides with more on them than fits. Those of a talk that was just imported
   // are made compact where that is enough, in one change.
-  const { full, known } = useFullSlides({ page: drawing.page, drawn: drawing.count, count: state.deck?.slides.length ?? 0 })
+  const { full, tight, known } = useFullSlides({ page: drawing.page, drawn: drawing.count, count: state.deck?.slides.length ?? 0 })
+  const tooFull = state.deck?.slides[state.selectedIndex]?.include ? null : full[state.selectedIndex] ?? null
+  const shown = hasPanel(picked) && picked.slide === state.selectedIndex ? picked : null
+  const offer = useFullOffer({ deck: state.deck, index: state.selectedIndex, tooFull, tight: !!tight[state.selectedIndex], picked: shown?.kind === 'citation' ? null : shown, overrides, previewKey })
+  // It stays selected where it goes, with its settings.
+  const takeOffer = result => { panel.expect(); canvas.current?.({ pick: offer.thing.text, moved: true }); edit(d => d === state.deck ? result : d.source) }
   const [imported, setImported] = useState(takeImported)
   const [importNote, setImportNote] = useState(false)
   useEffect(() => {
@@ -333,9 +341,7 @@ export function App() {
     { icon: 'phone', label: 'Set up polls…', hint: 'so that people can answer on their phones', run: () => panel.show('audience') },
     web && { icon: 'check', label: 'Check the talk…', run: open('talk') },
   ]
-  const tooFull = slide && !slide.include ? full[selectedIndex] : null
   const spread = tooFull ? splitTexts(deck, selectedIndex, tooFull.fill)?.length ?? 0 : 0
-  const shown = hasPanel(picked) && picked.slide === selectedIndex ? picked : null
 
   if (studio) return <LayoutStudio open={studio.open} deck={deck} manifests={state.manifests} selectedIndex={selectedIndex} onDone={layoutsDone} onClose={() => setStudio(null)} onAsk={() => { setStudio(null); askAi('layout') }} />
   return <div class="editor">
@@ -357,7 +363,7 @@ export function App() {
             <button type="button" class="btn is-small is-primary" onClick={() => ai.accept([ai.shown])}>Accept</button><button type="button" class="btn is-small" onClick={() => ai.reject([ai.shown])}>Reject</button>
           </ProposalStage>}
           <PictureDrop onFiles={addPictures} onData={addData} onCode={addCode} /></>} width={deck.deckConfig.width ?? 1920} height={deck.deckConfig.height ?? 1080}
-        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{tooFull && <FullSlide found={tooFull} parts={spread} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} full={full} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
+        below={ai.onNew ? <p class="notes-bar is-waiting">This slide is not in your talk yet. Accept it to change it or its notes yourself.</p> : <>{(tooFull || offer) && <FullSlide found={tooFull} parts={spread} offer={offer} onMove={() => takeOffer(offer.moved)} onBeside={() => takeOffer(offer.beside)} onCompact={() => slideEdit((d, id) => setSlideMeta(d, id, { compact: tooFull.size }))} onSplit={() => edit(d => splitSlide(d, selectedIndex, tooFull.fill) ?? d.source)} onShorten={() => askAi('shorten')} />}<NotesBar deck={deck} slide={slide} diagnostics={state.diagnostics} warnings={state.warnings} full={full} selectedIndex={selectedIndex} onSelect={select} slideEdit={slideEdit} /></>}
         onState={index => { if (index !== stateRef.current.selectedIndex) select(index) }}
         onRendered={(info, page) => { setDrawing(({ count }) => ({ page, count: count + 1 })); dispatch({ type: 'previewRendered', ...info }) }} />
       {panel.open && <aside class="editor-panel" aria-label="Settings">

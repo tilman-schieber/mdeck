@@ -41,31 +41,40 @@ function sizeFor(section) {
   return found
 }
 
+// A picture gives way to the text around it instead of running off the slide,
+// down to the size of a stamp. One with a width of its own is meant to be small.
+const isTight = section => [...section.querySelectorAll('.slide-body p.pictures > :is(img, .themed-picture)')].some(picture => {
+  const height = picture.offsetHeight, place = picture.closest('.slide-body').clientHeight
+  return height > 0 && height < place / 4 && !picture.style.width && !picture.hasAttribute('width') && !(picture.naturalHeight < height * 2)
+})
+
 function measure(page) {
-  const full = {}
+  const full = {}, tight = {}
   page.querySelector('deck-stage')?.querySelectorAll(SLIDES).forEach((section, index) => {
     if (section.offsetHeight && fitSlide(section)) full[index] = { fill: Math.round(fillOf(section) * 100) / 100, size: sizeFor(section) }
+    else if (section.offsetHeight && isTight(section)) tight[index] = true
   })
-  return full
+  return { full, tight }
 }
 
 /**
  * `page` is the preview's document once it has drawn the deck, `drawn` changes
  * with each drawing, `count` is how many slides the deck has. Gives
- * { full, known }: `full` { index: { fill, size } } of the slides that are too
- * full, how much so and the compact size that would do, if any; `known`
+ * { full, tight, known }: `full` { index: { fill, size } } of the slides that are too
+ * full, how much so and the compact size that would do, if any; `tight`
+ * { index: true } of those that leave a picture hardly any room; `known`
  * whether they have been measured.
  */
 export function useFullSlides({ page, drawn, count }) {
-  const [found, setFound] = useState({ full: {}, known: false })
+  const [found, setFound] = useState({ full: {}, tight: {}, known: false })
   useEffect(() => {
     if (!page) return
     let stopped = false
     const look = async () => {
       await settled(page)
       if (stopped || !page.defaultView || page.querySelector('deck-stage')?.querySelectorAll(SLIDES).length !== count) return
-      const full = measure(page)
-      setFound(now => now.known && JSON.stringify(now.full) === JSON.stringify(full) ? now : { full, known: true })
+      const next = measure(page)
+      setFound(now => now.known && JSON.stringify([now.full, now.tight]) === JSON.stringify([next.full, next.tight]) ? now : { ...next, known: true })
     }
     const timer = setTimeout(look, WAIT)
     return () => { stopped = true; clearTimeout(timer) }

@@ -45,7 +45,7 @@ export const MEASURE = `(() => {
   const seen = new Set()
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
     const element = text.parentElement
-    if (!text.textContent.trim() || seen.has(element) || element.closest('.slide-ink, .katex-mathml, [aria-hidden="true"], .slide--full-bleed-image .slide-bg')) continue
+    if (!text.textContent.trim() || seen.has(element) || element.closest('.slide-ink, .dataview-sr, .katex-mathml, [aria-hidden="true"], .slide--full-bleed-image .slide-bg')) continue
     seen.add(element)
     const style = getComputedStyle(element)
     if (style.visibility === 'hidden' || Number(style.opacity) === 0 || element.closest('[data-step]:not([data-step-visible])')) continue
