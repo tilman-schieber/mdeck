@@ -7,6 +7,9 @@
 - A talk in Arabic, Farsi or Hebrew whose language is only in its file name (`slides.ar.md`) runs from right to left in the editor, too. Before, it did so only in the talk.
 - mdeck comes with two example talks: “Why is the sky blue?” is a finished talk, and “Tour of mdeck” teaches how to make one. The tour has six chapters now, with new slides about other kinds of charts, diagrams and a layout of your own, in English, German and Arabic. The project update, the Python lesson and the custom layout deck are no longer offered as examples.
 - **Run** and **Copy** stand on the code's own field, in every theme. Before, the slide's background showed as a strip between the code and its output.
+- The skill for AI assistants (`mdeck skill`) knows smaller text on a full slide (`compact`), and starts from `mdeck import` when you give the assistant a PowerPoint file. Install the skill again to get this version.
+- Layouts you make yourself are stable from 4.0 on: the format of their `extension.toml` and what the [layout reference](https://github.com/tilman-schieber/mdeck/blob/main/docs/reference/layouts.md) names from `mdeck/layout` keep working in every 4.x version. Dataviews stay experimental.
+- Fixed: an option of a layout of your own that is named like a setting of the slide, such as `time` or `hidden`, took the value of that setting. Now it is set only under `props:`.
 - Fixed: the guides said that JavaScript on a slide runs in the page of the talk. It runs in a page of its own, closed off from the slides.
 
 ## 4.0.0-beta.4 — 2026-12-26

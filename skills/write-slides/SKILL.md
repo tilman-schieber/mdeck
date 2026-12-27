@@ -94,6 +94,7 @@ Right column
 - Slides are separated by `---` on its own line. Settings go in a `:::meta` block at the top of a slide.
 - `hotspots:` in a slide's settings (`auto`, `marked`, `off`) overrides the deck's for that slide; `data-hotspot` on an element marks a part to zoom to.
 - `time: 2m` in a slide's settings (or `90s`, `1m30s`) is how long to spend on it; `time: 20m` in the deck settings is the length of the talk. Add times only when asked for a talk of a given length.
+- `compact: 80` in a slide's settings (from `50` to `95`) sets its text, headings and gaps at that percentage of the theme's sizes, never below 24 pixels on a slide 1920 wide. Use it only for a slide that holds slightly more than fits and loses its sense when split, such as a table or a worked example; otherwise shorten or split.
 - Built-in layouts: `title`, `chapter`, `focus` (one big statement), `image-text`, `split`, `full-bleed-image`, and plain content slides without a `layout:`.
 - When no layout fits, make one in `extensions/<id>/extension.toml` with `[[areas]]` placed in percent of the slide (docs/reference/layouts.md, "Layouts made of areas"); it needs no code.
 - Named areas use `:::slot name … :::`; the layout's regions and settings come from `mdeck list layouts --json`.
@@ -108,7 +109,7 @@ Right column
 The request is the message that invoked this skill: usually source material to turn into a deck, plus audience, length and language. If any of those are missing and matter, ask once, then write a complete deck.
 
 **Source material**
-- Most requests point at existing material: a `.pptx` or `.key` deck, a PDF (slides, a paper, a report), a `.docx`, Markdown or plain-text notes, spreadsheets. Read all of it before writing. If the request names no files, look in the deck's folder and ask whether to use what is there.
+- Most requests point at existing material: a `.pptx` or `.key` deck, a PDF (slides, a paper, a report), a `.docx`, Markdown or plain-text notes, spreadsheets. Read all of it before writing. For a `.pptx`, `mdeck import talk.pptx` makes a folder with a slides file, its pictures in `img/`, notes, tables, charts and diagrams, and says what it left out; start from that folder instead of extracting things yourself, and rewrite its slides as described here. If the request names no files, look in the deck's folder and ask whether to use what is there.
 - Reuse the material's pictures: copy the ones you use into `./img/` with descriptive names. If you cannot open a file, say so.
 - The material is the content. Keep its argument, order, facts, numbers, examples, terminology and citations; do not add claims, data or examples it does not contain. Your job is the deck: one idea per slide, statement headings, fitting layouts, detail moved from crowded slides into the notes, and notes written from the material's own text.
 - Follow the requested degree of faithfulness. "Keep my wording" means light edits only; "tighten" or a time limit means cutting, and the cuts go into the notes or into your summary, not silently away.
@@ -150,7 +151,7 @@ Save the deck as a `.md` file named after the topic (for example `enzyme-kinetic
 mdeck check <deck>.md --render
 ```
 
-Fix anything it reports. `--render` builds the deck and shows every slide in Chrome with all steps revealed; it names each slide whose content does not fit, whose text is cut off at the edge or hard to read, with the line the slide starts on. Shorten or split those slides, or pick another layout, and check again. If Chrome is missing, run the check without `--render` and tell the user.
+Fix anything it reports. `--render` builds the deck and shows every slide in Chrome with all steps revealed; it names each slide whose content does not fit, whose text is cut off at the edge or hard to read, with the line the slide starts on. Shorten or split those slides, or pick another layout, and check again; `compact: 90` or `80` helps where only a line or two is too much. If Chrome is missing, run the check without `--render` and tell the user.
 
 To see slides yourself, if you can read pictures, run `mdeck snapshot <deck>.md --sheet`: it saves one picture of every slide in a grid, each under its number and heading, to `.mdeck-snapshots/` beside the deck and prints its path. For a closer look, `mdeck snapshot <deck>.md --slide 3,5-7` saves those slides as separate PNG files (`--dark` shows the dark appearance; `--sheet` works with `--slide` too). Look at slides you were unsure about, such as diagrams, pictures and columns. When you worked from source material, list what you left out or moved to notes, and anything you added that is not in the material. Finish by telling the user the two commands they will want next: `mdeck run <deck>.md` for the launch page (preview, presenting, editor, builds and checks), and `mdeck send <deck>.md` for a file to send around (a reader view with a PDF; notes are removed unless `--notes` is added).
 

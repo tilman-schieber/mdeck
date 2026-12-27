@@ -9,7 +9,7 @@ layouts. A dataview is an extension like a layout or a theme: a folder with an
 (any folder below it), installed for the user, or built in.
 
 > **Experimental.** The dataview manifest and `mdeck/dataview` may still
-> change in a minor release, as layouts may.
+> change in a minor release.
 
 ```text
 extensions/

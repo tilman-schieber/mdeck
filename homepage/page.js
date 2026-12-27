@@ -13,11 +13,18 @@ const FEATURES = [
   ['citations', 'Cite your sources', 'A slide with citations and its references at the foot, next to a slide with all references', 'Cite as in a paper, from the reference file you already have. The list of references writes itself.', 'more-content.html#cite-a-source'],
   ['reader', 'Send one file', 'A talk on a laptop with an outline of its slides, and on a phone in reading mode', 'Your talk becomes a single file that opens in any browser, also offline, with a PDF inside.', 'sharing.html'],
 ]
+// What the editor does, below its picture (tools/editor-image.mjs).
+const EDITING = [
+  ['Click and type', 'Write on the slide itself and drag things where you want them. When a slide gets too full, the editor offers to split it.', 'editing.html'],
+  ['Show numbers and connections', 'Turn numbers from Excel into a chart, or a list into a timeline, a cycle or a tree.', 'editing.html#diagrams'],
+  ['Ask AI, if you like', 'Connect an AI service of your choice and say what to change. You see each change before you accept it.', 'editing.html#ask-an-ai'],
+]
 const THEMES = [['editorial', 'Editorial'], ['bauhaus', 'Bauhaus'], ['cinema', 'Cinema'], ['terminal', 'Terminal'], ['sketch', 'Sketch'], ['bento', 'Bento'], ['riso', 'Riso'], ['wayfinding', 'Wayfinding']]
 const TRY = [['neue', 'Neue', 'light'], ['work', 'Work', 'light'], ['academic', 'Academic', 'light'], ['minimal', 'Minimal', 'light'], ['plain', 'Plain', 'light'], ['glass', 'Glass', 'light']]
 
 export function homepage({ version, appearances = {} }) {
   const features = FEATURES.map(([picture, title, alt, text, href]) => `<li><a href="docs/${href}"><img src="docs/images/features/${picture}.webp" alt="${alt}" width="900" height="500" loading="lazy"><h3>${title}</h3></a><p>${text}</p></li>`).join('\n')
+  const editing = EDITING.map(([title, text, href]) => `<li><a href="docs/${href}"><h3>${title}</h3></a><p>${text}</p></li>`).join('\n')
   const themes = THEMES.map(([id, title]) => `<li><a href="themes/?theme=${id}"><img src="themes/previews/themes/${id}.webp" alt="" width="640" height="360" loading="lazy"><span>${title}</span></a></li>`).join('\n')
   const picker = TRY.map(([id, title], i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-theme="${id}" data-appearance="${appearances[id] ?? 'light'}"><img src="docs/images/themes/${id}-thumb.webp" alt="" width="160" height="90"><span>${title}</span></button>`).join('')
   return `<!doctype html>
@@ -44,6 +51,13 @@ export function homepage({ version, appearances = {} }) {
 <iframe title="An example talk" src="example.html?embedded=1&amp;controls=1&amp;draw=1&amp;palette=&amp;appearance=" loading="lazy"></iframe>
 <div class="preview-controls"><span>Use the arrow keys, or move over the slide for its buttons.</span><div class="appearance-switch" role="radiogroup" aria-label="Light or dark"><button type="button" role="radio" data-set-appearance="light">Light</button><button type="button" role="radio" data-set-appearance="dark">Dark</button></div></div>
 <div class="theme-picker" role="radiogroup" aria-label="Theme">${picker}</div></figure></section>
+
+<section aria-labelledby="make"><h2 id="make">Make your slides in the browser</h2>
+<p>Text, pictures, charts and polls are one click away, and your notes stand below the slide.</p>
+<a class="editor-picture" href="${EDITOR}"><img src="docs/images/features/editor.webp" alt="The editor with a slide's bar chart selected: the slides on the left, the chart's numbers on the right, the notes below" width="2720" height="1600" loading="lazy"></a>
+<ul class="feature-list">
+${editing}
+</ul></section>
 
 <section aria-labelledby="does"><h2 id="does">For the talk itself</h2>
 <ul class="feature-list">

@@ -1,12 +1,17 @@
 // Typed layout properties: shared by CLI validation, discovery and rendering.
 // Built-in layout manifests live in assets/extensions/layouts/*/extension.toml.
 
+// Settings of the slide itself. A layout may have a property of the same name:
+// that one is set under `props:` only. A new slide setting belongs here, so
+// that it never reaches the layouts people have made.
+export const SLIDE_OWN = new Set(['layout', 'id', 'props', 'hotspots', 'time', 'hidden', 'compact'])
+
 export function resolveLayoutProps(manifest, meta = {}) {
   const result = {}
   for (const [key, schema] of Object.entries(manifest.properties ?? {})) {
     if (schema.default !== undefined) result[key] = structuredClone(schema.default)
-    // Preserve legacy top-level fields for built-in layouts.
-    if (meta[key] !== undefined) result[key] = meta[key]
+    // Fields such as `image:` may stand outside `props:`, as before layouts had properties.
+    if (meta[key] !== undefined && !SLIDE_OWN.has(key)) result[key] = meta[key]
   }
   return { ...result, ...(meta.props ?? {}) }
 }
