@@ -7,17 +7,19 @@ import { unzip } from './zip.js'
 const refuse = message => { throw Object.assign(new Error(message), { status: 415 }) }
 const MAX_ROWS = 20000
 
-// How a number is meant, by the format its cell has: 'date', 'month', 'year', 'time', 'percent' or null.
+// How a number is meant, by the format its cell has: 'date', 'month', 'year', 'time', 'duration', 'percent' or null.
 export function kindOfFormat(code) {
   // What stands in quotes, in [brackets] or after a backslash is not part of the pattern.
   const plain = code.split(';')[0].replace(/"[^"]*"|\\.|_.|\*./g, '').replace(/\[(?![hms]+\])[^\]]*\]/gi, '').toLowerCase()
   if (plain.includes('%')) return 'percent'
   if (/general|[0#?]/.test(plain) && !/[dy]/.test(plain)) return null
+  // In [brackets] hours go on after 24, as in a sum of working hours.
+  if (/\[[hms]+\]/.test(plain)) return 'duration'
   if (/d/.test(plain)) return 'date'
   if (/y/.test(plain)) return /m/.test(plain) ? 'month' : 'year'
   return /[hs]/.test(plain) ? 'time' : /m/.test(plain) ? 'month' : null
 }
-const BUILT_IN = { 9: 'percent', 10: 'percent', 14: 'date', 15: 'date', 16: 'date', 17: 'month', 18: 'time', 19: 'time', 20: 'time', 21: 'time', 22: 'date', 45: 'time', 46: 'time', 47: 'time' }
+const BUILT_IN = { 9: 'percent', 10: 'percent', 14: 'date', 15: 'date', 16: 'date', 17: 'month', 18: 'time', 19: 'time', 20: 'time', 21: 'time', 22: 'date', 45: 'time', 46: 'duration', 47: 'time' }
 
 // The digits a person typed, without the noise of binary fractions.
 const written = value => String(Number(value.toPrecision(15)))
@@ -25,11 +27,13 @@ const two = n => String(n).padStart(2, '0')
 function shown(value, kind, from1904) {
   if (kind === 'percent') return `${written(value * 100)}%`
   if (!kind) return written(value)
-  const minutes = Math.round((value % 1) * 1440)
-  const time = `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`
+  const all = Math.round(value * 1440)
+  if (kind === 'duration') return `${all < 0 ? '-' : ''}${two(Math.floor(Math.abs(all) / 60))}:${two(Math.abs(all) % 60)}`
+  const minutes = all % 1440
+  const time = `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`
   if (kind === 'time' && value < 1) return time
   // Day 60 of Excel is 29 February 1900, which never was.
-  const days = Math.floor(value) + (from1904 ? 1462 : value < 60 ? 1 : 0)
+  const days = Math.floor(all / 1440) + (from1904 ? 1462 : value < 60 ? 1 : 0)
   const date = new Date(Date.UTC(1899, 11, 30) + days * 86400000)
   if (Number.isNaN(date.getTime())) return written(value)
   const day = date.toISOString().slice(0, 10)

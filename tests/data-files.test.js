@@ -95,3 +95,15 @@ test('changes to a linked file are saved together, taken back, and never put ove
   assert.equal(text, 'a;b\r\n1;5\r\n')
   assert.equal(file.state.error, null)
 })
+
+test('a file that was gone for a moment shows again, also with the same numbers', async () => {
+  let gone = false
+  const file = createDataFile('x.csv', { load: async () => { if (gone) throw Object.assign(new Error('There is no x.csv'), { status: 404 }); return { text: 'a,b\n1,2\n' } }, save: async () => {} })
+  await file.read()
+  gone = true
+  await file.read()
+  assert.equal(file.state.table, null)
+  gone = false
+  await file.read()
+  assert.deepEqual([file.state.error, file.state.table.rows], [null, [['a', 'b'], ['1', '2']]])
+})

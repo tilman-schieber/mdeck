@@ -18,7 +18,7 @@ export function createDataFile(file, { load = loadDataFile, save = saveDataFile,
     if (timer || writing) return
     try {
       const { text } = await load(file)
-      if (timer || writing || text === saved) return
+      if (timer || writing || (text === saved && state.table)) return
       saved = text
       first = null
       set({ table: tableOf(text), error: null, changed: false })

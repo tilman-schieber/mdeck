@@ -9,7 +9,7 @@ const book = (sheets, { date1904 = false } = {}) => zipSync(Object.fromEntries(O
   'xl/workbook.xml': `<workbook xmlns:r="x"><workbookPr${date1904 ? ' date1904="1"' : ''}/><sheets>${sheets.map(({ name, state }, i) => `<sheet name="${name}" sheetId="${i + 1}"${state ? ` state="${state}"` : ''} r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
   'xl/_rels/workbook.xml.rels': `<Relationships>${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`,
   'xl/sharedStrings.xml': '<sst><si><t>Month</t></si><si><r><t>k</t></r><r><t xml:space="preserve">g &amp; more</t></r><rPh><t>aid</t></rPh></si><si><t>Our harvest</t></si></sst>',
-  'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="mmm\\ yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00\\ &quot;days&quot;"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="10"/><xf numFmtId="14"/></cellXfs></styleSheet>',
+  'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="mmm\\ yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00\\ &quot;days&quot;"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="10"/><xf numFmtId="14"/><xf numFmtId="46"/></cellXfs></styleSheet>',
   ...Object.fromEntries(sheets.map(({ rows, cols = '' }, i) => [`xl/worksheets/sheet${i + 1}.xml`, `<worksheet>${cols}<sheetData>${rows.join('')}</sheetData></worksheet>`])),
 }).map(([name, text]) => [name, strToU8(text)])))
 
@@ -30,6 +30,11 @@ test('a sheet becomes a table: numbers, dates, percentages and results, without 
   assert.equal((await readXlsx(book([days], { date1904: true })))[0].rows[1][0], '2028-03-16 14:30')
 })
 
+test('hours go on after 24 where Excel counts them, and a time just before midnight is the next day', async () => {
+  const hours = { name: 'Hours', rows: [row(1, ['<c t="str"><v>Task</v></c>', '<c t="str"><v>Hours</v></c>']), row(2, ['<c t="str"><v>Sowing</v></c>', '<c s="5"><v>1.25</v></c>']), row(3, ['<c s="4"><v>45366.99995</v></c>', '<c s="5"><v>0.25</v></c>'])] }
+  assert.deepEqual((await readXlsx(book([hours])))[0].rows, [['Task', 'Hours'], ['Sowing', '30:00'], ['2024-03-16', '06:00']])
+})
+
 test('what is no table or no Excel file is said', async () => {
   await assert.rejects(readXlsx(strToU8('hello, this is not a zip file')), /not an Excel file/)
   await assert.rejects(readXlsx(Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0])), /old .xls/)
@@ -39,7 +44,7 @@ test('what is no table or no Excel file is said', async () => {
 })
 
 test('formats say what a number is', () => {
-  for (const [code, kind] of [['General', null], ['0.00', null], ['#,##0 "Mio"', null], ['[Red]0.0', null], ['0%', 'percent'], ['dd.mm.yyyy', 'date'], ['[$-407]d. mmmm yyyy;@', 'date'], ['mmm yy', 'month'], ['yyyy', 'year'], ['hh:mm', 'time'], ['[h]:mm', 'time']]) assert.equal(kindOfFormat(code), kind, code)
+  for (const [code, kind] of [['General', null], ['0.00', null], ['#,##0 "Mio"', null], ['[Red]0.0', null], ['0%', 'percent'], ['dd.mm.yyyy', 'date'], ['[$-407]d. mmmm yyyy;@', 'date'], ['mmm yy', 'month'], ['yyyy', 'year'], ['hh:mm', 'time'], ['[h]:mm', 'duration'], ['[mm]:ss', 'duration']]) assert.equal(kindOfFormat(code), kind, code)
 })
 
 test('columns without a name or with the same one get one of their own', () => {
