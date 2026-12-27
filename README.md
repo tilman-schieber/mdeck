@@ -226,8 +226,8 @@ complete folder.
 | [Why is the sky blue?](examples/blue-sky/slides.md) | Neue | A talk as you would give it, on the built-in layouts: a title slide, numbered chapters, pictures, a drawing that builds up, charts, key figures, a timeline, a formula with code to run, a poll, a table and sources |
 | [Tour](examples/showcase/slides.en.md) | Neue | Start here: each slide shows the Markdown beside what it becomes, from headings to layouts, live code, citations, notes, drawing, zooming into a part, timing the talk, a poll, a word cloud and reactions from the room, and sharing; in English, [German](examples/showcase/slides.de.md) and [Arabic](examples/showcase/slides.ar.md) |
 | [Python](examples/python/slides.en.md) | Academic | A real lesson: live code to try out, points revealed step by step, notes on every slide, a poll to check understanding; in English, [German](examples/python/slides.de.md), [Hindi](examples/python/slides.hi.md) and [Farsi](examples/python/slides.fa.md), switched in the presenter view |
-| [Project update](examples/project-update/slides.md) | Work | A short talk for a team, to copy and change: key figures, a bar chart, two columns and a poll |
-| [Custom layouts](examples/custom-layouts/slides.md) | Neue | A deck-local comparison design and named regions |
+| [Project update](examples/project-update/slides.md) | Work | Showing numbers: key figures, bar and line charts, a scatter plot, a heatmap, a table and a plan, with a note on each about when to use it |
+| [Custom layouts](examples/custom-layouts/slides.md) | Neue | Making your own layout: one placed in percent without code, one with a little code, and the settings of both |
 
 ## Made at FHNW
 

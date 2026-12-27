@@ -1,0 +1,36 @@
+schema = 1
+kind = "layout"
+id = "key-number"
+title = "Key number"
+description = "One number on a field of the accent colour, with a heading and text beside it."
+frame = "none"
+
+# Made of areas: no code, only where things stand, in percent of the slide.
+
+[[areas]]
+kind = "slot"
+name = "number"
+x = 0
+y = 0
+width = 36
+height = 100
+background = "accent"
+align = "center"
+valign = "middle"
+size = 500
+color = "on-accent"
+
+[[areas]]
+kind = "title"
+x = 42
+y = 24
+width = 50
+height = 22
+valign = "bottom"
+
+[[areas]]
+kind = "text"
+x = 42
+y = 50
+width = 50
+height = 36

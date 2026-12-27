@@ -8,6 +8,7 @@ meta:
   organization: "Science after work"
   date: "1 October 2026"
 bibliography: refs.bib
+nocite: [tyndall1869, rayleigh1899]
 hotspots: auto
 reactions: true
 ---
@@ -123,21 +124,19 @@ Three clicks, one for each reason. All three together make the difference: none 
 :::
 
 ---
-# It took fifty years to be sure
+# It took thirty years to be sure
 
 :::diagram timeline
-- 1859
+- 1869
   - **Tyndall** sees fine particles scatter blue light
 - 1871
   - **Strutt** finds the law
-- 1899
+- 1899 {accent}
   - The same man, now **Lord Rayleigh**: air alone is enough
-- 1910 {accent}
-  - **Einstein** calculates it from the molecules
 :::
 
 :::notes
-Tyndall shone light through a tank with a fine haze in it, and the haze looked blue from the side. For a long time people thought the sky needed dust or droplets for that. It does not: the air itself scatters the light.
+Tyndall shone light through a tube with a fine haze in it, and the haze looked blue. For a long time people thought the sky needed dust or droplets for that. It does not: the air itself scatters the light.
 :::
 
 ---
@@ -264,5 +263,5 @@ Leave this one up for the questions.
 <bibliography />
 
 :::notes
-This list writes itself from the works cited on the slides.
+This list writes itself from the works cited on the slides, and the two that `nocite` adds for the timeline.
 :::

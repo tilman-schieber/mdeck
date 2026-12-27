@@ -134,6 +134,7 @@ test('every helper keeps the example decks valid', () => {
   const path = 'examples/custom-layouts/slides.md'
   const layouts = layoutManifests(path)
   let deck = clean(readFileSync(path, 'utf8'))
+  const before = deck.slides.length
   const check = source => { deck = parse(source); assert.deepEqual(validateDeck(deck, { layouts }), []) }
   check(setRegion(deck, 'deployment-options', 'left', '## Left\n\nChanged'))
   check(setSlideMeta(deck, 'deployment-options', { props: { ratio: [1, 1], emphasis: 'left' }, section: 'Intro' }))
@@ -141,7 +142,7 @@ test('every helper keeps the example decks valid', () => {
   check(setDeckConfig(deck, { palette: 'paper', appearance: 'dark' }))
   check(insertSlide(deck, 1, layouts.split.starter).source)
   check(moveSlide(deck, 'built-in-regions', 0).source)
-  assert.equal(deck.slides.length, 3)
+  assert.equal(deck.slides.length, before + 1)
   assert.equal(deck.slides[1].regions.left.content, '## Left\n\nChanged')
   assert.deepEqual(deck.deckConfig, { theme: 'neue', meta: { title: 'Deck-local layouts' }, palette: 'paper', appearance: 'dark' })
 })

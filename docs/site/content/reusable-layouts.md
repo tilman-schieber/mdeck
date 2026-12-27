@@ -42,7 +42,7 @@ Replace the example words, leaving the named areas and settings in place. If you
 
 ## Understand the comparison example
 
-The example shipped with this project contains two slides. The first uses an extra layout called `comparison`. The second uses the usual `split` layout with a list that appears one point at a time.
+The example shipped with this project shows how to make a layout. Its first slide uses an extra layout called `comparison`, and the slides after it explain how that layout and a simpler one, `key-number`, are made.
 
 Open it from the project folder:
 
