@@ -39,3 +39,4 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           MDECK_CHROME="$MDECK_CHROME" npm run test:offline
       - run: npm run test:browser-editor
+      - run: npm run test:folder

@@ -52,6 +52,7 @@ npm test                 # unit and integration tests
 npm run test:browser     # real-Chrome check, also run in CI (set MDECK_CHROME if needed)
 npm run test:themes      # every theme, light and dark, on every layout: fit, cut-off text, contrast (CI)
 npm run test:server      # `mdeck run --server` through a local server, with Chrome as the iPad
+npm run test:folder      # the editor on the web working in a folder, in a real Chrome (CI)
 npm run test:offline     # the editor on the web without a network, in a real Chrome (CI)
 npm run test:docs        # builds the documentation site and checks its live preview (CI)
 npm run test:canvas          # editing on the slide, in real Chrome

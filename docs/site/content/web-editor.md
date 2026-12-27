@@ -8,7 +8,7 @@ The first time, it asks what you would like to present. **Just look around first
 
 - **Start a new talk** asks for a title. Paste an outline too, if you have one, and each line becomes a slide with its points.
 - **Open an mdeck file** opens a `.mdeck` file: a talk you downloaded, or one that someone sent you.
-- **Import** brings a talk from elsewhere. From **a PowerPoint file** come the text, tables, charts, pictures and notes; the design is one of mdeck's own themes. **An mdeck folder** is for talks made with the `mdeck` command: choose the folder that has the `slides.md`. The editor works on a copy.
+- **Import** brings a talk from elsewhere. From **a PowerPoint file** come the text, tables, charts, pictures and notes; the design is one of mdeck's own themes. In Chrome and Edge on a computer, **Work in a folder** opens a talk in a folder and [saves every change there](#work-in-a-folder). In other browsers, **An mdeck folder** opens a copy: choose the folder that has the `slides.md`.
 - The examples are finished talks to copy and change.
 
 Then click a text on the slide and type. [Edit slides in your browser](editing.html) explains the rest: pictures, charts, polls, layouts, and asking an AI.
@@ -18,6 +18,23 @@ Then click a text on the slide and type. [Edit slides in your browser](editing.h
 Your talk stays in the browser you made it in. It is not uploaded, so nobody else can see it, and your other devices do not have it either.
 
 **Download the talks you want to keep.** **Download** in the menu saves the whole talk as one `.mdeck` file. Open that file in the editor on any computer to go on there. Your talks are deleted when you clear the site's data in your browser or close a private window. Safari may also delete them when you do not open the editor for a week, unless you put it on your Dock or Home Screen.
+
+In Chrome and Edge you can also keep a talk in a folder on your computer, which none of this deletes.
+
+## Work in a folder
+
+In Chrome and Edge on a computer, the editor can save every change straight into a folder. The talk is then an ordinary `.md` file with its pictures beside it: keep it in Git, back it up, or open it in your text editor.
+
+- **A talk that is in a folder already:** choose **New, open, your talks…** and **Work in a folder**, and pick the folder. An empty folder starts a new talk.
+- **The talk that is open:** choose **Keep in a folder…** in the menu. If the folder you pick has other files in it, the talk gets a folder of its own inside.
+
+Your browser asks whether the editor may save there. When you come back another day it may ask again: press **Allow saving** above the slides, and choose **Allow on every visit** if your browser offers it.
+
+What Git, your text editor or another program changes in the folder shows in the editor after a few seconds. While you present, or while the editor is behind another tab, that waits. If a file was changed in the folder and in the editor, the editor asks which version should stay. If the folder is moved, its disk is not connected, or a Git branch does not have the talk, your changes are kept in the browser and the editor says so.
+
+The editor leaves hidden files and folders such as `.git` alone, and makes no commits itself. A theme you installed in the browser stays there; [share or download](sharing.html) the talk to take it along. **Folder “…”** in the menu has **Stop saving there**: the files stay in the folder, and the talk in the browser.
+
+Firefox, Safari, phones and tablets do not let a website save into a folder. There, use **Download**, or `mdeck edit` on the [command line](install.html).
 
 Asking an AI is different: then the text of your talk goes to the service you chose. [What it gets](editing.html#connect-a-service) is described there.
 
@@ -55,4 +72,4 @@ In the [theme gallery](https://mdeck.tilmans.ch/themes/), choose a look and pres
 
 ## The editor or the command line?
 
-Both use the same slides, and a talk can move between them at any time. Use the [command line](install.html) when you want your talks as files in a folder, to edit them with your own text editor, keep them in Git, let an AI assistant such as Claude Code work on them, or make many files at once.
+Both use the same slides, and a talk can move between them at any time. In Chrome and Edge the editor on the web can [work in a folder](#work-in-a-folder), too. Use the [command line](install.html) when you want that in every browser, or to let an AI assistant such as Claude Code work on them, or make many files at once.
