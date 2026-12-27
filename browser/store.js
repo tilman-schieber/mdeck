@@ -19,7 +19,8 @@ export const OPEN_CACHE = 'mdeck-browser-open'
 // A deck record: `source` and its version `hash`; `id` names the opened deck
 // and its files; `file` the slide file's name; `folder` the deck's; `trusted`
 // whether its own code may run; `kept` the version last opened or downloaded;
-// `changed` when it was last opened or written.
+// `changed` when it was last opened or written; `disk` the name of the folder
+// on this computer that it is kept in step with (folderSync.js), if there is one.
 export function createStore({ example, storage = globalThis.localStorage, newHash = () => crypto.randomUUID() }) {
   const first = { source: example.source, hash: 'example', id: `example-${example.id}`, file: example.file, folder: 'example-talk', trusted: false, kept: 'example' }
   const read = () => {
@@ -34,7 +35,7 @@ export function createStore({ example, storage = globalThis.localStorage, newHas
   // The open deck makes room for `next`. The example nobody changed is not kept.
   const change = next => {
     const current = read()
-    if (current.hash !== first.hash && current.id !== next.id) storage.setItem(SHELF + current.id, JSON.stringify(current))
+    if ((current.hash !== first.hash || current.disk) && current.id !== next.id) storage.setItem(SHELF + current.id, JSON.stringify(current))
     save(next)
     storage.removeItem(SHELF + next.id)
   }
@@ -52,9 +53,14 @@ export function createStore({ example, storage = globalThis.localStorage, newHas
       save({ ...current, source, hash, changed: Date.now() })
       return { ok: true, hash }
     },
-    open({ source, file, folder, trusted, id }) {
+    open({ source, file, folder, trusted, id, disk }) {
       const hash = newHash()
-      change({ source, hash, id, file, folder, trusted, kept: hash, changed: Date.now() })
+      change({ source, hash, id, file, folder, trusted, kept: hash, changed: Date.now(), ...(disk ? { disk } : {}) })
+    },
+    /** Names the folder the open deck is kept in step with; null for none any more. */
+    setDisk(disk) {
+      const { disk: before, ...deck } = read()
+      save(disk ? { ...deck, disk } : deck)
     },
     /** The kept decks that are not open, the last used first. */
     shelf() {
@@ -75,6 +81,21 @@ export function createStore({ example, storage = globalThis.localStorage, newHas
     trust() { save({ ...read(), trusted: true }) },
     drop(id) { storage.removeItem(SHELF + id) },
     markKept(hash) { save({ ...read(), kept: hash }) },
+  }
+}
+
+// The files of a deck that changed here and are not in its folder yet, an
+// entry each: several windows write them. Its value is new with each change.
+const TOUCHED = 'mdeck-browser-touched:'
+export const isTouch = key => key.startsWith(TOUCHED)
+export function createTouched(id, { storage = globalThis.localStorage, newToken = () => crypto.randomUUID() } = {}) {
+  const start = `${TOUCHED}${id}:`
+  return {
+    all: () => new Map(Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(key => key.startsWith(start)).map(key => [key.slice(start.length), storage.getItem(key)])),
+    add: path => storage.setItem(start + path.normalize('NFC'), newToken()),
+    token: path => storage.getItem(start + path) ?? undefined,
+    remove(path, token) { if (storage.getItem(start + path) === token) storage.removeItem(start + path) },
+    clear() { for (const path of this.all().keys()) storage.removeItem(start + path) },
   }
 }
 

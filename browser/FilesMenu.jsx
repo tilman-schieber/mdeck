@@ -3,6 +3,7 @@
 // packages from npm its own code uses.
 import { useRef, useState } from 'preact/hooks'
 import { deck, store, base, openCache, putFiles, readAgain } from './deck.js'
+import { settle } from './folderSync.js'
 import { files } from './node/fs.js'
 import { deckRoot } from './paths.js'
 import { keptFiles, PACKAGES } from './store.js'
@@ -61,7 +62,7 @@ export function FilesMenu({ flush, commands }) {
   })
   const edit = path => {
     const text = files.get(inDeck(path)) ?? ''
-    setView({ ...view, name: 'edit', path, text, table: DATA.test(path) ? tableOf(text) : null, error: null })
+    setView({ ...view, name: 'edit', path, text, was: text, table: DATA.test(path) ? tableOf(text) : null, error: null })
   }
   const write = guarded(async event => {
     event.preventDefault()
@@ -69,6 +70,9 @@ export function FilesMenu({ flush, commands }) {
     if (!path) throw new Error('The file needs a name, such as components/Clock.jsx')
     if (view.fresh && (view.list.some(file => file.path === path) || path === view.now.file)) return setView({ ...view, error: `There is a ${path} already` })
     if (view.fresh && !TEXT.test(path)) return setView({ ...view, error: 'The name needs an ending that says what it is, such as .jsx, .csv or .bib' })
+    // Git, say, or another window, while the form was open.
+    const now = view.fresh ? undefined : files.get(inDeck(path)) ?? ''
+    if (!view.fresh && now !== view.was) return setView({ ...view, was: now, error: `${path} was changed elsewhere in the meantime. Save again to replace that version with yours, or go back to keep it.` })
     await put({ [path]: bytes(view.table ? csvOf(view.table) : view.text) }, `Saved ${path}.`)
   })
   const fetchThem = guarded(async (newest = false) => {
@@ -109,7 +113,7 @@ export function FilesMenu({ flush, commands }) {
             <button class="btn" onClick={() => setView({ ...view, name: 'edit', fresh: true, path: '', text: '', table: null, error: null })}>New file…</button>
           </div>
           {view.waits && <><p class="hint-text">This deck has program code that does not run yet. It runs closed off from your other decks and your keys, but it decides what its slides show and do. Let it run only if you trust where it comes from.</p>
-            <div class="polls-actions"><button class="btn is-small" onClick={async () => { await flush(); store.trust(); location.reload() }}>Run the deck's code</button></div></>}
+            <div class="polls-actions"><button class="btn is-small" onClick={async () => { await flush(); await settle(); store.trust(); location.reload() }}>Run the deck's code</button></div></>}
           {view.packages.length > 0 && <><h2>Packages from npm</h2>
             <p class="hint-text">{view.packages.map(ref => `${ref}${view.lacking.includes(ref) ? ' (missing)' : ''}`).join(', ')}{view.lacking.length > 0 ? '. They run with the deck\'s code, so get them only if you trust them.' : ''}</p>
             <div class="polls-actions">{view.lacking.length > 0 ? <button class="btn is-small" onClick={() => fetchThem()}>Get them from npm</button> : <button class="btn is-small" onClick={() => fetchThem(true)}>Get the newest versions</button>}</div></>}

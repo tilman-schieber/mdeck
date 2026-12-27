@@ -1,6 +1,6 @@
 // Stands in for src/runtime/deckWrites.js: times and answers go into the deck
 // kept in this browser.
-import { deckPath, embedded, store, openCache, addFile, base, readAgain } from './deck.js'
+import { deckPath, embedded, store, openCache, addFile, base, readAgain, changing } from './deck.js'
 import { fileUrl, putFile } from './store.js'
 import { deckRoot } from './paths.js'
 import { timesInto } from '../src/build/times.js'
@@ -10,7 +10,7 @@ const inDeck = file => file.slice(deckRoot.length + 1)
 const bytes = text => new TextEncoder().encode(text)
 export async function writeFile(file, text) {
   const cache = await openCache()
-  await putFile(cache, inDeck(file), bytes(text), { base })
+  await changing([inDeck(file)], () => putFile(cache, inDeck(file), bytes(text), { base }))
   await addFile(inDeck(file), new Response(text))
 }
 

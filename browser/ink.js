@@ -24,6 +24,10 @@ export function drawnInk(deck, storage = localStorage) {
   return log.length ? log.reduce(applyOp, savedInk(deck)) : null
 }
 
+/** What tells one state of the drawings made in this browser from another, or null without any. */
+export const inkLog = (deck, storage = localStorage) => { const log = storage.getItem(inkLogKey(deck)); return log && log !== '[]' ? log : null }
+export const isInkLog = key => key.startsWith(LOG)
+
 // Another deck may have a file and slides of the same names.
 export function forgetInk(storage = localStorage) {
   for (const key of Object.keys(storage)) if (key.startsWith(LOG)) storage.removeItem(key)

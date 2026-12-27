@@ -26,7 +26,7 @@ import { SheetDialog } from './SheetDialog.jsx'
 import { PictureDrop } from './Pictures.jsx'
 import { mergeText } from '../../core/mergeText.js'
 import { placePictures, renameTalk, applyCanvasEdit, setSlideProp, replacePicked, isPicked, pickedNow } from '../model.js'
-import { savePictureFile, loadDataFile, loadDrawings, DeckMenu } from '../api.js'
+import { savePictureFile, loadDataFile, loadDrawings, DeckMenu, FolderNotice, folderItem } from '../api.js'
 import { readCodeFile } from '../codeFile.js'
 import { writeCode } from '../objects.js'
 import { dataFileFrom, holdsNumbers, isCancelled, showFor } from '../dataImport.js'
@@ -330,6 +330,7 @@ export function App() {
     web && { icon: 'folder-open', label: 'New, open, your talks…', run: open('decks') },
     web && { icon: 'download', label: 'Download', hint: 'one .mdeck file with everything in it', run: open('download') },
     web && { icon: 'folder', label: 'Files…', run: open('files') },
+    folderItem?.(open('folder')),
     home && { icon: 'home', label: 'Launch page', href: home, target: '_self' },
     '-',
     { icon: 'code', label: panel.view === 'markdown' && panel.open ? 'Hide the slide’s Markdown' : 'Show the slide as Markdown', keys: shownKeys('⌘/'), run: actions.markdown },
@@ -357,6 +358,7 @@ export function App() {
       onUndo={actions.undo} onRedo={actions.redo} onRetry={retry} onInsert={insert} onShare={web ? open('share') : null}
       onData={addData} onPictures={files => { panel.expect(); addPictures(files, picked?.region ? { region: picked.region, caret: picked.end } : {}) }} />
     {state.status === 'conflict' && <ConflictBanner onReload={() => actions.resolve('reload')} onOverwrite={() => actions.resolve('overwrite')} />}
+    {FolderNotice && <FolderNotice saved={state.status === 'saved'} />}
     {state.notice && <div class="banner" role="alert"><span>{state.notice}</span></div>}
     {(languageError ?? languages.error) && <div class="banner" role="alert"><span>The languages of the talk: {languageError ?? languages.error}</span><span class="spacer" /><button class="btn is-small" onClick={() => { setLanguageError(null); languages.refresh() }}>Close</button></div>}
     {importNote && <ImportNote compact={deck.slides.flatMap(({ meta }, index) => meta.compact ? [index] : [])} full={Object.keys(full).map(Number).filter(index => !full[index].size)} onSelect={select} onClose={() => setImportNote(null)} />}

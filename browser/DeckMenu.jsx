@@ -12,6 +12,9 @@ import { FilesMenu } from './FilesMenu.jsx'
 import { Card, NewPicture, PowerPointPicture, FilePicture, FolderPicture } from './StartPictures.jsx'
 import { ShareMenu } from './ShareMenu.jsx'
 import { TalkMenu } from './TalkMenu.jsx'
+import { FolderDialog } from './FolderMenu.jsx'
+import { askAgain, canUseFolders, chooseFolder, deckIn, forgetFolder, lacksChanges, linkDeck, settle } from './folderSync.js'
+import { lookInto, readFiles, textOf } from './folder.js'
 import { forgetTalk } from './live.js'
 import { saveFile } from './saveFile.js'
 import { inkFileFor } from '../src/core/ink.js'
@@ -29,6 +32,8 @@ async function download() {
   const files = Object.fromEntries([...look, ...await Promise.all(kept.map(async ([path, response]) => [path, await bytesOf(response)]))])
   const ink = drawnInk(now)
   if (ink) files[inkFileFor(now.file)] = new TextEncoder().encode(JSON.stringify(ink))
+  // The text of a language that was opened from among the files is newer in the store.
+  delete files[now.file]
   // As application/zip, Safari would unpack it or add .zip to its name.
   saveFile(`${now.folder}.mdeck`, new Blob([deckZip({ ...now, files })], { type: 'application/octet-stream' }))
   store.markKept(now.hash)
@@ -46,8 +51,10 @@ async function openDeck(next, trusted) {
       for (const [path, data] of Object.entries(next.files)) await putFile(cache, path, data, { base })
       await holdFiles(id)
     }
-    store.open({ ...next, trusted, id })
+    if (next.handle) await linkDeck(id, next.handle, next.inFolder)
+    store.open({ ...next, trusted, id, disk: next.handle?.name })
   } catch (error) {
+    if (next.handle) await forgetFolder(id).catch(() => {})
     await globalThis.caches?.delete(cacheName(id))
     throw full(error)
   }
@@ -62,6 +69,7 @@ async function takeUp(id) {
 async function drop(id) {
   store.drop(id)
   forgetTalk(id)
+  if (canUseFolders()) await forgetFolder(id)
   await globalThis.caches?.delete(cacheName(id))
 }
 
@@ -130,6 +138,32 @@ export function DeckMenu({ flush, commands }) {
     const paths = list.map(file => [cleanPath(file.webkitRelativePath || file.name), file]).filter(([path]) => path)
     await read(Object.fromEntries(await Promise.all(paths.map(async ([path, file]) => [path, await bytesOf(file)]))), first.name)
   })
+  // A folder to work in: its talk opens and every change is saved there.
+  const work = guarded(async () => {
+    const handle = await chooseFolder()
+    if (!handle) return
+    setStep({ name: 'busy' })
+    const there = await lookInto(handle)
+    const found = slideFiles(Object.fromEntries([...there.files.keys()].map(path => [path, null])))
+    if (!there.files.size) return setStep({ name: 'new', handle })
+    if (!found.length) throw new Error(`There is no slides file (.md) in the folder “${handle.name}”. To put a talk there, open or start it, then choose “Keep in a folder” in the menu.`)
+    if (found.length === 1) await workOn(there, found[0])
+    else setStep({ name: 'pick', found, pick: path => workOn(there, path) })
+  })
+  const workOn = guarded(async (there, path) => {
+    setStep({ name: 'busy' })
+    const at = path.slice(0, path.lastIndexOf('/') + 1), handle = there.folders.get(at.slice(0, -1))
+    const before = await deckIn(handle, path.slice(at.length))
+    if (before?.id === store.read().id) { await settle(); return setStep(null) }
+    if (before) return await takeUp(before.id)
+    const files = await readFiles(there, at)
+    textOf(files[path])
+    const inFolder = Object.fromEntries(Object.entries(files).map(([name, data]) => [name.slice(at.length), data]))
+    const next = { ...deckFrom(files, path, { name: handle.name }), handle, inFolder }
+    next.folder = handle.name
+    if (next.code || next.outside) setStep({ name: 'check', next })
+    else await open(next, false)
+  })
   const example = guarded(async ({ id, file }) => {
     setStep({ name: 'busy' })
     const response = await fetch(`./_mdeck/examples/${id}.zip`)
@@ -141,9 +175,13 @@ export function DeckMenu({ flush, commands }) {
     const { title, text } = newTalk(Object.fromEntries(new FormData(event.currentTarget)), registry())
     const name = fileNameFor(title)
     if (step.look) await fetchLook(step.look)
-    await open({ source: step.look ? withLook(text, step.look) : text, file: `${name}.md`, folder: name, files: {} }, false)
+    await open({ source: step.look ? withLook(text, step.look) : text, file: `${name}.md`, folder: step.handle?.name ?? name, files: {}, handle: step.handle }, false)
   })
-  const back = guarded(async id => { setStep({ name: 'busy' }); await takeUp(id) })
+  const back = guarded(async kept => {
+    setStep({ name: 'busy' })
+    if (kept.disk && canUseFolders()) await askAgain(kept.id)
+    await takeUp(kept.id)
+  })
   const remove = guarded(async id => { await drop(id); setStep({ name: 'choose' }) })
   // The slides stay as they are; undoing it is choosing the look from before, under Design.
   const dress = guarded(async look => {
@@ -187,10 +225,10 @@ export function DeckMenu({ flush, commands }) {
   const shelf = step?.name === 'choose' ? store.shelf() : []
   const row = kept => {
     const { title, slides } = about(kept)
-    const text = [`${slides} ${slides === 1 ? 'slide' : 'slides'}`, day(kept.changed)].filter(Boolean).join(' · ')
+    const text = [`${slides} ${slides === 1 ? 'slide' : 'slides'}`, day(kept.changed), kept.disk && `folder “${kept.disk}”`].filter(Boolean).join(' · ')
     return <li key={kept.id}>
-      <button class="btn" onClick={() => back(kept.id)}><span>{title}</span> <span class="muted">{text}</span></button>
-      <button class="btn is-small" aria-label={`Delete ${title}`} onClick={() => setStep({ name: 'delete', deck: kept, title })}>Delete</button>
+      <button class="btn" onClick={() => back(kept)}><span>{title}</span> <span class="muted">{text}</span></button>
+      <button class="btn is-small" aria-label={`Delete ${title}`} onClick={guarded(async () => setStep({ name: 'delete', deck: kept, title, lacks: !!kept.disk && (!canUseFolders() || await lacksChanges(kept)) }))}>Delete</button>
     </li>
   }
 
@@ -200,6 +238,7 @@ export function DeckMenu({ flush, commands }) {
     <FilesMenu flush={flush} commands={commands} />
     <ShareMenu flush={flush} commands={commands} />
     <TalkMenu flush={flush} commands={commands} />
+    <FolderDialog flush={flush} commands={commands} />
     {/* No `accept`: phones and tablets do not know .mdeck and would grey it out. */}
     <input ref={zip} class="deck-file" type="file" hidden onChange={picked} />
     <input ref={folder} type="file" webkitdirectory hidden onChange={picked} />
@@ -215,10 +254,12 @@ export function DeckMenu({ flush, commands }) {
             <Card picture={<FilePicture />} title="Open an mdeck file" text="Go on with a talk you downloaded here or got from someone." run={() => zip.current.click()} />
           </div>
           {shelf.length > 0 && <><p class="section-title">Your other talks</p><ul class="deck-list">{shelf.map(row)}</ul></>}
-          <p class="section-title">Import</p>
+          <p class="section-title">{canUseFolders() ? 'Import, or work in a folder' : 'Import'}</p>
           <div class="start-cards">
             <Card picture={<PowerPointPicture />} title="A PowerPoint file" text="Its text, pictures and notes become slides in a new design." run={() => zip.current.click()} />
-            <Card picture={<FolderPicture />} title="An mdeck folder" text="Only if you use mdeck on the command line: the folder with your slides.md." run={() => folder.current.click()} />
+            {canUseFolders()
+              ? <Card picture={<FolderPicture />} title="Work in a folder" text="Opens the talk in it, or starts one. Every change is saved there, ready for Git." run={work} />
+              : <Card picture={<FolderPicture />} title="An mdeck folder" text="Only if you use mdeck on the command line: the folder with your slides.md." run={() => folder.current.click()} />}
           </div>
           <p class="section-title">Or start from an example and make it yours</p>
           <div class="start-cards is-examples">{EXAMPLES.map(item => <Card key={item.id} picture={<img src={`./_mdeck/examples/${item.id}.webp`} alt="" width="640" height="360" />} title={item.title} text={item.description} run={() => start(item)} />)}</div>
@@ -238,14 +279,16 @@ export function DeckMenu({ flush, commands }) {
           <div class="polls-actions"><button class="btn is-primary">Create</button>{leaveButton}</div>
         </form>}
         {step.name === 'delete' && <>
-          <p class="hint-text">{step.title} is deleted from this browser for good.{step.deck.hash !== step.deck.kept && ' Its last changes were not downloaded.'}</p>
+          {step.deck.disk
+            ? <p class="hint-text">{step.title} is taken off this list. Its files stay in the folder “{step.deck.disk}”.{step.lacks && ' Its last changes were not saved there yet and are lost. Open it first to save them.'}</p>
+            : <p class="hint-text">{step.title} is deleted from this browser for good.{step.deck.hash !== step.deck.kept && ' Its last changes were not downloaded.'}</p>}
           <div class="deck-choices">
             <button class="btn" onClick={() => remove(step.deck.id)}>Delete {step.title}</button>
           </div>
         </>}
         {step.name === 'pick' && <>
           <p class="hint-text">Which file has the slides?</p>
-          <div class="deck-choices">{step.found.map(path => <button key={path} class="btn" onClick={() => take(step.files, path, step.from)}>{path}</button>)}</div>
+          <div class="deck-choices">{step.found.map(path => <button key={path} class="btn" onClick={() => step.pick ? step.pick(path) : take(step.files, path, step.from)}>{path}</button>)}</div>
         </>}
         {step.name === 'brought' && <>
           <p class="hint-text">{step.slides === 1 ? 'One slide is' : `${step.slides} slides are`} ready, with a theme of mdeck in place of the design. This stayed behind:</p>
