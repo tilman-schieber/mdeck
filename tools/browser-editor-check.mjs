@@ -113,7 +113,7 @@ try {
   // Opening: the example is there with its pictures, drawn by the deck runtime.
   const page = await browser.open(`${address}editor.html`)
   await page.resize(1440, 860)
-  await until(page, `!!${slide}?.textContent.includes('Why is the sky blue?') && !!${slide}.querySelector('.slide-bg[style*="day.jpg"]')`)
+  await until(page, `!!${slide}?.textContent.includes('Why is the sky blue?') && !!${slide}.querySelector('img.title-image[src*="day.jpg"]')?.naturalWidth`)
   assert.equal(await page.evaluate("fetch('./img/day.jpg').then(r => r.headers.get('Content-Type'))"), 'image/jpeg', 'the example has its pictures')
   // The first time, a dialog asks how to start; staying with the example is an answer, too.
   const welcome = "document.querySelector('.modal[aria-label=\"What would you like to present?\"]')"

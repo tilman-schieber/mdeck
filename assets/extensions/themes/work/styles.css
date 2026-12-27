@@ -137,6 +137,8 @@ strong { font-weight: 600; color: var(--ink); }
   justify-content: flex-start;
   padding-top: 20px;
 }
+/* Key figures alone under the heading stand in the middle of the room below it. */
+.slide-body > h1:first-child + :has(> .dataview--stat):last-child { margin-block: auto; }
 .slide-body h1 {
   font-family: var(--font-display);
   font-size: var(--fs-h);

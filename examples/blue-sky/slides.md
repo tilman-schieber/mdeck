@@ -1,27 +1,43 @@
 ---
 theme: neue
 palette: cobalt
-time: 10m
+time: 15m
 meta:
   title: "Why is the sky blue?"
   author: "Alex Morgan"
-  date: "2026-10-01"
+  organization: "Science after work"
+  date: "1 October 2026"
 bibliography: refs.bib
+hotspots: auto
 reactions: true
 ---
 
 ---
 :::meta
-layout: full-bleed-image
+layout: title
 image: ./img/day.jpg
 alt: "Mountain ridges under a clear sky, bluer the farther away they are"
 :::
 # Why is the sky blue?
+## Sunlight, air, and a sunset on another planet
 
 :::notes
 Ask the room first, and collect two or three answers. "Because of the sea" nearly always comes up.
 
 Look at the mountains too: the farther away, the bluer. It is the same effect.
+:::
+
+---
+:::meta
+layout: chapter
+number: 1
+part: "By day"
+description: What happens to sunlight on its way through the air.
+:::
+# Blue takes the long way
+
+:::notes
+Three short parts: the sky by day, the sky at sunset, and the sky of our neighbours.
 :::
 
 ---
@@ -51,7 +67,7 @@ Red, 1
 :::notes
 The wavelengths behind the bars: 400, 450, 530, 580, 610 and 700 nanometres.
 
-Someone will ask why the sky is not violet. That is the slide after next.
+Someone will ask why the sky is not violet. That comes in two slides.
 :::
 
 ---
@@ -102,22 +118,71 @@ Shine a white torch through a glass of water with a few drops of milk. From the 
 :::
 :::
 
+:::notes
+Three clicks, one for each reason. All three together make the difference: none of them alone would do.
+:::
+
+---
+# It took fifty years to be sure
+
+:::diagram timeline
+- 1859
+  - **Tyndall** sees fine particles scatter blue light
+- 1871
+  - **Strutt** finds the law
+- 1899
+  - The same man, now **Lord Rayleigh**: air alone is enough
+- 1910 {accent}
+  - **Einstein** calculates it from the molecules
+:::
+
+:::notes
+Tyndall shone light through a tank with a fine haze in it, and the haze looked blue from the side. For a long time people thought the sky needed dust or droplets for that. It does not: the air itself scatters the light.
+:::
+
 ---
 :::meta
-layout: full-bleed-image
+layout: chapter
+number: 2
+part: "At sunset"
+description: The same air, but a great deal more of it.
+:::
+# Then the blue runs out
+
+---
+:::meta
+layout: image-text
 image: ./img/sunset.jpg
 alt: "The sun just above mountain ridges in an orange sky"
 :::
-# At sunset, the blue is gone.
+# What is left is *orange*
+
+The low sun shines through the air at a slant. On that long way, the blue is scattered out of the light.
+
+Yellow, orange and red get through to you.
 
 :::notes
-The light has come a long way through the air, and the blue has been scattered out on the way. The next slide shows how long.
+The blue is not lost: it is somebody else's blue sky, farther west.
+:::
+
+---
+# The last stretch is the *hard* one
+
+<data show="stat" highlight="km of air at sunset">
+what, value
+million km of empty space, 150
+km of air at noon, 8
+km of air at sunset, 320
+</data>
+
+:::notes
+The kilometres count the air as if all of it were as dense as at the ground. With the sun overhead that is a little over 8 km. At sunset it is 38 times as much, about 320 km.
 :::
 
 ---
 # Low sunlight crosses *38 times* as much air
 
-<data show="line" x="height" highlight="0°" caption="Air the sunlight crosses, sun overhead = 1 (Kasten and Young, 1989)">
+<data show="line" x="height" highlight="0°" height="440">
 height, air
 90°, 1
 60°, 1.2
@@ -128,11 +193,20 @@ height, air
 0°, 38
 </data>
 
-:::notes
-The horizontal axis is the height of the sun above the horizon.
+Air on the way, by the height of the sun; overhead = 1 [@kasten1989]
 
+:::notes
 The blue light is scattered out of the beam, and yellow, orange and red are left.
 :::
+
+---
+:::meta
+layout: chapter
+number: 3
+part: "Elsewhere"
+description: Change the air, and you change the sky.
+:::
+# Other worlds, other skies
 
 ---
 # What colour is a sunset on *Mars*?
@@ -166,12 +240,29 @@ The picture is an illustration. The Curiosity rover photographed a real one in 2
 | **Mars** | Thin and dusty | Brownish | Blue |
 | **Moon** | Almost none | Black | No colours |
 
+:::notes
+Go through it row by row. The sun is the same in all three; only the air changes.
+
+On the Moon the sky is black even at noon, because there is nothing to scatter the light.
+:::
+
 ---
 :::meta
 layout: focus
+eyebrow: "In one sentence"
+section: "To take home"
 :::
 # A blue sky is sunlight that took a *detour*.
 
 :::notes
 Leave this one up for the questions.
+:::
+
+---
+# Sources
+
+<bibliography />
+
+:::notes
+This list writes itself from the works cited on the slides.
 :::

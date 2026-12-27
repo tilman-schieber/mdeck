@@ -29,6 +29,8 @@ If the web editor is open while it changes from beta.3 to this version, close it
 - Fixed: while you typed quickly in `mdeck edit`, the editor could take its own last save for a change by another program and ask which one to keep.
 - Fixed: the settings of a formula closed while a command such as `\sqrt` was typed.
 - **Run** and **Copy** at a code block work while you edit the slide. Before, they worked only in the talk.
+- Key figures (`<data show="stat">`) are spread evenly over the width of the slide. Before, they stood close together on the left. In the Work theme, figures that are alone under the heading also stand in the middle of the room below it, not right under the heading.
+- The example talk “Why is the sky blue?” is made with the built-in layouts: a title slide, three numbered chapters, a picture beside text, key figures, a timeline and a list of sources. Before, pictures over the whole slide took the place of most of them.
 - **Run** and **Copy** stand on the code's own field, in every theme. Before, the slide's background showed as a strip between the code and its output.
 - A slide whose content stands at the bottom, such as a title slide, is marked as too full when it runs off the top.
 - Esc and the arrow keys work in the editor's menus, and Esc closes every dialog but a file you are writing. On a phone, a press beside a menu closes it; the longest one covered the whole screen.
