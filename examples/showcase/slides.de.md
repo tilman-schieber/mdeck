@@ -135,8 +135,8 @@ Diese Folie hat kein Layout: `:::columns` stellt Quelltext und Ergebnis nebenein
 :::meta
 layout: chapter
 number: 2
-part: Layouts und Inhalte
-description: Layouts, Bilder, Code, Tabellen und Hinweiskästen. Wähle pro Folie ein Layout; den Rest erledigt das Theme.
+part: Layouts
+description: Layouts, Bilder und ein eigenes Layout. Wähle eins pro Folie; den Rest erledigt das Theme.
 time: 15s
 :::
 # Gestalten.
@@ -229,29 +229,115 @@ overlay: true
 
 ---
 :::meta
-layout: split
-time: 1m30s
+layout: key-number
+time: 45s
 :::
-# Code, der läuft
-:::slot left
-````markdown
-```python live editable
-squares = [x**2 for x in range(1, 6)]
-print(squares)
-```
-````
-:::
-:::slot right
-```python live editable
-squares = [x**2 for x in range(1, 6)]
-print(squares)
-```
+# Ein *eigenes* Layout
+
+Dieses hat drei Bereiche: eine Zahl auf der Akzentfarbe, die Überschrift und den Text. Es braucht keinen Code.
+
+Wähle im Editor neben den Layouts **Make my own from it** und zieh die Bereiche dorthin, wo du sie haben willst.
+
+:::slot number
+3
 :::
 
 :::notes
-Drück auf Run. `live` fügt den Knopf hinzu, mit `editable` lässt sich der Code während des Vortrags ändern, `copy` fügt einen Kopierknopf hinzu. JavaScript funktioniert genauso.
+Die Zahl steht in einem eigenen Slot, `:::slot number`. Das Layout ist eine einzige kleine Datei, `extensions/key-number/extension.toml`. Sie gibt jedem Bereich seinen Platz in Prozent der Folie:
 
-Live-Python lädt seine Laufzeitumgebung beim ersten Mal herunter und braucht dafür eine Internetverbindung.
+```toml
+[[areas]]
+kind = "slot"
+name = "number"
+x = 0
+y = 0
+width = 36
+height = 100
+background = "accent"
+```
+
+Ein Layout, das auf Einstellungen reagieren oder etwas zeichnen soll, kann auch Code haben: siehe „Create a custom layout“ in den Anleitungen.
+:::
+
+---
+:::meta
+layout: chapter
+number: 3
+part: Zeigen
+description: Diagramme, Tabellen, Formeln, Schaubilder, Code und Quellen, alles als Text geschrieben.
+time: 15s
+:::
+# Zeigen.
+
+---
+:::meta
+layout: split
+time: 45s
+:::
+# Aus Daten wird ein Diagramm
+:::slot left
+```markdown
+<data show="bar" highlight="2024">
+Jahr, Studierende
+2021, 120
+2022, 148
+2023, 161
+2024, 203
+</data>
+```
+:::
+:::slot right
+<data show="bar" highlight="2024">
+Jahr, Studierende
+2021, 120
+2022, 148
+2023, 161
+2024, 203
+</data>
+:::
+
+:::notes
+Die Zahlen stehen als einfaches CSV in der Folie oder in einer Datei daneben: src="einschreibungen.csv". show wählt, wie sie aussehen: table (Standard), bar, line, scatter, stat, heatmap oder dumbbell. Aus show="bar" wird mit show="line" eine Linie aus denselben Zahlen. Die Farben kommen aus der Palette.
+:::
+
+---
+:::meta
+time: 45s
+:::
+# Dieselben Zahlen, *anders gezeigt*
+
+:::columns
+<data show="line" title="Entwicklung über die Zeit" height="330">
+Jahr, Studierende, Gäste
+2021, 120, 40
+2022, 148, 55
+2023, 161, 90
+2024, 203, 120
+</data>
++++
+<data show="heatmap" title="Ein Muster im Raster" height="330">
+Jahr, Studierende, Gäste
+2021, 120, 40
+2022, 148, 55
+2023, 161, 90
+2024, 203, 120
+</data>
++++
+<data show="table" title="Genaue Werte">
+Jahr, Studierende, Gäste
+2021, 120, 40
+2022, 148, 55
+2023, 161, 90
+2024, 203, 120
+</data>
+:::
+
+:::notes
+Die Zahlen sind in allen dreien gleich, nur `show` ist anders: `line`, `heatmap` und `table`.
+
+Was wofür: `bar` vergleicht Mengen, `line` zeigt die Entwicklung über die Zeit, `scatter` stellt zwei Messungen einander gegenüber, `stat` zeigt ein bis vier Zahlen gross, `heatmap` ein Muster im Raster, `dumbbell` vergleicht vorher und nachher, und `table` ist für genaue Werte.
+
+Eine Aussage pro Diagramm: Schreib sie in die Überschrift und heb sie mit `highlight` hervor.
 :::
 
 ---
@@ -296,30 +382,55 @@ Formeln werden in LaTeX geschrieben. Einfache Dollarzeichen setzen eine Formel i
 layout: split
 time: 45s
 :::
-# Aus Daten wird ein Diagramm
+# Aus einer Liste wird ein Schaubild
 :::slot left
 ```markdown
-<data show="bar" highlight="2024">
-Jahr, Studierende
-2021, 120
-2022, 148
-2023, 161
-2024, 203
-</data>
+:::diagram process
+- Sammeln
+- Entwerfen
+- Vortragen {accent}
+:::
 ```
 :::
 :::slot right
-<data show="bar" highlight="2024">
-Jahr, Studierende
-2021, 120
-2022, 148
-2023, 161
-2024, 203
-</data>
+:::diagram process
+- Sammeln
+- Entwerfen
+- Vortragen {accent}
+:::
 :::
 
 :::notes
-Die Zahlen stehen als einfaches CSV in der Folie oder in einer Datei daneben: src="einschreibungen.csv". show wählt, wie sie aussehen: table (Standard), bar, line, scatter, stat, heatmap oder dumbbell. Aus show="bar" wird mit show="line" eine Linie aus denselben Zahlen. Die Farben kommen aus der Palette.
+Aus Punkten werden Kästen mit Pfeilen dazwischen. `timeline`, `cycle` und `tree` zeichnen dieselbe Liste in anderer Form, und mit `boxes` setzt du jeden Kasten selbst.
+
+`{accent}` am Ende eines Punkts füllt seinen Kasten mit der Akzentfarbe.
+:::
+
+---
+:::meta
+layout: split
+time: 1m30s
+:::
+# Code, der läuft
+:::slot left
+````markdown
+```python live editable
+squares = [x**2 for x in range(1, 6)]
+print(squares)
+```
+````
+:::
+:::slot right
+```python live editable
+squares = [x**2 for x in range(1, 6)]
+print(squares)
+```
+:::
+
+:::notes
+Drück auf Run. `live` fügt den Knopf hinzu, mit `editable` lässt sich der Code während des Vortrags ändern, `copy` fügt einen Kopierknopf hinzu. JavaScript funktioniert genauso.
+
+Live-Python lädt seine Laufzeitumgebung beim ersten Mal herunter und braucht dafür eine Internetverbindung.
 :::
 
 ---
@@ -382,9 +493,9 @@ Vorlesungen mit aktivem Lernen senken die Durchfallquote um ein Drittel [@freema
 ---
 :::meta
 layout: chapter
-number: 3
+number: 4
 part: Präsentieren
-description: Notizen für dich, Zeichnen auf den Folien und Fragen an den Raum.
+description: Notizen für dich, eine Zeit pro Folie und Wege, auf das Wichtige zu zeigen.
 id: give-the-talk
 time: 15s
 :::
@@ -414,6 +525,31 @@ Notizen stehen unter dem Inhalt der Folie. Sie erscheinen in der **Referentenans
 Hier Pause. Fragen, wer das schon ausprobiert hat.
 
 So zeigt die Referentenansicht diese Folie. Ihre Kopfzeile zeigt auch, was verbunden ist: weitere Referentenansichten, Publikumsfenster und Handys.
+:::
+
+---
+:::meta
+layout: split
+time: 1m
+:::
+# Den Vortrag timen
+:::slot left
+```markdown
+:::meta
+time: 1m
+:::
+```
+:::
+:::slot right
+Gib jeder Folie eine **Zeit**. Die Referentenansicht zählt sie herunter und zeigt, ob du vor oder hinter dem Plan liegst.
+
+Mit `mdeck rehearse slides.md` misst du die Folien beim Üben und speicherst die Zeiten in der Datei.
+:::
+
+:::notes
+Jede Folie dieser Tour hat eine Zeit, insgesamt 25½ Minuten. Drück T in der Referentenansicht, um den Timer zu starten: Darunter siehst du, wie viel von dieser Folie übrig ist und wo der Vortrag steht.
+
+Eine Probe misst die Zeiten für dich. Am Ende bietet sie sie auf 15 Sekunden gerundet an; ändere beliebige davon, bevor du speicherst.
 :::
 
 ---
@@ -469,28 +605,13 @@ Die Zifferntasten erscheinen auf dieser Folie nur hier in der Referentenansicht,
 
 ---
 :::meta
-layout: split
-time: 1m
+layout: chapter
+number: 5
+part: Fragen
+description: Alle scannen einmal einen Code und antworten auf dem Handy.
+time: 15s
 :::
-# Den Vortrag timen
-:::slot left
-```markdown
-:::meta
-time: 1m
-:::
-```
-:::
-:::slot right
-Gib jeder Folie eine **Zeit**. Die Referentenansicht zählt sie herunter und zeigt, ob du vor oder hinter dem Plan liegst.
-
-Mit `mdeck rehearse slides.md` misst du die Folien beim Üben und speicherst die Zeiten in der Datei.
-:::
-
-:::notes
-Jede Folie dieser Tour hat eine Zeit, insgesamt 21 Minuten. Drück T in der Referentenansicht, um den Timer zu starten: Darunter siehst du, wie viel von dieser Folie übrig ist und wo der Vortrag steht.
-
-Eine Probe misst die Zeiten für dich. Am Ende bietet sie sie auf 15 Sekunden gerundet an; ändere beliebige davon, bevor du speicherst.
-:::
+# Das Publikum fragen.
 
 ---
 :::meta
@@ -549,7 +670,7 @@ time: 1m
 ---
 :::meta
 layout: chapter
-number: 4
+number: 6
 part: Teilen
 description: Eine Datei zum Verschicken, ein PDF oder ein Ordner für eine Website.
 time: 15s
@@ -577,7 +698,7 @@ Zum Ausprobieren, ohne die Datei zu ändern: die **Leseansicht** öffnen und **L
 :::
 
 :::notes
-mdeck hat vier eingebaute Themes und fünf Paletten, jeweils hell oder dunkel. `mdeck list` zeigt sie alle, auch solche in einem Ordner `extensions` neben dem Deck. `mdeck themes search` findet weitere im Theme-Repository.
+mdeck hat sechs eingebaute Themes und sechs Paletten, jeweils hell oder dunkel. `mdeck list` zeigt sie alle, auch solche in einem Ordner `extensions` neben dem Deck. `mdeck themes search` findet weitere im Theme-Repository.
 :::
 
 ---

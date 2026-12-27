@@ -7,9 +7,7 @@ import { newDeckText } from '../cli/newDeck.js'
 
 export const EXAMPLES = [
   { id: 'blue-sky', title: 'Why is the sky blue?', description: 'A talk for any audience, in three chapters: pictures, a drawing that builds up, charts, key figures, a timeline, a formula and a poll.', file: 'slides.md' },
-  { id: 'project-update', title: 'Project update', description: 'A short talk that shows numbers: key figures, five kinds of charts, a table and a plan.', file: 'slides.md' },
-  { id: 'python', title: 'Python lesson', description: 'A lesson with code to run, points shown one by one and notes on every slide.', file: 'slides.en.md' },
-  { id: 'showcase', title: 'Tour of mdeck', description: 'What mdeck can do: each slide shows the text beside what it becomes.', file: 'slides.en.md' },
+  { id: 'showcase', title: 'Tour of mdeck', description: 'How to use mdeck, step by step: each slide shows the text beside what it becomes. In English, German and Arabic.', file: 'slides.en.md' },
 ]
 
 // A file name from a title: "Enzymkinetik für Anfänger" becomes enzymkinetik-fur-anfanger.

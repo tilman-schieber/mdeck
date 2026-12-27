@@ -42,12 +42,12 @@ Replace the example words, leaving the named areas and settings in place. If you
 
 ## Understand the comparison example
 
-The example shipped with this project shows how to make a layout. Its first slide uses an extra layout called `comparison`, and the slides after it explain how that layout and a simpler one, `key-number`, are made.
+The example shipped with this project contains two slides. The first uses an extra layout called `comparison`. The second uses the usual `split` layout with a list that appears one point at a time.
 
 Open it from the project folder:
 
 ```sh
-mdeck run examples/custom-layouts/slides.md
+mdeck run docs/site/examples/custom-layouts/slides.md
 ```
 
 The comparison slide has settings like these:

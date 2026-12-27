@@ -10,9 +10,9 @@ import { slidesPlugin } from '../src/build/slidesPlugin.js'
 import { editorPlugin, createDeckFile, backupDeck, isAllowedRequest, hashSource, BACKUP_DIR } from '../src/build/editorPlugin.js'
 
 const dir = mkdtempSync(resolve(tmpdir(), 'mdeck-editor-'))
-cpSync(new URL('../examples/custom-layouts/extensions', import.meta.url), resolve(dir, 'extensions'), { recursive: true })
+cpSync(new URL('../docs/site/examples/custom-layouts/extensions', import.meta.url), resolve(dir, 'extensions'), { recursive: true })
 const deck = resolve(dir, 'slides.md')
-copyFileSync(new URL('../examples/custom-layouts/slides.md', import.meta.url), deck)
+copyFileSync(new URL('../docs/site/examples/custom-layouts/slides.md', import.meta.url), deck)
 const original = readFileSync(deck, 'utf8')
 
 // Own Vite cache per test file, as in render.test.js.

@@ -7,7 +7,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'vite'
 import { baseConfig } from '../src/build/config.js'
 
-const base = baseConfig('examples/custom-layouts/slides.md')
+const base = baseConfig('docs/site/examples/custom-layouts/slides.md')
 const vite = await createServer({ ...base, server: { ...base.server, middlewareMode: true, hmr: { server: createHttpServer() } }, optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: mkdtempSync(resolve(tmpdir(), 'mdeck-vite-cache-')), appType: 'custom' })
 after(() => vite.close())
 

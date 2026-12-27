@@ -28,7 +28,7 @@ try {
   browser = await launchChrome({ dir, timeout: 45000 })
   const page = await browser.open('docs/reusable-layouts.html')
   assert.ok(await page.waitFor("!!document.querySelector('[data-preview] [data-theme]')"))
-  const theme = parseSlides(readFileSync('examples/custom-layouts/slides.md', 'utf8')).deckConfig.theme
+  const theme = parseSlides(readFileSync('docs/site/examples/custom-layouts/slides.md', 'utf8')).deckConfig.theme
   assert.equal(await page.evaluate("document.querySelector('[data-preview] [data-theme][aria-checked=true]').dataset.theme"), theme, 'picker starts on the deck theme')
   assert.ok(await page.evaluate("document.querySelectorAll('[data-preview] [data-theme] img').length >= 6"), 'every built-in theme shows as a picture')
   await page.evaluate("document.querySelector('[data-preview] iframe').scrollIntoView()")

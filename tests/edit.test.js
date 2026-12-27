@@ -117,8 +117,8 @@ test('slides can be inserted, removed and moved without disturbing neighbours', 
 })
 
 test('inserting and removing a slide at any position restores the original bytes', () => {
-  for (const name of ['custom-layouts/slides', 'showcase/slides.en', 'showcase/slides.de', 'showcase/slides.ar', 'python/slides.en', 'python/slides.de', 'python/slides.hi', 'python/slides.fa']) {
-    const source = readFileSync(new URL(`../examples/${name}.md`, import.meta.url), 'utf8')
+  for (const name of ['docs/site/examples/custom-layouts/slides', 'examples/showcase/slides.en', 'examples/showcase/slides.de', 'examples/showcase/slides.ar', 'tests/fixtures/python/slides.en', 'tests/fixtures/python/slides.de', 'tests/fixtures/python/slides.hi', 'tests/fixtures/python/slides.fa']) {
+    const source = readFileSync(new URL(`../${name}.md`, import.meta.url), 'utf8')
     const deck = clean(source, name)
     for (let index = 0; index <= deck.slides.length; index++) {
       const inserted = insertSlide(deck, index, ':::meta\nlayout: focus\nid: probe\n:::\n# Probe\n')
@@ -131,10 +131,9 @@ test('inserting and removing a slide at any position restores the original bytes
 })
 
 test('every helper keeps the example decks valid', () => {
-  const path = 'examples/custom-layouts/slides.md'
+  const path = 'docs/site/examples/custom-layouts/slides.md'
   const layouts = layoutManifests(path)
   let deck = clean(readFileSync(path, 'utf8'))
-  const before = deck.slides.length
   const check = source => { deck = parse(source); assert.deepEqual(validateDeck(deck, { layouts }), []) }
   check(setRegion(deck, 'deployment-options', 'left', '## Left\n\nChanged'))
   check(setSlideMeta(deck, 'deployment-options', { props: { ratio: [1, 1], emphasis: 'left' }, section: 'Intro' }))
@@ -142,7 +141,7 @@ test('every helper keeps the example decks valid', () => {
   check(setDeckConfig(deck, { palette: 'paper', appearance: 'dark' }))
   check(insertSlide(deck, 1, layouts.split.starter).source)
   check(moveSlide(deck, 'built-in-regions', 0).source)
-  assert.equal(deck.slides.length, before + 1)
+  assert.equal(deck.slides.length, 3)
   assert.equal(deck.slides[1].regions.left.content, '## Left\n\nChanged')
   assert.deepEqual(deck.deckConfig, { theme: 'neue', meta: { title: 'Deck-local layouts' }, palette: 'paper', appearance: 'dark' })
 })

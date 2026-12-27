@@ -5,12 +5,11 @@ import { parseManifest, toModel, toToml, toRuntimeManifest, starterFiles } from 
 import { validateManifest } from '../src/extensions/manifest.js'
 import { loadRegistry } from '../src/extensions/discover.js'
 
-const registry = loadRegistry('examples/custom-layouts/slides.md')
+const registry = loadRegistry('docs/site/examples/custom-layouts/slides.md')
 const exists = () => true
 
 test('every built-in manifest round-trips through the editor model', () => {
-  // A layout made of areas has an editor and a model of its own (layout-areas.test.js).
-  for (const record of registry.records.filter(record => !record.manifest.areas)) {
+  for (const record of registry.records) {
     const text = readFileSync(record.file, 'utf8')
     const { raw, error } = parseManifest(text)
     assert.equal(error, undefined, record.file)

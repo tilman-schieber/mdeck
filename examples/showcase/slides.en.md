@@ -135,8 +135,8 @@ This slide has no layout: `:::columns` puts the source and the result side by si
 :::meta
 layout: chapter
 number: 2
-part: Layouts and content
-description: Layouts, pictures, code, tables and callouts. Pick a layout per slide; the theme does the rest.
+part: Layouts
+description: Layouts, pictures and a layout of your own. Pick one per slide; the theme does the rest.
 time: 15s
 :::
 # Lay it out.
@@ -229,29 +229,115 @@ overlay: true
 
 ---
 :::meta
-layout: split
-time: 1m30s
+layout: key-number
+time: 45s
 :::
-# Code you can run
-:::slot left
-````markdown
-```python live editable
-squares = [x**2 for x in range(1, 6)]
-print(squares)
-```
-````
-:::
-:::slot right
-```python live editable
-squares = [x**2 for x in range(1, 6)]
-print(squares)
-```
+# A layout of *your own*
+
+This one has three areas: a number on the accent colour, the heading and the text. It needs no code.
+
+In the editor, choose **Make my own from it** beside the layouts and drag the areas where you want them.
+
+:::slot number
+3
 :::
 
 :::notes
-Press Run. `live` adds the button, `editable` lets you change the code while presenting, `copy` adds a copy button. JavaScript works the same way.
+The number is written in a slot of its own, `:::slot number`. The layout is one small file, `extensions/key-number/extension.toml`, which gives each area its place in percent of the slide:
 
-Live Python downloads its runtime the first time, so it needs an internet connection.
+```toml
+[[areas]]
+kind = "slot"
+name = "number"
+x = 0
+y = 0
+width = 36
+height = 100
+background = "accent"
+```
+
+A layout that has to react to settings or draw something can have code, too: see “Create a custom layout” in the guides.
+:::
+
+---
+:::meta
+layout: chapter
+number: 3
+part: Showing
+description: Charts, tables, formulas, diagrams, code and sources, all written as text.
+time: 15s
+:::
+# Show it.
+
+---
+:::meta
+layout: split
+time: 45s
+:::
+# Data becomes a chart
+:::slot left
+```markdown
+<data show="bar" highlight="2024">
+year, students
+2021, 120
+2022, 148
+2023, 161
+2024, 203
+</data>
+```
+:::
+:::slot right
+<data show="bar" highlight="2024">
+year, students
+2021, 120
+2022, 148
+2023, 161
+2024, 203
+</data>
+:::
+
+:::notes
+The numbers sit in the slide as plain CSV, or in a file beside it: src="enrolment.csv". show picks how they look: table (the default), bar, line, scatter, stat, heatmap or dumbbell. Change show="bar" to show="line" and the same numbers become a line. The colours come from the palette.
+:::
+
+---
+:::meta
+time: 45s
+:::
+# The same numbers, *another look*
+
+:::columns
+<data show="line" title="Change over time" height="330">
+year, students, guests
+2021, 120, 40
+2022, 148, 55
+2023, 161, 90
+2024, 203, 120
+</data>
++++
+<data show="heatmap" title="A pattern in a grid" height="330">
+year, students, guests
+2021, 120, 40
+2022, 148, 55
+2023, 161, 90
+2024, 203, 120
+</data>
++++
+<data show="table" title="Exact values">
+year, students, guests
+2021, 120, 40
+2022, 148, 55
+2023, 161, 90
+2024, 203, 120
+</data>
+:::
+
+:::notes
+The numbers are the same in all three; only `show` is different: `line`, `heatmap` and `table`.
+
+Which one for what: `bar` compares amounts, `line` shows change over time, `scatter` puts two measurements against each other, `stat` makes one to four figures large, `heatmap` shows a pattern in a grid, `dumbbell` compares before and after, and `table` is for exact values.
+
+One message per chart: say it in the heading and pick it out with `highlight`.
 :::
 
 ---
@@ -296,30 +382,55 @@ Formulas use LaTeX. Single dollar signs put a formula inside a sentence, even ne
 layout: split
 time: 45s
 :::
-# Data becomes a chart
+# A list becomes a diagram
 :::slot left
 ```markdown
-<data show="bar" highlight="2024">
-year, students
-2021, 120
-2022, 148
-2023, 161
-2024, 203
-</data>
+:::diagram process
+- Collect
+- Draft
+- Talk {accent}
+:::
 ```
 :::
 :::slot right
-<data show="bar" highlight="2024">
-year, students
-2021, 120
-2022, 148
-2023, 161
-2024, 203
-</data>
+:::diagram process
+- Collect
+- Draft
+- Talk {accent}
+:::
 :::
 
 :::notes
-The numbers sit in the slide as plain CSV, or in a file beside it: src="enrolment.csv". show picks how they look: table (the default), bar, line, scatter, stat, heatmap or dumbbell. Change show="bar" to show="line" and the same numbers become a line. The colours come from the palette.
+Points become boxes, with arrows between them. `timeline`, `cycle` and `tree` draw the same list in other shapes, and with `boxes` you place each box yourself.
+
+`{accent}` at the end of a point fills its box with the accent colour.
+:::
+
+---
+:::meta
+layout: split
+time: 1m30s
+:::
+# Code you can run
+:::slot left
+````markdown
+```python live editable
+squares = [x**2 for x in range(1, 6)]
+print(squares)
+```
+````
+:::
+:::slot right
+```python live editable
+squares = [x**2 for x in range(1, 6)]
+print(squares)
+```
+:::
+
+:::notes
+Press Run. `live` adds the button, `editable` lets you change the code while presenting, `copy` adds a copy button. JavaScript works the same way.
+
+Live Python downloads its runtime the first time, so it needs an internet connection.
 :::
 
 ---
@@ -382,9 +493,9 @@ Lectures with active learning cut failure rates by a third [@freeman2014].
 ---
 :::meta
 layout: chapter
-number: 3
+number: 4
 part: Presenting
-description: Notes for you, drawing on the slides, and questions for the room.
+description: Notes for you, a time for each slide, and ways to point at what matters.
 id: give-the-talk
 time: 15s
 :::
@@ -414,6 +525,31 @@ Open it from the launch page, and move the **audience window** onto the projecto
 Pause here. Ask who has tried this before.
 
 This is what the presenter view shows for this slide. Its header also shows what is connected: other presenter views, audience windows and phones.
+:::
+
+---
+:::meta
+layout: split
+time: 1m
+:::
+# Time your talk
+:::slot left
+```markdown
+:::meta
+time: 1m
+:::
+```
+:::
+:::slot right
+Give each slide a **time**. The presenter view counts it down, and tells you whether you are ahead or behind.
+
+Run `mdeck rehearse slides.md` to time the slides as you practise, then save the times into the file.
+:::
+
+:::notes
+Every slide in this tour has a time, 25½ minutes in all. Press T in the presenter view to start the timer: under it you see what is left of this slide and how the talk stands.
+
+A rehearsal measures the times for you. At the end it offers them rounded to 15 seconds; change any of them before you save.
 :::
 
 ---
@@ -469,28 +605,13 @@ The numbered keys show on this slide only here in the presenter view, never on t
 
 ---
 :::meta
-layout: split
-time: 1m
+layout: chapter
+number: 5
+part: Asking
+description: People scan a code once and answer on their phones.
+time: 15s
 :::
-# Time your talk
-:::slot left
-```markdown
-:::meta
-time: 1m
-:::
-```
-:::
-:::slot right
-Give each slide a **time**. The presenter view counts it down, and tells you whether you are ahead or behind.
-
-Run `mdeck rehearse slides.md` to time the slides as you practise, then save the times into the file.
-:::
-
-:::notes
-Every slide in this tour has a time, 21 minutes in all. Press T in the presenter view to start the timer: under it you see what is left of this slide and how the talk stands.
-
-A rehearsal measures the times for you. At the end it offers them rounded to 15 seconds; change any of them before you save.
-:::
+# Ask the room.
 
 ---
 :::meta
@@ -549,7 +670,7 @@ time: 1m
 ---
 :::meta
 layout: chapter
-number: 4
+number: 6
 part: Sharing
 description: One file to send, a PDF, or a folder for a website.
 time: 15s
@@ -577,7 +698,7 @@ To try them without changing the file, open the **reader view** and choose **Loo
 :::
 
 :::notes
-mdeck has four built-in themes and five palettes, each light or dark. `mdeck list` shows them all, including any kept in an `extensions` folder beside the deck. `mdeck themes search` finds more in the theme repository.
+mdeck has six built-in themes and six palettes, each light or dark. `mdeck list` shows them all, including any kept in an `extensions` folder beside the deck. `mdeck themes search` finds more in the theme repository.
 :::
 
 ---

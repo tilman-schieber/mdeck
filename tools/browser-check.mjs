@@ -3,7 +3,7 @@
 //   npm run test:browser
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, copyFileSync, cpSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, copyFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,11 +23,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const temp = mkdtempSync(resolve(tmpdir(), 'mdeck-browser-check-'))
 let browser, dev, pollDev, inkDev, stageDev, videoDev, langDev, clickDev, tablet2
 try {
-  // Two slides, the first on a layout of its own: the layout is the example's.
-  const comparison = resolve(temp, 'comparison/slides.md')
-  cpSync(resolve(root, 'tests/fixtures/comparison'), dirname(comparison), { recursive: true })
-  cpSync(resolve(root, 'examples/custom-layouts/extensions/comparison'), resolve(dirname(comparison), 'extensions/comparison'), { recursive: true })
-  execFileSync(process.execPath, ['bin/mdeck.js', 'build', comparison, '-o', resolve(temp, 'deck.html')], { cwd: root, stdio: 'pipe' })
+  execFileSync(process.execPath, ['bin/mdeck.js', 'build', 'docs/site/examples/custom-layouts/slides.md', '-o', resolve(temp, 'deck.html')], { cwd: root, stdio: 'pipe' })
   browser = await launchChrome({ dir: temp, timeout: 45000 })
   const open = path => browser.open(path)
   async function until(page, expression, { attempts = 150 } = {}) {
@@ -783,7 +779,7 @@ try {
   await until(projector3, "document.querySelectorAll('[data-deck-active] .slide-ink path').length === 1")
 
   // The launch page `mdeck run` opens renders the deck's details from its API.
-  const slides = comparison
+  const slides = resolve(root, 'docs/site/examples/custom-layouts/slides.md')
   const config = baseConfig(slides)
   dev = await createServer({ ...config, plugins: [...config.plugins, homePlugin(slides, { services: {} })], server: { ...config.server, port: 0, host: '127.0.0.1' }, logLevel: 'silent' })
   await dev.listen()

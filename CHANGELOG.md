@@ -31,7 +31,8 @@ If the web editor is open while it changes from beta.3 to this version, close it
 - **Run** and **Copy** at a code block work while you edit the slide. Before, they worked only in the talk.
 - Key figures (`<data show="stat">`) are spread evenly over the width of the slide. Before, they stood close together on the left. In the Work theme, figures that are alone under the heading also stand in the middle of the room below it, not right under the heading.
 - The example talk “Why is the sky blue?” is made with the built-in layouts: a title slide, three numbered chapters, a picture beside text, key figures, a timeline and a list of sources. Before, pictures over the whole slide took the place of most of them.
-- The other examples each teach one thing. **Project update** is about showing numbers: key figures, bar and line charts, a scatter plot, a heatmap, a table and a plan, each with a note on when to use it. **Custom layouts** explains step by step how to make a layout, with and without code.
+- A talk in Arabic, Farsi or Hebrew whose language is only in its file name (`slides.ar.md`) runs from right to left in the editor, too. Before, it did so only in the talk.
+- mdeck comes with two example talks: “Why is the sky blue?” is a finished talk, and “Tour of mdeck” teaches how to make one. The tour has six chapters now, with new slides about other kinds of charts, diagrams and a layout of your own, in English, German and Arabic. The project update, the Python lesson and the custom layout deck are no longer offered as examples.
 - **Run** and **Copy** stand on the code's own field, in every theme. Before, the slide's background showed as a strip between the code and its output.
 - A slide whose content stands at the bottom, such as a title slide, is marked as too full when it runs off the top.
 - Esc and the arrow keys work in the editor's menus, and Esc closes every dialog but a file you are writing. On a phone, a press beside a menu closes it; the longest one covered the whole screen.
@@ -134,7 +135,7 @@ Decks made with 3.x open as they are. A few things can look or work differently 
 - Adding a slide in the editor shows a picture of each layout in the deck's look.
 - The design page offers newer versions of installed themes and palettes, as `mdeck themes update` does.
 - `mdeck new` starts with a title slide showing the talk's title, no longer fills in an author or organization, and its example words explain themselves.
-- New example: a [project update](examples/project-update/slides.md) with figures, a chart and a poll.
+- New example: a project update with figures, a chart and a poll.
 
 ### Fixed
 

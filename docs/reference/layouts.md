@@ -234,9 +234,9 @@ Built-in layouts are ordinary layouts under the framework's
 `assets/extensions/layouts/` folder and use the same `mdeck/layout`
 import, so they double as worked examples.
 
-See the runnable [custom layout example](../../examples/custom-layouts/slides.md):
+See the runnable [custom layout example](../site/examples/custom-layouts/slides.md):
 
 ```sh
-mdeck run examples/custom-layouts/slides.md
-mdeck build examples/custom-layouts/slides.md
+mdeck run docs/site/examples/custom-layouts/slides.md
+mdeck build docs/site/examples/custom-layouts/slides.md
 ```

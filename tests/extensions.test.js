@@ -11,7 +11,7 @@ import { parseSlides } from '../src/core/parseSlides.js'
 import { validateDeck } from '../src/core/validateDeck.js'
 import { generateExtensionsModule, deckLookOnly } from '../src/build/slidesPlugin.js'
 
-const path = 'examples/custom-layouts/slides.md'
+const path = 'docs/site/examples/custom-layouts/slides.md'
 const registry = loadRegistry(path)
 // Stand-ins for kinds of themes: one that offers only its own palette, one
 // that starts dark.
@@ -114,7 +114,7 @@ test('built-in and deck-local extensions load through one registry', () => {
   assert.deepEqual(house.themes.house.manifest.palettes, ['house-colours'])
   assert.equal(house.palettes['house-colours'].manifest.theme, 'house')
   const listing = serializeRegistry(registry, { relativeTo: process.cwd() })
-  assert.equal(listing.layouts.find(t => t.id === 'comparison').file, 'examples/custom-layouts/extensions/comparison/extension.toml')
+  assert.equal(listing.layouts.find(t => t.id === 'comparison').file, 'docs/site/examples/custom-layouts/extensions/comparison/extension.toml')
   assert.ok(listing.themes.every(t => t.kind === 'theme' && t.tokens && t.params))
   assert.deepEqual(Object.keys(layoutManifests(path)), Object.keys(layouts))
 })

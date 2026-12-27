@@ -14,7 +14,7 @@ import { parseSlides } from '../src/core/parseSlides.js'
 import * as objects from '../src/editor/objects.js'
 
 // With the Markdown extensions of the slides, which need Vite.
-const server = await createServer({ configFile: false, plugins: [preact(), slidesPlugin('examples/custom-layouts/slides.md')], server: { middlewareMode: true, hmr: { server: createHttpServer() } }, optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: mkdtempSync(resolve(tmpdir(), 'mdeck-vite-cache-')), appType: 'custom' })
+const server = await createServer({ configFile: false, plugins: [preact(), slidesPlugin('docs/site/examples/custom-layouts/slides.md')], server: { middlewareMode: true, hmr: { server: createHttpServer() } }, optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: mkdtempSync(resolve(tmpdir(), 'mdeck-vite-cache-')), appType: 'custom' })
 after(() => server.close())
 await server.ssrLoadModule('/src/runtime/markedSetup.js')
 const [{ EMPTY, readBlocks, withMarks }, inline, edits, model] = await Promise.all(['canvas/source.js', 'canvas/inline.js', 'canvas/edits.js', 'model.js'].map(file => server.ssrLoadModule(`/src/editor/${file}`)))
@@ -29,8 +29,8 @@ const at = (content, words) => {
 }
 const change = (content, words, edit) => { const { doc, leaf, block } = at(content, words); return edit(content, doc, block, leaf)?.content }
 
-const examples = ['blue-sky', 'project-update', 'showcase', 'custom-layouts', 'python'].flatMap(name => {
-  const folder = new URL(`../examples/${name}/`, import.meta.url)
+const examples = ['examples/blue-sky', 'examples/showcase', 'docs/site/examples/custom-layouts', 'tests/fixtures/project-update', 'tests/fixtures/python'].flatMap(name => {
+  const folder = new URL(`../${name}/`, import.meta.url)
   return readdirSync(folder).filter(file => file.endsWith('.md') && file !== 'README.md').map(file => [`${name}/${file}`, readFileSync(new URL(file, folder), 'utf8')])
 })
 const regions = examples.flatMap(([name, source]) => parseSlides(source).slides.flatMap(slide => Object.entries(slide.regions).map(([region, { content }]) => [`${name} ${slide.id} ${region}`, content.replace(/\r\n?/g, '\n')])))

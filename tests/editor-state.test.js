@@ -7,7 +7,7 @@ import { slideTitle, propSource, slideDiagnostics } from '../src/editor/model.js
 import { setRegion, insertSlide, removeSlide } from '../src/core/editDeck.js'
 import { loadRegistry, serializeRegistry } from '../src/extensions/discover.js'
 
-const registry = serializeRegistry(loadRegistry('examples/custom-layouts/slides.md'))
+const registry = serializeRegistry(loadRegistry('docs/site/examples/custom-layouts/slides.md'))
 const source = '---\ntheme: neue\n---\n\n---\n:::meta\nlayout: split\nid: one\n:::\n# One\n\n---\n# Two\n'
 const loaded = reduce(initialState, { type: 'load', path: '/x/slides.md', name: 'slides.md', source, hash: 'h1', registry })
 

@@ -38,7 +38,7 @@ function navigation(current) {
   }).join('')
 }
 
-const exampleFiles = { 'first-talk': resolve(docsRoot, 'examples/first-talk.md'), 'custom-layouts': resolve(projectRoot, 'examples/custom-layouts/slides.md') }
+const exampleFiles = { 'first-talk': resolve(docsRoot, 'examples/first-talk.md'), 'custom-layouts': resolve(docsRoot, 'examples/custom-layouts/slides.md') }
 
 // The theme picker: every registered theme as a picture of the example's
 // chart slide in it (images/themes/<theme>-thumb.webp, from
@@ -106,7 +106,7 @@ export function renderPage(page, markdown) {
     table(token) { return `<div class="table-scroll" tabindex="0" role="region" aria-label="Reference table">${Renderer.prototype.table.call(this, token)}</div>` },
     link({ href, title: linkTitle, tokens }) {
       const text = this.parser.parseInline(tokens)
-      const aliases = { 'layouts.md': 'custom-layouts.html', 'extensions.md': 'extensions.html', 'themes.md': 'theme-authoring.html', 'palettes.md': 'theme-authoring.html', 'dataviews.md': 'dataviews.html', 'authoring.md#data-tables-and-charts': 'data.html', '../../examples/custom-layouts/slides.md': 'downloads/comparison.md', 'authoring.md': `${REPO}/blob/main/docs/reference/authoring.md` }
+      const aliases = { 'layouts.md': 'custom-layouts.html', 'extensions.md': 'extensions.html', 'themes.md': 'theme-authoring.html', 'palettes.md': 'theme-authoring.html', 'dataviews.md': 'dataviews.html', 'authoring.md#data-tables-and-charts': 'data.html', '../site/examples/custom-layouts/slides.md': 'downloads/comparison.md', 'authoring.md': `${REPO}/blob/main/docs/reference/authoring.md` }
       href = href.replace(/^extensions\.md#/, 'extensions.html#').replace(/^layouts\.md#/, 'custom-layouts.html#')
       href = aliases[href] ?? href
       return `<a href="${escape(href)}"${linkTitle ? ` title="${escape(linkTitle)}"` : ''}>${text}</a>`
@@ -144,7 +144,7 @@ export async function buildDocs({ outDir = resolve(docsRoot, 'dist'), examples =
   for (const file of ['site.css', 'site.js', 'preview.js', 'favicon.svg', 'github-logo.svg']) await copyFile(resolve(docsRoot, 'assets', file), resolve(outDir, 'assets', file))
   await cp(resolve(docsRoot, 'images'), resolve(outDir, 'images'), { recursive: true })
   await writeFile(resolve(outDir, 'search.json'), JSON.stringify(search))
-  await copyFile(resolve(projectRoot, 'examples/custom-layouts/slides.md'), resolve(outDir, 'downloads/comparison.md'))
+  await copyFile(resolve(docsRoot, 'examples/custom-layouts/slides.md'), resolve(outDir, 'downloads/comparison.md'))
   await copyFile(resolve(docsRoot, 'examples/first-talk.md'), resolve(outDir, 'downloads/first-talk.md'))
   if (examples) {
     for (const [name, file] of Object.entries(exampleFiles)) {

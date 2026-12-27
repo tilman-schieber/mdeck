@@ -83,7 +83,7 @@ async function startEditorPreview(control, { canvas: wanted }) {
     setProposedParts: partOverrides(toParent),
     parse: parseSlides, validate: deck => validateDeck(deck, { layouts: currentManifests() }), loadTheme, setExtensionOverrides, setLayoutOverrides, setAddedDrawings,
     setCalloutLabels: config => { setCalloutLabels(config); setDeckLanguage(config); document.documentElement.lang = deckLanguage() },
-    applyOverrides: withConfigOverrides, mount: context => canvas ? canvas.mount(context) : mountDeck({ ...context, editor: true }), post: toParent,
+    applyOverrides: config => withConfigOverrides(withFileLanguage(config)), mount: context => canvas ? canvas.mount(context) : mountDeck({ ...context, editor: true }), post: toParent,
   })
   window.addEventListener('message', event => {
     if (event.source !== window.parent || event.origin !== window.location.origin) return

@@ -41,8 +41,8 @@ test('stripActivities leaves a deck without activities, or of nothing else, as i
 })
 
 test('the examples stay valid without their activities, also with the notes stripped', () => {
-  for (const name of ['showcase/slides.en', 'showcase/slides.de', 'showcase/slides.ar', 'python/slides.en', 'python/slides.de', 'python/slides.hi', 'python/slides.fa']) {
-    const example = readFileSync(new URL(`../examples/${name}.md`, import.meta.url), 'utf8')
+  for (const name of ['examples/showcase/slides.en', 'examples/showcase/slides.de', 'examples/showcase/slides.ar', 'tests/fixtures/python/slides.en', 'tests/fixtures/python/slides.de', 'tests/fixtures/python/slides.hi', 'tests/fixtures/python/slides.fa']) {
+    const example = readFileSync(new URL(`../${name}.md`, import.meta.url), 'utf8')
     const { source } = stripActivities(stripNotes(example))
     const after = parseSlides(source)
     assert.ok(after.slides.every(slide => !/<(poll|question|wordcloud|scale)\b/i.test(slide.content.replace(/```[\s\S]*?```/g, ''))), name)

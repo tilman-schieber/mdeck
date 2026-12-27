@@ -13,7 +13,6 @@
 .modal.is-start h2 { margin-bottom: 4px; font-size: 20px; }
 .start-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 16px; }
 .hint-text + .start-cards { margin-top: 14px; }
-.start-cards.is-examples { grid-template-columns: repeat(4, 1fr); }
 .start-card { display: flex; align-items: center; min-width: 0; padding: 0; overflow: hidden; border: 1px solid #333; border-radius: 8px; background: #1e1e1e; color: #e6e6e6; text-align: start; cursor: pointer; }
 .is-examples .start-card { flex-direction: column; align-items: stretch; }
 .start-card:hover { border-color: #14b8a6; background: #232323; }

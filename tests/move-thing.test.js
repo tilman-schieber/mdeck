@@ -12,7 +12,7 @@ import { splitTexts } from '../src/editor/splitSlide.js'
 import { addedTo, findAdded, findPicked, moveToNewSlide, placeBeside } from '../src/editor/moveThing.js'
 
 // With the Markdown extensions of the slides, as in the editor.
-const server = await createServer({ configFile: false, plugins: [preact(), slidesPlugin('examples/custom-layouts/slides.md')], server: { middlewareMode: true, hmr: { server: createHttpServer() } }, optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: mkdtempSync(resolve(tmpdir(), 'mdeck-vite-cache-')), appType: 'custom' })
+const server = await createServer({ configFile: false, plugins: [preact(), slidesPlugin('docs/site/examples/custom-layouts/slides.md')], server: { middlewareMode: true, hmr: { server: createHttpServer() } }, optimizeDeps: { noDiscovery: true, include: [] }, cacheDir: mkdtempSync(resolve(tmpdir(), 'mdeck-vite-cache-')), appType: 'custom' })
 after(() => server.close())
 await server.ssrLoadModule('/src/runtime/markedSetup.js')
 

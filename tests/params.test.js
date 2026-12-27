@@ -8,7 +8,7 @@ import { parseSlides } from '../src/core/parseSlides.js'
 import { validateDeck } from '../src/core/validateDeck.js'
 import { toModel, toToml, toRuntimeManifest } from '../src/editor/extensions.js'
 
-const registry = loadRegistry('examples/custom-layouts/slides.md')
+const registry = loadRegistry('docs/site/examples/custom-layouts/slides.md')
 const themes = manifestsOf(registry, 'theme')
 const options = { layouts: manifestsOf(registry, 'layout'), themes, palettes: manifestsOf(registry, 'palette') }
 

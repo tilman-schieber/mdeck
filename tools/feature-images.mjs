@@ -235,7 +235,7 @@ try {
   const languages = ['en', 'de', 'hi', 'fa']
   const spoken = []
   for (const lang of languages) {
-    execFileSync(process.execPath, [resolve(root, 'bin/mdeck.js'), 'build', resolve(root, `examples/python/slides.${lang}.md`), '-o', t(`python-${lang}.html`)], { cwd: root, stdio: 'pipe' })
+    execFileSync(process.execPath, [resolve(root, 'bin/mdeck.js'), 'build', resolve(root, `tests/fixtures/python/slides.${lang}.md`), '-o', t(`python-${lang}.html`)], { cwd: root, stdio: 'pipe' })
     spoken.push(await slide(t(`python-${lang}.png`), 'appearance=#4', { width: 1280, height: 720 }, `python-${lang}.html`))
   }
   const pair = files => ['(', ...files.flatMap(file => ['(', file, '-resize', '880x', '-bordercolor', BACKGROUND, '-border', '10', ')']), '+append', ')']

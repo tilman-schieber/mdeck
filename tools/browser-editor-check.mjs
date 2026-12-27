@@ -108,7 +108,7 @@ try {
   const area = "document.querySelector('.panel-scroll textarea')"
   const asMarkdown = async page => { await until(page, "!!document.querySelector('.talk-menu')"); if (!await page.evaluate(`!!${area}`)) await choose(page, 'Show the slide as Markdown'); await until(page, `!!${area}`) }
   // A short talk to work on, in place of the example that the editor opens with.
-  const project = JSON.stringify(JSON.stringify({ source: readFileSync(resolve(root, 'examples/project-update/slides.md'), 'utf8'), hash: 'project', id: 'project', file: 'slides.md', folder: 'example-talk', trusted: false, kept: 'project' }))
+  const project = JSON.stringify(JSON.stringify({ source: readFileSync(resolve(root, 'tests/fixtures/project-update/slides.md'), 'utf8'), hash: 'project', id: 'project', file: 'slides.md', folder: 'example-talk', trusted: false, kept: 'project' }))
   const begin = page => page.evaluate(`localStorage.setItem('mdeck-browser-deck', ${project}); location.reload()`)
   // Opening: the example is there with its pictures, drawn by the deck runtime.
   const page = await browser.open(`${address}editor.html`)
@@ -118,7 +118,7 @@ try {
   // The first time, a dialog asks how to start; staying with the example is an answer, too.
   const welcome = "document.querySelector('.modal[aria-label=\"What would you like to present?\"]')"
   await until(page, `!!${welcome}`)
-  await until(page, "[...document.querySelectorAll('.start-card img')].length === 4 && [...document.querySelectorAll('.start-card img')].every(image => image.naturalWidth === 640)")
+  await until(page, "[...document.querySelectorAll('.start-card img')].length === 2 && [...document.querySelectorAll('.start-card img')].every(image => image.naturalWidth === 640)")
   await picture(page, 'first-start.png')
   await page.evaluate(`${card('Start a new talk')}.click()`)
   await until(page, `!!${button('Create')}`)
@@ -304,6 +304,16 @@ try {
   await decks(async () => { await until(page, `!!${listed('Tour of mdeck')}`); await picture(page, 'decks.png'); await page.evaluate(`${listed('Tour of mdeck')}.click()`) })
   await until(page, `document.querySelectorAll('.outline-item').length > 10 && !!${slide}`)
   assert.equal(await page.evaluate("fetch('./img/image.jpg').then(r => r.headers.get('Content-Type'))"), 'image/jpeg', 'the example has its pictures')
+  // The tour comes in its three languages, each with the slide on a layout of its own.
+  for (const [language, code, title, own, direction] of [['Deutsch', 'de', 'Ein Vortrag in einer Textdatei.', 'Ein eigenes Layout', 'ltr'], ['العربية', 'ar', 'محاضرة في ملف نصي.', 'تخطيط خاص بك', 'rtl'], ['English', 'en', 'A talk in a text file.', 'A layout of your own', 'ltr']]) {
+    await until(page, "document.querySelector('.language-count')?.textContent === '3'")
+    await choose(page, language, '.language-menu')
+    await until(page, `${slide}?.querySelector('h1')?.textContent.trim() === ${JSON.stringify(title)}`)
+    assert.equal(await page.evaluate(`getComputedStyle(${slide}.querySelector('h1')).direction`), direction, `${language} reads ${direction}`)
+    await page.evaluate("document.querySelectorAll('.outline-item')[10].click()")
+    await until(page, `${slide}?.querySelector('h1')?.textContent.trim() === ${JSON.stringify(own)} && ${slide}.textContent.includes('3')`)
+    await picture(page, `tour-${code}.png`)
+  }
   assert.equal(await page.evaluate("fetch('./bilder/sch%C3%B6n.png').then(r => r.status)"), 404, 'the other deck\'s files are not mixed in')
   await decks(() => page.evaluate(`${listed('Opened from a zip')}?.click() ?? ${listed('Übung')}.click()`))
   await until(page, `${slide}?.querySelector('img[src*=bilder]')?.naturalWidth === 1`)
