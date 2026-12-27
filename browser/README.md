@@ -10,6 +10,7 @@ npm run browser-editor                       # build and open it
 npm run build:browser-editor                 # only build, into browser/dist
 node bin/mdeck.js server --editor browser/dist   # hand it out at /edit/, with live polls
 npm run test:browser-editor                  # go through it in a real Chrome
+npm run test:folder                          # work in a folder, in a real Chrome
 npm run test:offline                         # start it, edit and present with the network gone
 ```
 
@@ -18,9 +19,10 @@ dialog that asks how to start.
 
 | Where | What it does | On the command line |
 | --- | --- | --- |
-| Menu: **New, open, your talks** | A new deck, also from an outline; a `.mdeck` file (or a zip), a PowerPoint file, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
+| Menu: **New, open, your talks** | A new deck, also from an outline; a `.mdeck` file (or a zip), a PowerPoint file, a folder, to work in where the browser can write into it, else as a copy; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
 | Menu: **Download** | The deck as one `.mdeck` file (a zip inside), with the theme it uses if that was installed here | `mdeck pack` |
 | Menu: **Files** | What lies beside the slides: data as a table, references, videos, code; npm packages for its code | the deck's folder, `npm install` |
+| Menu: **Keep in a folder** | Saves every change into a folder on the computer (Chrome, Edge) | `mdeck edit` |
 | **Share** | One file for readers with a PDF inside, a PDF, pictures of the slides, a folder to host, or a link on an mdeck server | `mdeck send`, `pdf`, `snapshot`, `build`, `publish` |
 | Beside **Present**: **Check the talk** | Mistakes, also what does not fit on a slide | `mdeck check`, `check --render` |
 | **Audience** | The mdeck server and its server code; answers from the talk, also as CSV or JSON | `MDECK_SERVER`, `MDECK_SERVER_KEY`, `mdeck results` |
@@ -52,6 +54,30 @@ keep. All windows show the one deck that is open; the others wait under
 | Builds the page for readers | `readerFile.js` puts the deck into `_mdeck/reader.html`, which the second build (`--mode reader`) makes |
 
 `vite.config.js` swaps these in. The rest of the editor is shared.
+
+## In a folder on the computer
+
+Chrome and Edge let a page write into a folder that somebody chose
+(`showDirectoryPicker`). The deck stays where it is otherwise, in localStorage
+and the Cache API, and the folder is kept in step with it. So an edit is safe
+before it reaches the folder, and stays safe when it cannot.
+
+- `folder.js` makes one pass over the folder. It compares each file here, in
+  the folder, and as both last agreed. A change on one side goes to the other,
+  one on both sides is a question. Right before it replaces a file it checks
+  that nobody changed it meanwhile. A file missing here is deleted in the
+  folder only when somebody deleted it here. `tests/browser-folder.test.js`
+  has the cases.
+- `folderSync.js` runs a pass after each change, every two seconds while the
+  editor is in view, and when it comes back into view. IndexedDB keeps the
+  folder and what was last agreed. Locks let one window at a time do it.
+- `deck.js` (`changing`) notes each file that changes here before and after it
+  is written, so that a page closed in between leaves nothing out. What writes
+  a deck's files has to go through it.
+- `FolderMenu.jsx` has the dialog, and the line above the slides that says
+  what keeps the folder from being written.
+
+Hidden files, `node_modules` and files over 500 MB are left alone.
 
 ## Served by `mdeck server --editor`
 

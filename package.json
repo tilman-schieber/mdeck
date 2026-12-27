@@ -56,6 +56,7 @@
     "test:ai": "node tools/ai-check.mjs",
     "test:browser-editor": "node tools/browser-editor-check.mjs",
     "test:offline": "node tools/offline-check.mjs",
+    "test:folder": "node tools/folder-check.mjs",
     "build:browser-editor": "vite build --config browser/vite.config.js && vite build --config browser/vite.config.js --mode reader",
     "browser-editor": "npm run build:browser-editor && vite preview --config browser/vite.config.js --open /editor.html",
     "playground": "vite --config playground/vite.config.js",

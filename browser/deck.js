@@ -1,7 +1,7 @@
 // The deck kept in this browser, with its files where mdeck's readers look
 // for them (node/fs.js). `loadFiles` comes before anything reads the deck.
 import { example, extensions } from 'virtual:browser-deck'
-import { createStore, cacheName, fileUrl, keptFiles, putFile, DECK_KEY } from './store.js'
+import { createStore, createTouched, cacheName, fileUrl, keptFiles, putFile, DECK_KEY } from './store.js'
 import { files, changes } from './node/fs.js'
 import { holdFiles, openFiles } from './worker.js'
 import { builtinExtensionsRoot, deckRoot } from './paths.js'
@@ -26,6 +26,25 @@ export const base = new URL('./', document.baseURI).href
 // Kept open while the page is there (files-worker.js says why).
 let opened = null
 export const openCache = () => opened ??= caches.open(cacheName(deck.id))
+
+// A deck that is kept in a folder on this computer (folderSync.js): what
+// changes beside its slides is noted before and after, so that a page closed
+// in between leaves nothing out, and one page writes at a time.
+export const touched = embedded ? null : createTouched(deck.id)
+export const oneAtATime = work => navigator.locks ? navigator.locks.request(`mdeck-browser-put:${deck.id}`, work) : work()
+let nudged = () => {}
+export const onNudge = callback => { nudged = callback }
+export const nudge = () => nudged()
+export async function changing(paths, work) {
+  if (embedded || !store.read().disk) return work()
+  return oneAtATime(async () => {
+    for (const path of paths) touched.add(path)
+    const result = await work()
+    for (const path of paths) touched.add(path)
+    nudge()
+    return result
+  })
+}
 
 const TEXT = /\.(md|csv|tsv|txt|json|toml|ya?ml|bib|bibtex|csl|svg|jsx?|css)$/i
 // The languages of the kept deck: [{ lang, file }], or none (core/languages.js).
@@ -86,11 +105,14 @@ export async function keepChanges() {
   changes.clear()
   found = null
   if (paths.some(isInstalled)) localStorage.setItem(INSTALLED, JSON.stringify(Object.fromEntries([...files].filter(([file]) => isInstalled(file)))))
-  for (const file of paths.filter(isDecks)) {
-    const path = file.slice(deckRoot.length + 1)
-    if (files.has(file)) await putFile(await openCache(), path, new TextEncoder().encode(files.get(file)), { base })
-    else await (await openCache()).delete(fileUrl(path, base))
-  }
+  const own = paths.filter(isDecks).map(file => file.slice(deckRoot.length + 1))
+  if (own.length) await changing(own, async () => {
+    for (const path of own) {
+      const file = `${deckRoot}/${path}`
+      if (files.has(file)) await putFile(await openCache(), path, new TextEncoder().encode(files.get(file)), { base })
+      else await (await openCache()).delete(fileUrl(path, base))
+    }
+  })
   if (paths.length) tell(paths)
 }
 function tell(paths) {
@@ -103,6 +125,9 @@ function tell(paths) {
 // Puts files of any kind beside the slides, under { path: bytes }; null deletes one.
 export async function putFiles(entries) {
   if (!globalThis.caches) throw new Error('This browser does not let the page keep files. A private window may be the reason.')
+  await changing(Object.keys(entries), () => placeFiles(entries))
+}
+export async function placeFiles(entries) {
   const cache = await openCache()
   for (const [path, data] of Object.entries(entries)) {
     if (data === null) { await cache.delete(fileUrl(path, base)); files.delete(`${deckRoot}/${path.normalize('NFC')}`); continue }

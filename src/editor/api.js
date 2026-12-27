@@ -6,6 +6,9 @@
 import { launchPageUrl } from './designLink.js'
 
 export const DeckMenu = null
+// There, a folder on this computer is chosen, and what is the matter with it is said.
+export const FolderNotice = null
+export const folderItem = null
 // It also remembers a server for the polls of every deck; here a deck names its own.
 export const pollServer = () => null
 export const keepServer = null

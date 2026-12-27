@@ -1,7 +1,7 @@
 // Stands in for src/editor/api.js where there is no `mdeck edit` server: the
 // same calls, answered from this browser's own storage.
 import { version } from 'virtual:browser-deck'
-import { store, deck, deckPath, base, openCache, addFile, loadFiles, putFiles, readAgain, expanded, registry, onDeckChange, onFilesChange, keepChanges } from './deck.js'
+import { store, deck, deckPath, base, openCache, addFile, loadFiles, putFiles, readAgain, expanded, registry, onDeckChange, onFilesChange, keepChanges, changing, nudge, touched } from './deck.js'
 import { readResults, writeResults, writeFile } from './deckWrites.js'
 import { drawnInk, forgetInk, savedInk } from './ink.js'
 import * as tables from '../src/build/dataTables.js'
@@ -23,6 +23,7 @@ import { languageOfFile, sharedName } from '../src/core/languages.js'
 import { recordFileFor } from '../src/core/translations.js'
 import { createExtensionStore } from '../src/extensions/store.js'
 export { DeckMenu } from './DeckMenu.jsx'
+export { FolderNotice, folderItem } from './FolderMenu.jsx'
 export { pollServer, keepServer } from './live.js'
 
 export class ConflictError extends Error {
@@ -43,21 +44,24 @@ const worker = navigator.serviceWorker
 let loaded
 export async function loadDeck() {
   await Promise.all([worker, loaded ??= loadFiles()])
-  const { source, hash } = store.read()
-  return { path: `${deck.folder}/${deck.file}, kept in this browser`, name: deck.folder, source, hash, registry: serializeRegistry(registry()), warnings: registry().warnings }
+  const { source, hash, disk } = store.read()
+  return { path: disk ? `${deck.file}, in the folder “${disk}” on this computer` : `${deck.folder}/${deck.file}, kept in this browser`, name: deck.folder, source, hash, registry: serializeRegistry(registry()), warnings: registry().warnings }
 }
 
 // Runs without waiting, so that a save on leaving the page is finished in time.
 export async function saveSource(source, base) {
   const result = store.write(source, base)
   if (!result.ok) throw new ConflictError(result)
+  nudge()
   return { hash: result.hash }
 }
 
 export async function savePictureFile(file) {
   if (!await worker) throw new Error('This browser does not let the page keep pictures. A private window may be the reason.')
   const cache = await openCache()
-  const path = await keepPicture(cache, file, { base })
+  let path
+  // Its name is known only once it is there.
+  await changing([], async () => { path = await keepPicture(cache, file, { base }); if (store.read().disk) touched.add(path.slice(2)) })
   await addFile(path.slice(2), await cache.match(fileUrl(path.slice(2), base)))
   // The preview reads numbers itself.
   if (isDataFile(path)) await putFiles({ [path.slice(2)]: new Uint8Array(await file.arrayBuffer()) })

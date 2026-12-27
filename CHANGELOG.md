@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The editor on the web can work in a folder on your computer, in Chrome and Edge. Choose **Work in a folder** at the start to open the talk in a folder or begin one in an empty folder, or **Keep in a folder** in the menu for the talk that is open. Every change is saved there, ready for Git and backups, and what Git or another program changes shows in the editor. When a file was changed on both sides, the editor asks which version should stay. While the folder cannot be reached, your changes wait in the browser. In other browsers a folder is opened as a copy, as before.
+- Fixed: **Download** in the editor on the web could save an older text of a talk in several languages, for the language you had switched to.
+- Fixed: a file you edit under **Files** no longer replaces a version that another window saved meanwhile without a word.
 - Key figures (`<data show="stat">`) are spread evenly over the width of the slide. Before, they stood close together on the left. In the Work theme, figures that are alone under the heading also stand in the middle of the room below it, not right under the heading.
 - The example talk “Why is the sky blue?” is made with the built-in layouts: a title slide, three numbered chapters, a picture beside text, key figures, a timeline and a list of sources. Before, pictures over the whole slide took the place of most of them.
 - A talk in Arabic, Farsi or Hebrew whose language is only in its file name (`slides.ar.md`) runs from right to left in the editor, too. Before, it did so only in the talk.
