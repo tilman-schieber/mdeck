@@ -170,4 +170,4 @@ print(2 + 2)
 ```
 ````
 
-Live Python downloads its runtime the first time it runs, so it needs an internet connection. Live JavaScript runs in the presentation page itself, not in an isolated sandbox. Only run code you trust; a long-running example can make the presentation unresponsive.
+Live Python downloads its runtime the first time it runs, so it needs an internet connection. Code runs in a page of its own, closed off from your slides, notes and keys, so it can print results but not change the slide; for that, use a [component](components.html). Keep examples quick to run: a long one can slow the browser down.

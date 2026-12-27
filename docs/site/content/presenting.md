@@ -170,7 +170,7 @@ talk.en.md
 talk.de.md
 ```
 
-The first language may keep a plain name, `talk.md`; its `lang` setting says which it is (English without one). In the editor, the [**Languages** menu](editing.html#keep-a-talk-in-several-languages) makes these files and has an AI translate them.
+The first language may keep a plain name, `talk.md`; its `lang` setting says which it is (English without one). In the editor, the [**Language** menu](editing.html#keep-a-talk-in-several-languages) makes these files and has an AI translate them.
 
 Start either with `mdeck run talk.en.md`: the presenter view gets a **Language** switch, and **L** goes to the next language. Switching changes the slides, your notes and the words mdeck shows in every window, including the audience window, a paired iPad and phones following along, and keeps your place, the step on the slide and the drawings. Slides match by their place in the deck, so keep the same slides in the same order in every file. A talk in one language shows no switch.
 

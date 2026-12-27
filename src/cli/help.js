@@ -70,7 +70,8 @@ export const COMMAND_HELP = {
       saved into the deck (time: 1m30s). Takes run's options.`,
   edit: `
     ${c.green}mdeck edit${c.reset} [slides.md]
-      Forms and a live preview; saves into the file, also into a .mdeck file.`,
+      Type on the slides and arrange them; saves into the file, also into a .mdeck file.
+      --no-open   --port <number>`,
   design: `
     ${c.green}mdeck design${c.reset} [folder | slides.md]
       Themes and palettes on a sample deck; saves into the folder's extensions/ (default: this folder).`,
@@ -102,7 +103,8 @@ export const COMMAND_HELP = {
       mdeck import and the browser editor open again. Speaker notes and hidden slides are in it.`,
   preview: `
     ${c.green}mdeck preview${c.reset} [folder]
-      Serves a built folder (default: dist).`,
+      Serves a built folder (default: dist).
+      --no-open   --port <number>`,
   check: `
     ${c.green}mdeck check${c.reset} [slides.md]
       --strict               warnings count as errors
@@ -153,7 +155,7 @@ export const COMMAND_HELP = {
     ${c.green}mdeck server${c.reset} [--port 8787] [--host [address]] [--decks <folder>] [--editor <folder>]
       --decks <folder>       keep decks published with mdeck publish there and show them at /d/<name>
                              (needs MDECK_SERVER_KEY)
-      --editor <folder>      prototype: hand out the built browser editor at /edit/; decks stay in
+      --editor <folder>      hand out the built browser editor at /edit/; decks stay in
                              each browser; for polls, type MDECK_SERVER_KEY in there (browser/README.md)
       --check [address]      test a running server from here instead of starting one: reachable,
                              version, CORS, live updates and WebSocket upgrades through your web

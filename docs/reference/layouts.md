@@ -4,9 +4,10 @@ Layouts define slide structure; themes supply typography and colors. Every
 built-in layout and every deck-local layout uses the same registry, manifest,
 property resolver, and slide frame. A local layout requires no framework edit.
 
-> **Experimental.** The layout manifest and `mdeck/layout` may still change in
-> a minor release, until layouts made outside mdeck have shown what they need.
-> Themes, palettes and `mdeck/component` are stable.
+> **Stable since 4.0.** A layout that follows this page keeps working in every
+> 4.x version: its manifest, what `layout.jsx` receives, and what this page
+> names from `mdeck/layout`. New settings may be added. What `mdeck/layout`
+> exports besides is mdeck's own and may change.
 
 ```text
 my-talk/
@@ -140,7 +141,9 @@ missing required content are validation errors.
 (a `[properties.name.items]` sub-table), `minItems`/`maxItems`, and `title`
 and `description` for editors. This is a small schema subset, not full JSON Schema.
 Defaults are copied for each slide. Unknown properties and invalid values are
-errors. Built-ins also accept their legacy top-level properties such as `image:`.
+errors. A property such as `image:` may also stand outside `props:`, but not one
+named like a setting of the slide itself (`id`, `time`, `hidden`, `compact`,
+`hotspots`), which always means that setting.
 
 An optional `frame` selects `standard` (default), `title`, `chapter`, or `none`.
 The last omits header/footer chrome; it still retains the slide container,
@@ -184,10 +187,16 @@ It is an `<img>` for ordinary pictures; an SVG that uses the palette's colours
 (`var(--accent)` …) is drawn inline so it follows the theme. `themedSvg(src)`
 returns that SVG's markup, or nothing, for layouts that place it themselves.
 
-The framework wraps the result in `SlideFrame`; do not add a second `<section>`
-or frame in your renderer. `SlideFrame`, `MarkdownRegion`, and `HtmlContent` are
-also exported from `mdeck/layout` for integrations, and so is `t(key)`, which
-returns a word the audience sees in the deck's language (`t('slide.chapter')`
+To place the slide's headings apart from its text, use
+`extractContent(content, { headingLevels: [1, 2] })`. It returns `headings`, the
+HTML of the first heading of each of these levels (`headings[1]`), `bodyHtml`,
+the HTML of the rest, and `fullHtml`, the HTML of everything. With `paragraph:
+true`, the first paragraph is in `paragraphs[0]` instead of the rest. Show such
+HTML with `<HtmlContent html={bodyHtml} class="…" />`, which hydrates components
+as `MarkdownRegion` does.
+
+The framework puts the slide's `<section>`, header, footer and footnotes around
+the result; do not add your own. `t(key)`, also from `mdeck/layout`, returns a word the audience sees in the deck's language (`t('slide.chapter')`
 is "Chapter", or "Kapitel" with `lang: de`). The API import resolves
 through mdeck's build plugin, including when the deck is outside the framework.
 
@@ -228,7 +237,7 @@ mdeck check slides.md --strict
 
 The JSON listing is the serializable manifest registry, suitable for completion,
 layout galleries, or future editor inspectors. Listing and validation do not
-execute layout JSX. Packages are not implemented here.
+execute layout JSX.
 
 Built-in layouts are ordinary layouts under the framework's
 `assets/extensions/layouts/` folder and use the same `mdeck/layout`

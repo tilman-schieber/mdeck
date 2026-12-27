@@ -24,6 +24,8 @@
 .feature-list h3 { margin: 16px 0 6px; font-size: 20px; }
 .feature-list a:hover h3 { color: var(--accent); }
 .feature-list p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--secondary); }
+.editor-picture { display: block; margin-top: 28px; }
+.editor-picture img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 18px 50px -18px rgb(0 0 0 / .45); }
 .theme-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 20px; }
 .theme-row a { display: block; color: var(--ink); font-size: 15px; text-decoration: none; }
 .theme-row a:hover { color: var(--accent); }

@@ -1,4 +1,4 @@
-// Puts a deck on an MDeck server (src/live/decks.js), as `mdeck publish` does.
+// Puts a deck on an mdeck server (src/live/decks.js), as `mdeck publish` does.
 import { serverKeyName } from '../src/live/client.js'
 
 export const ago = iso => {
@@ -10,7 +10,7 @@ async function call(server, name, init) {
   let response
   try {
     response = await fetch(`${server}/decks/${name}`, { ...init, redirect: 'error', headers: { ...init.headers, Authorization: `Bearer ${localStorage.getItem(serverKeyName(server))}` } })
-  } catch { throw new Error(`Could not reach ${server}. An older MDeck server does not take decks from another address: update it.`) }
+  } catch { throw new Error(`Could not reach ${server}. An older mdeck server does not take decks from another address: update it.`) }
   const body = await response.json().catch(() => ({}))
   if (response.status === 409) throw Object.assign(new Error(`${name} is already published there.`), { taken: body })
   if (response.status === 404 && init.method === 'PUT') throw new Error('This server takes no decks: start it with  mdeck server --decks <folder>')

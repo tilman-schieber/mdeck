@@ -1,5 +1,5 @@
 // Hands the deck out: one file for readers, a PDF, pictures, a folder to
-// host, or a link on an MDeck server.
+// host, or a link on an mdeck server.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ago, publish, unpublish } from './publish.js'
 import { DECK_NAME_RE, nameFrom } from '../src/core/deckFiles.js'

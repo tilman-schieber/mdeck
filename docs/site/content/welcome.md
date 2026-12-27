@@ -92,7 +92,7 @@ Make a single HTML file for the people you send the talk to: an outline, a readi
 
 </div>
 
-Also: a presenter view with notes, timer and the next slide; points revealed one at a time; pictures, videos and formulas; PowerPoint files as a starting point; and a check for missing pictures and slides that do not fit.
+Also: a presenter view with notes, timer and the next slide; points revealed one at a time; pictures, videos and formulas; diagrams made of steps, timelines, or boxes and arrows; PowerPoint files as a starting point; an AI that proposes changes you accept or reject; and a check for missing pictures and slides that do not fit.
 
 <!-- preview -->
 

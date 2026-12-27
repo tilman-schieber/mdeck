@@ -1,8 +1,8 @@
-// The browser-only editor (browser/, a prototype) on a standalone server:
+// The browser-only editor (browser/) on a standalone server:
 // `mdeck server --editor <folder>` hands out its built files at /edit/. The
 // server keeps no decks; they stay in the browser of whoever writes them.
 // Polls work as for any deck: whoever steers them types the server's key into
-// the editor (browser/PollsMenu.jsx).
+// the editor (src/editor/components/ServerForm.jsx).
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 

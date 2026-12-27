@@ -7,6 +7,7 @@ import { parseManifestText, validateManifest, ManifestError } from '../src/exten
 import { loadRegistry, discoverExtensions, extensionRoots, manifestsOf, serializeRegistry, layoutManifests } from '../src/extensions/discover.js'
 import { buildAppearance, paletteColor, DARK_TOKENS } from '../src/extensions/appearance.js'
 import { resolveLayoutProps } from '../src/layouts/layoutProps.js'
+import { propSource } from '../src/editor/model.js'
 import { parseSlides } from '../src/core/parseSlides.js'
 import { validateDeck } from '../src/core/validateDeck.js'
 import { generateExtensionsModule, deckLookOnly } from '../src/build/slidesPlugin.js'
@@ -174,6 +175,15 @@ test('defaults are typed, isolated per slide and support legacy image fields', (
   assert.deepEqual(resolveLayoutProps(layouts.comparison).ratio, [1, 1])
   assert.equal(resolveLayoutProps(layouts['image-text'], { image: 'legacy.jpg' }).image, 'legacy.jpg')
   assert.equal(resolveLayoutProps(layouts['image-text'], { image: 'legacy.jpg', props: { image: 'new.jpg' } }).image, 'new.jpg')
+})
+
+test('a setting of the slide never fills a layout property of the same name', () => {
+  const manifest = { properties: { time: { type: 'number', default: 5 }, image: { type: 'string' } } }
+  assert.deepEqual(resolveLayoutProps(manifest, { time: '2m', image: 'a.jpg' }), { time: 5, image: 'a.jpg' })
+  assert.equal(resolveLayoutProps(manifest, { time: '2m', props: { time: 7 } }).time, 7)
+  // The editor writes it under props, and leaves the slide's own setting alone.
+  assert.equal(propSource({ time: '2m' }, 'time'), null)
+  assert.equal(propSource({ time: '2m', props: { time: 7 } }, 'time'), 'props')
 })
 
 test('deck-local extensions may be grouped in folders and add themes and palettes', () => {

@@ -6,6 +6,7 @@ import { mergeText } from '../core/mergeText.js'
 import { parseSlides } from '../core/parseSlides.js'
 import { insertPictures } from './markdownText.js'
 import { readBlocks } from './canvas/source.js'
+import { SLIDE_OWN } from '../layouts/layoutProps.js'
 
 // Tags with content that is not Markdown.
 const OPAQUE = new Set(['poll', 'data', 'svg', 'style', 'script', 'iframe', 'video', 'audio', 'table'])
@@ -15,7 +16,7 @@ export { slideTitle } from '../core/outline.js'
 // key (built-in layouts accept image:, alt:, fit:, position:, overlay:), or nowhere.
 export function propSource(authoredMeta = {}, key) {
   if (authoredMeta.props && Object.hasOwn(authoredMeta.props, key)) return 'props'
-  if (Object.hasOwn(authoredMeta, key) && key !== 'props') return 'legacy'
+  if (Object.hasOwn(authoredMeta, key) && !SLIDE_OWN.has(key)) return 'legacy'
   return null
 }
 

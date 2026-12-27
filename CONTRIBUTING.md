@@ -38,7 +38,7 @@ docs/
   reference/         Technical Markdown references
 homepage/            https://mdeck.tilmans.ch, which shows the guides in docs/ and the theme gallery in themes/
 examples/            Complete example deck projects
-browser/             Prototype: the editor without a server, as plain files
+browser/             The editor on the web: without a server, as plain files
 playground/          Scratch deck and standalone development app
 tests/               Automated regression tests (node --test)
 tools/               Real-browser regression check (runs in CI)

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Key figures (`<data show="stat">`) are spread evenly over the width of the slide. Before, they stood close together on the left. In the Work theme, figures that are alone under the heading also stand in the middle of the room below it, not right under the heading.
+- The example talk “Why is the sky blue?” is made with the built-in layouts: a title slide, three numbered chapters, a picture beside text, key figures, a timeline and a list of sources. Before, pictures over the whole slide took the place of most of them.
+- A talk in Arabic, Farsi or Hebrew whose language is only in its file name (`slides.ar.md`) runs from right to left in the editor, too. Before, it did so only in the talk.
+- mdeck comes with two example talks: “Why is the sky blue?” is a finished talk, and “Tour of mdeck” teaches how to make one. The tour has six chapters now, with new slides about other kinds of charts, diagrams and a layout of your own, in English, German and Arabic. The project update, the Python lesson and the custom layout deck are no longer offered as examples.
+- **Run** and **Copy** stand on the code's own field, in every theme. Before, the slide's background showed as a strip between the code and its output.
+- The skill for AI assistants (`mdeck skill`) knows smaller text on a full slide (`compact`), and starts from `mdeck import` when you give the assistant a PowerPoint file. Install the skill again to get this version.
+- Layouts you make yourself are stable from 4.0 on: the format of their `extension.toml` and what the [layout reference](https://github.com/tilman-schieber/mdeck/blob/main/docs/reference/layouts.md) names from `mdeck/layout` keep working in every 4.x version. Dataviews stay experimental.
+- Fixed: an option of a layout of your own that is named like a setting of the slide, such as `time` or `hidden`, took the value of that setting. Now it is set only under `props:`.
+- Fixed: the guides said that JavaScript on a slide runs in the page of the talk. It runs in a page of its own, closed off from the slides.
+
 ## 4.0.0-beta.4 — 2026-12-26
 
 The fourth beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1) and [4.0.0-beta.3](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.3); this version adds nothing to that list.
@@ -29,11 +41,6 @@ If the web editor is open while it changes from beta.3 to this version, close it
 - Fixed: while you typed quickly in `mdeck edit`, the editor could take its own last save for a change by another program and ask which one to keep.
 - Fixed: the settings of a formula closed while a command such as `\sqrt` was typed.
 - **Run** and **Copy** at a code block work while you edit the slide. Before, they worked only in the talk.
-- Key figures (`<data show="stat">`) are spread evenly over the width of the slide. Before, they stood close together on the left. In the Work theme, figures that are alone under the heading also stand in the middle of the room below it, not right under the heading.
-- The example talk “Why is the sky blue?” is made with the built-in layouts: a title slide, three numbered chapters, a picture beside text, key figures, a timeline and a list of sources. Before, pictures over the whole slide took the place of most of them.
-- A talk in Arabic, Farsi or Hebrew whose language is only in its file name (`slides.ar.md`) runs from right to left in the editor, too. Before, it did so only in the talk.
-- mdeck comes with two example talks: “Why is the sky blue?” is a finished talk, and “Tour of mdeck” teaches how to make one. The tour has six chapters now, with new slides about other kinds of charts, diagrams and a layout of your own, in English, German and Arabic. The project update, the Python lesson and the custom layout deck are no longer offered as examples.
-- **Run** and **Copy** stand on the code's own field, in every theme. Before, the slide's background showed as a strip between the code and its output.
 - A slide whose content stands at the bottom, such as a title slide, is marked as too full when it runs off the top.
 - Esc and the arrow keys work in the editor's menus, and Esc closes every dialog but a file you are writing. On a phone, a press beside a menu closes it; the longest one covered the whole screen.
 - On a tablet held upright and on a phone, the drawings to choose from are smaller, so that the settings below them are in view.

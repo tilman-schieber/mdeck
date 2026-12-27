@@ -13,9 +13,9 @@ mdeck can be extended in four ways, and all four follow the same rules.
   chart, a line chart … A tag picks one with `show="…"`. Its manifest and the
   component that draws are described in [Dataviews](dataviews.md).
 
-Themes and palettes are stable. Layouts and dataviews are experimental: their
-manifests, `mdeck/layout` and `mdeck/dataview` may still change in a minor
-release (see [layouts](layouts.md) and [dataviews](dataviews.md)). For something interactive on one slide, a deck can
+Themes, palettes and [layouts](layouts.md) are stable. [Dataviews](dataviews.md)
+are experimental: their manifest and `mdeck/dataview` may still change in a
+minor release. For something interactive on one slide, a deck can
 also have its own components (see "Deck-local components" in the
 [authoring reference](authoring.md)); their contract, `mdeck/component`, is
 stable.

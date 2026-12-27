@@ -21,9 +21,9 @@ dialog that asks how to start.
 | Menu: **New, open, your talks** | A new deck, also from an outline; a `.mdeck` file (or a zip), a PowerPoint file, a folder or a `.md`; the decks kept here; the examples; the guides and the slide-writing skill | `mdeck`, `mdeck new`, `import`, `edit`, `docs`, `skill` |
 | Menu: **Download** | The deck as one `.mdeck` file (a zip inside), with the theme it uses if that was installed here | `mdeck pack` |
 | Menu: **Files** | What lies beside the slides: data as a table, references, videos, code; npm packages for its code | the deck's folder, `npm install` |
-| **Share** | One file for readers with a PDF inside, a PDF, pictures of the slides, a folder to host, or a link on an MDeck server | `mdeck send`, `pdf`, `snapshot`, `build`, `publish` |
+| **Share** | One file for readers with a PDF inside, a PDF, pictures of the slides, a folder to host, or a link on an mdeck server | `mdeck send`, `pdf`, `snapshot`, `build`, `publish` |
 | Beside **Present**: **Check the talk** | Mistakes, also what does not fit on a slide | `mdeck check`, `check --render` |
-| **Audience** | The MDeck server and its server code; answers from the talk, also as CSV or JSON | `MDECK_SERVER`, `MDECK_SERVER_KEY`, `mdeck results` |
+| **Audience** | The mdeck server and its server code; answers from the talk, also as CSV or JSON | `MDECK_SERVER`, `MDECK_SERVER_KEY`, `mdeck results` |
 | **Draw** | The drawings, and drawing outside the talk | `mdeck run` |
 | **Design**: **All themes and palettes** | Copies of themes and palettes to change; more of them to install, and newer versions | `mdeck design`, `themes`, `palettes` |
 | **New slide**, in the slide list | The layouts with their starter text | `mdeck list`, `starter` |
@@ -55,9 +55,9 @@ keep. All windows show the one deck that is open; the others wait under
 
 ## Served by `mdeck server --editor`
 
-Any static host will do. **Audience** asks for the address of an MDeck server and
+Any static host will do. **Audience** asks for the address of an mdeck server and
 its server code (`MDECK_SERVER_KEY`), as decks elsewhere need it too. When an
-MDeck server hands out the editor, the address is filled in. The code is kept
+mdeck server hands out the editor, the address is filled in. The code is kept
 in this browser, not in the deck. Without it, phones can join but do not
 follow. The server stores no decks, except one that **Share** publishes there
 (`mdeck server --decks`). A deck with a `server:` of its own uses that server.
@@ -67,7 +67,7 @@ of connected screens, and needs that server. As with `mdeck run --server`, the
 presenter view keeps a connection open (`relay.js`), and the device gets the
 deck, its notes and its drawings through it. That view stays open during the
 talk. The device keeps the slides it opened: reload it after an edit. The web server in front of the
-MDeck server must pass WebSockets on.
+mdeck server must pass WebSockets on.
 
 **Phones follow the slides** in the published deck, once all its slides are
 published and as long as the deck here has the same ones.

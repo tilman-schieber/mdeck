@@ -1,7 +1,7 @@
 // Lets an iPad or a phone present the deck kept in this browser, as
 // `mdeck run --server` does (src/build/tunnelClient.js; the server's end is
 // src/live/tunnel.js): the presenter view keeps one connection open to the
-// MDeck server, and answers what a paired device asks for down it. That is
+// mdeck server, and answers what a paired device asks for down it. That is
 // the deck as one page, and its drawings; all else goes through the
 // server's rooms. The server passes the slides on and keeps nothing.
 import { deck, onFilesChange, store } from './deck.js'
