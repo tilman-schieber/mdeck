@@ -22,7 +22,7 @@ export function homepage({ version, appearances = {} }) {
   const picker = TRY.map(([id, title], i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-theme="${id}" data-appearance="${appearances[id] ?? 'light'}"><img src="docs/images/themes/${id}-thumb.webp" alt="" width="160" height="90"><span>${title}</span></button>`).join('')
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MDeck: make slides, present them, ask the room</title>
+<title>mdeck: make slides, present them, ask the room</title>
 <meta name="description" content="Make slides, present them, and let the room take part, with polls, drawings and themes.">
 <link rel="canonical" href="https://mdeck.tilmans.ch/">
 <link rel="icon" href="docs/assets/favicon.svg" type="image/svg+xml">
@@ -30,11 +30,11 @@ export function homepage({ version, appearances = {} }) {
 <script src="docs/assets/preview.js?v=${version}" defer></script></head>
 <body class="home">
 <a class="skip-link" href="#main">Skip to the content</a>
-<header class="site-header"><a class="brand" href="./" aria-label="MDeck home"><img src="docs/assets/favicon.svg" alt="" width="30" height="30"><span>mdeck</span></a>
+<header class="site-header"><a class="brand" href="./" aria-label="mdeck home"><img src="docs/assets/favicon.svg" alt="" width="30" height="30"><span>mdeck</span></a>
 <nav aria-label="Site"><a href="${EDITOR}">Editor</a><a href="docs/">Guides</a><a href="themes/">Themes</a><a href="${REPO}">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
 <section class="hero"><h1>Make slides, present them, and let the room take part.</h1>
-<p>MDeck runs in your browser. There is nothing to install and no account to make, and your talks stay on your computer.</p>
+<p>mdeck runs in your browser. There is nothing to install and no account to make, and your talks stay on your computer.</p>
 <div class="actions"><a class="button" href="${EDITOR}">Open the editor</a><a class="button quiet" href="example.html">See an example talk</a></div></section>
 
 <section aria-labelledby="try"><h2 id="try">Try a talk here</h2>
@@ -65,7 +65,7 @@ ${themes}
 <pre><code>npm install -g mdeck
 mdeck</code></pre></section>
 </main>
-<footer class="home-footer"><span>MDeck ${version}, free and open source</span><nav aria-label="More"><a href="docs/">Guides</a><a href="themes/">Themes</a><a href="${REPO}">GitHub</a><a href="${REPO}/releases">Releases</a></nav></footer>
+<footer class="home-footer"><span>mdeck ${version}, free and open source</span><nav aria-label="More"><a href="docs/">Guides</a><a href="themes/">Themes</a><a href="${REPO}">GitHub</a><a href="${REPO}/releases">Releases</a></nav></footer>
 </body></html>
 `
 }

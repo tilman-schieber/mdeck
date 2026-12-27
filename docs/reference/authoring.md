@@ -496,7 +496,7 @@ console.log(fib(10))
 
 Supported languages include `js`, `python`, `css`, `html`, `json`, `bash`, and any other Prism-supported language.
 
-> Python requires Pyodide, which loads on first run (~10 MB); packages the code imports, such as `numpy` or `pandas`, load with it. JavaScript runs instantly in a sandboxed `Function`.
+> Python requires Pyodide, which loads on first run (~10 MB); packages the code imports, such as `numpy` or `pandas`, load with it. JavaScript runs at once. Both run in a frame closed off from the slides.
 
 ---
 

@@ -13,7 +13,7 @@ what it reports.
 
 - **A talk is gone.** It is only in the browser, and on the computer, where you made it. Look under **New, open, your talks…** there. If the site's data was deleted, open the `.mdeck` file you downloaded.
 - **It does not open without a connection.** It has to have been open once, with a connection, in the same browser. Private windows forget it.
-- **A new version is there, but you see the old one.** Close all its windows and open it again.
+- **A new version is there, but you see the old one.** Reload it. If the editor is open in more than one window, close the others first.
 - **The font looks different without a connection.** Open the talk once with a connection, so that the browser keeps the theme's fonts.
 
 The rest of this page is about the command line.

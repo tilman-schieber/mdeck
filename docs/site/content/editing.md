@@ -69,7 +69,7 @@ An outline or a list copied from Word works too, and so does Markdown, where hea
 
 ## Ask an AI
 
-Press **Ask AI** at the top right and say what you want: “two slides on how a vaccine works, for pupils of 14”, “make this shorter”, “explain the second point with a chart”. Six buttons do the most common things:
+Press **Ask AI** on the right edge and say what you want: “two slides on how a vaccine works, for pupils of 14”, “make this shorter”, “explain the second point with a chart”. Six buttons do the most common things:
 
 - **Fix spelling** corrects spelling, grammar and punctuation, one word at a time, and leaves your wording alone.
 - **Shorten** says the same in fewer words, for a slide that is too full, and puts your words into the notes.
@@ -278,6 +278,7 @@ On the left, your own themes and palettes come first. Below them are the ones th
 | Keys | What happens |
 |---|---|
 | ⌘Z, ⇧⌘Z or ⌘Y | Undo, redo |
+| ⌘F | Find and replace |
 | ⌘/ | Show the slide as Markdown, and back |
 | ⌘↩ | Add a slide after the selected one |
 

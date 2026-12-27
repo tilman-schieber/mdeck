@@ -140,12 +140,12 @@ whenever you or the assistant change the file.
 
 ## One file, any look
 
-The same slide file rendered with built-in themes and themes from the
+The same slide file in the six themes that come with mdeck; more are in the
 [theme repository](https://github.com/tilman-schieber/mdeck-themes). Change
 one line in the settings, or pick from the presenter view, and the whole deck
 repaints.
 
-<p align="center"><img src="docs/images/themes.gif" alt="The same slide cycling through six themes, built in and from the theme repository" width="800"></p>
+<p align="center"><img src="docs/images/themes.gif" alt="The same slide cycling through the six themes that come with mdeck" width="800"></p>
 
 Try it yourself: the [homepage](https://mdeck.tilmans.ch/) has a talk to click
 through with a theme switcher.
@@ -203,6 +203,9 @@ mdeck edit talk.mdeck        # a .mdeck file works in place of a slides file, an
 - **Data:** numbers as CSV in the slide or a file beside it, shown as a table, bar or line chart, scatter plot, key figures, heatmap or dumbbell chart in the palette's colours (`<data show="bar">`); add your own ways to show data as small folders beside the deck.
 - **Content:** pictures, video, tables, callouts, code with syntax highlighting and live execution, formulas, QR codes, and your own Preact components, kept with one deck or shared between decks.
 - **New designs on request:** ask your assistant for a palette, theme, layout or interactive component; it keeps them as small folders beside the deck.
+- **Diagrams:** steps, timelines, cycles, trees, and boxes with arrows, drawn in the look of the theme from a list (`:::diagram process`) or by dragging in the editor.
+- **An AI in the editor:** describe what you want, and it writes slides, corrects spelling, translates or draws. Each change shows on the slide first, and you accept or reject it. It uses your own key, or a model on your computer.
+- **PowerPoint files:** text, tables, charts, diagrams, pictures and notes become slides (`mdeck import talk.pptx`), and mdeck lists what it could not bring along.
 - **The visual editor:** `mdeck edit talk.md` opens the editor from the web on your own files, where you type on the slide itself, arrange slides as pictures, choose layouts, themes and colors by their looks, and drop pictures where they belong, and `mdeck design` shows themes and palettes on a sample deck for fine-tuning. It writes back into your text file.
 
 ## Read the docs

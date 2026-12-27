@@ -1,4 +1,4 @@
-// Live polls through an MDeck server (`mdeck server`): its address and its
+// Live polls through an mdeck server (`mdeck server`): its address and its
 // server code, the key its owner set, are typed in once (editor/components/ServerForm.jsx) and
 // kept in this browser. A page that such a server hands out itself
 // (src/live/editor.js) knows the address already.

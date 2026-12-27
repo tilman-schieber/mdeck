@@ -331,7 +331,7 @@ export function Home() {
       <section class="home-section home-section--wide">
         <h2>Write and learn</h2>
         <div class="home-tiles">
-          <ServiceTile icon="editor" title="Visual editor" text="Forms and a live preview; saves into the file and keeps a backup." action="editor" url={info.services.editor} onError={setError} onStarted={load} />
+          <ServiceTile icon="editor" title="Visual editor" text="Type on the slides and arrange them; saves into the file and keeps a backup." action="editor" url={info.services.editor} onError={setError} onStarted={load} />
           <ServiceTile icon="look" title="Theme editor" text="Try and fine-tune themes and palettes on a sample deck; install more." action="editor" page="design.html" url={info.services.editor} onError={setError} onStarted={load} />
           <ServiceTile icon="guides" title="Guides" text="How to write slides, layouts, presenting, sharing and more." action="docs" url={info.services.docs} onError={setError} onStarted={load} />
         </div>

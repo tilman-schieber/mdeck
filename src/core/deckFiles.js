@@ -84,7 +84,7 @@ export function deckZip({ file, folder, source, files }) {
   return zipOf(Object.fromEntries(Object.entries({ [file]: strToU8(source), ...files }).map(([path, data]) => [`${folder}/${path}`, data])))
 }
 
-// What an MDeck server takes as a published deck's name.
+// What an mdeck server takes as a published deck's name.
 export const DECK_NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/
 
 // "Übung 1.md" becomes ubung-1; slides.md is named after its folder.

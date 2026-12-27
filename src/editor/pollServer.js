@@ -1,4 +1,4 @@
-// The MDeck server (`mdeck server`) that phones answer through. Its server
+// The mdeck server (`mdeck server`) that phones answer through. Its server
 // code, the key its owner set, is typed in once and kept in this browser, where
 // the talk's pages look for it (live/client.js).
 import { serverKeyName } from '../live/serverKey.js'
@@ -16,7 +16,7 @@ export async function connect(address, key) {
     const response = await fetch(`${server}/info`, { headers: { Authorization: `Bearer ${key.trim()}` }, cache: 'no-store' })
     if (!response.ok) throw new Error()
     info = await response.json()
-  } catch { throw new Error(`No MDeck server answers at ${server}`) }
+  } catch { throw new Error(`No mdeck server answers at ${server}`) }
   if (!info.canReset) throw new Error('The server does not accept this code')
   localStorage.setItem(serverKeyName(server), key.trim())
   return server
