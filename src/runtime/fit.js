@@ -92,7 +92,8 @@ export function fitSlide(slide) {
   blocks.sort((a, b) => b.element.offsetHeight - a.element.offsetHeight)
   for (const { wrapper, element } of blocks) {
     shrinkType(wrapper, element, slide)
-    const smallest = lineHeight(element) * MIN_LINES
+    // Copy and Run stand on the code's field and take none of its lines.
+    const smallest = lineHeight(element) * MIN_LINES + (wrapper.querySelector('.code-block-actions')?.offsetHeight ?? 0)
     // Measured again after each step: a column's scrollHeight leaves out
     // some margins, so one step can fall short.
     for (let step = 0; step < 4; step++) {

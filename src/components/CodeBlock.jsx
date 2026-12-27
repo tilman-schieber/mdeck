@@ -60,7 +60,7 @@ export default function CodeBlock({ lang = 'text', children = '', live, copy, ed
   }
 
   return (
-    <div class="code-block-wrapper" ref={wrapperRef}>
+    <div class={`code-block-wrapper${isCopy || isLive ? ' has-actions' : ''}`} ref={wrapperRef}>
       {isEditable ? (
         <div class="code-editable-container">
           <pre ref={highlightRef} class={`code-block code-editable-highlight language-${safeLang}`} aria-hidden="true">

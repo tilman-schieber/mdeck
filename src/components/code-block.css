@@ -29,12 +29,24 @@ code[class*="language-"] { color: var(--token-default); }
 }
 
 /* ── Action buttons ─────────────────────────────────────────────────────── */
+/* The buttons stand on the code's own field: the code keeps room for them
+   below its last line, and their row is drawn up over that room. So they
+   have the field's colour, border and corners in every theme. */
+.code-block-wrapper.has-actions .code-block { padding-bottom: 60px; }
 .code-block-actions {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 8px 12px;
+  height: 52px;
+  margin-top: -52px;
+  padding: 0 12px;
+  /* Only the buttons take clicks; the code beside them stays selectable. */
+  pointer-events: none;
 }
+.code-block-actions + .code-output { margin-top: 12px; }
 
 .code-btn {
   display: inline-flex;
@@ -47,6 +59,7 @@ code[class*="language-"] { color: var(--token-default); }
   border: 1.5px solid var(--rule, #e5e5e5);
   border-radius: 6px;
   cursor: pointer;
+  pointer-events: auto;
   transition: background 0.1s;
 }
 .code-btn:hover { background: var(--rule, #e5e5e5); }
