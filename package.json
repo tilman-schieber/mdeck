@@ -1,6 +1,6 @@
 {
   "name": "mdeck",
-  "version": "4.0.0-beta.4",
+  "version": "4.0.0-beta.5",
   "type": "module",
   "description": "Make slides, present them, and let the room take part. In your browser, or as plain text files with your own tools.",
   "license": "MIT",

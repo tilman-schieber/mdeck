@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 4.0.0-beta.5 — 2026-12-27
+
+The fifth beta of mdeck 4.0. What can change in talks made with 3.x is listed in the notes for [4.0.0-beta.1](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.1) and [4.0.0-beta.3](https://github.com/tilman-schieber/mdeck/releases/tag/v4.0.0-beta.3). This version adds one thing: key figures are spread over the width of the slide.
+
+New is working in a folder in the editor on the web. It is tested in Chrome on Linux. If you use Windows, a Mac or Edge, please try it with a copy of a talk and [say how it went](https://github.com/tilman-schieber/mdeck/issues).
+
+If the web editor is open while it changes from beta.4 to this version, close its other windows and reload. Your talks stay.
 
 - The editor on the web can work in a folder on your computer, in Chrome and Edge. Choose **Work in a folder** at the start to open the talk in a folder or begin one in an empty folder, or **Keep in a folder** in the menu for the talk that is open. Every change is saved there, ready for Git and backups, and what Git or another program changes shows in the editor. When a file was changed on both sides, the editor asks which version should stay. While the folder cannot be reached, your changes wait in the browser. In other browsers a folder is opened as a copy, as before.
 - Fixed: **Download** in the editor on the web could save an older text of a talk in several languages, for the language you had switched to.
